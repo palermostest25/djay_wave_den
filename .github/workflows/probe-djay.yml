@@ -19,6 +19,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      # djay won't start its decks without a sound card: a virtual one (Scream), as audio test suites use on CI
+      - uses: LABSN/sound-ci-helpers@v1
+        continue-on-error: true
       - name: Install, start and watch djay Pro
         shell: powershell
         run: .\probe\probe.ps1

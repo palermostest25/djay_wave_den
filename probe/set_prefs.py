@@ -14,7 +14,27 @@ import sys
 WANT = {"OSCEnabled": True, "OSCSendIPAddress": "127.0.0.1", "OSCSendPort": "9000"}
 
 
+SEED = {"ARDidShowOnboardingOnLaunch": True, "ARUserHasSeenOnboarding": True, "DJHasSeenAppIntroVersion": 4,
+        "ARFirstOpenVersion": "6.0", "DJMainWindowIsFullScreen": False}
+
+
+def seed(path):
+    """A preferences file for a djay that hasn't started yet: first-run screens done, OSC on."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    data = {}
+    if os.path.exists(path):
+        with open(path, "rb") as f:
+            data = plistlib.load(f)
+    data.update(SEED)
+    data.update(WANT)
+    with open(path, "wb") as f:
+        plistlib.dump(data, f, fmt=plistlib.FMT_XML)
+    print(f"{path}: {', '.join(sorted(data))}")
+
+
 def main():
+    if sys.argv[1] == "--seed":
+        return seed(sys.argv[2])
     root, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
     plists = []

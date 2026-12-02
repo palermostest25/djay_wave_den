@@ -37,6 +37,12 @@ public static class Input {
         hr = m.ActivateForFile(app, array, "open", out pid);
         return "activate " + hr.ToString("x") + " pid " + pid;
     }
+    public static string Launch(string app, string args) {
+        uint pid;
+        var m = (IApplicationActivationManager)new ActivationManager();
+        int hr = m.ActivateApplication(app, args, 0, out pid);
+        return "launch " + hr.ToString("x") + " pid " + pid;
+    }
     public static void Click(int x, int y) {
         SetCursorPos(x, y); System.Threading.Thread.Sleep(80);
         mouse_event(2, 0, 0, 0, IntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(4, 0, 0, 0, IntPtr.Zero);
@@ -136,6 +142,14 @@ $scan = Start-Process python -ArgumentList @("$PSScriptRoot\strings_scan.py", "`
 # 3. Test tracks in Music: a 124 BPM click track and a 128 BPM one, 3 minutes each, tagged
 & python "$PSScriptRoot\make_tracks.py" "$env:USERPROFILE\Music" 2>&1 | ForEach-Object { Note "tracks: $_" }
 
+# Sound cards Windows has (djay needs one)
+Get-CimInstance Win32_SoundDevice -ErrorAction SilentlyContinue | ForEach-Object { Note "sound device: $($_.Name) ($($_.Status))" }
+Get-Service Audiosrv -ErrorAction SilentlyContinue | ForEach-Object { Note "Windows Audio: $($_.Status)" }
+
+# djay's preferences written before its first start: first-run screens seen, OSC on to the listener (127.0.0.1:9000)
+$prefsDir = Join-Path $env:LOCALAPPDATA "Packages\$($appx.PackageFamilyName)\LocalCache\Local\Algoriddim\djay\Preferences"
+& python "$PSScriptRoot\set_prefs.py" --seed (Join-Path $prefsDir 'com.algoriddim.djay-windows.plist') 2>&1 | ForEach-Object { Note "seed: $_" }
+
 # 4. Start djay with the OSC listener running (25 minutes: through every step below)
 $listener = Start-Process python -ArgumentList @("$PSScriptRoot\osc_listen.py", (Join-Path $out 'osc.jsonl'), '1500') -PassThru -RedirectStandardOutput (Join-Path $out 'osc-listener.txt') -NoNewWindow
 $aumid = "$($appx.PackageFamilyName)!App"
@@ -157,7 +171,7 @@ function Pressable($v) { $v | Where-Object { $_.Type -match 'Button|ListItem|Rad
 $pressed = @{}
 for ($step = 1; $step -le 30; $step++) {
     $v = Dump ("start-{0:d2}" -f $step)
-    $screen = ($v | Where-Object { $_.Type -eq 'Text' -and $_.Name -and $_.Name -ne '?' } | Select-Object -First 3 | ForEach-Object Name) -join ' / '
+    $screen = ($v | Where-Object { $_.Type -eq 'Text' -and $_.Name.Length -gt 3 } | Select-Object -First 3 | ForEach-Object Name) -join ' / '
     $buttons = Pressable $v
     $pick = $null
     $options = $buttons | Where-Object { $_.Id -match 'OptionButton' }
@@ -224,11 +238,33 @@ $v = Dump 'restarted'
 # Anything it asks first (the subscription offer again): closed
 foreach ($b in Pressable $v | Where-Object { $_.Name -eq '?' -or $prefer -contains $_.Name } | Select-Object -First 2) { Press $b 'after restart' }
 
-# 8. A test track opened in djay (as Explorer's Open with would), then played
+# 8. A test track opened in djay (as Explorer's Open with would, with djay closed first), else started with the file
+# as its argument, else typed into the library's search; then played
 $track = Join-Path $env:USERPROFILE 'Music\Wave Probe 124.wav'
-Note ("open with djay: " + [Input]::OpenWith($aumid, $track))
-Start-Sleep 8
+$p = Djay
+if ($p) { $p.CloseMainWindow() | Out-Null; if (-not $p.WaitForExit(20000)) { Stop-Process -Id $p.Id -Force } }
+Start-Sleep 3
+$r = [Input]::OpenWith($aumid, $track)
+Note "open with djay: $r"
+if ($r -notmatch 'activate 0 ') { Start-Sleep 3; $r = [Input]::Launch($aumid, "`"$track`""); Note "start djay with the file: $r" }
+for ($i = 0; $i -lt 30 -and -not (Djay); $i++) { Start-Sleep 2 }
+Start-Sleep 12
+$v = Dump 'with-file'
+foreach ($b in Pressable $v | Where-Object { $_.Name -eq '?' -or $prefer -contains $_.Name } | Select-Object -First 3) { Press $b 'after start with the file' }
 $v = Dump 'track-opened'
+$title = $v | Where-Object { $_.Name -match 'Wave Probe' }
+$title | ForEach-Object { Note "on screen: $($_.Type) '$($_.Name)' $($_.Rect)" }
+if (-not $title) {
+    $search = $v | Where-Object { $_.Type -eq 'Edit' } | Select-Object -First 1
+    if ($search) {
+        [Input]::Click($search.X, $search.Y); Start-Sleep 1
+        Keys 'Wave Probe' 'library search'; Start-Sleep 3
+        $v = Dump 'search'
+        $row = $v | Where-Object { $_.Name -match 'Wave Probe' -and $_.Type -ne 'Edit' } | Select-Object -First 1
+        if ($row) { Note "row: $($row.Type) '$($row.Name)' $($row.Rect)"; [Input]::Click($row.X, $row.Y); Start-Sleep -Milliseconds 120; [Input]::Click($row.X, $row.Y); Start-Sleep 5; $v = Dump 'loaded' }
+        else { Note 'test track not in the library' }
+    }
+}
 $play = $v | Where-Object { $_.Name -match '^Play' -and $_.Type -match 'Button' } | Select-Object -First 1
 if ($play) { Press $play 'play' } else { Keys ' ' 'play by space' }
 for ($i = 1; $i -le 4; $i++) { Start-Sleep 10; Shot ("playing-{0:d2}" -f $i) }
