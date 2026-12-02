@@ -40,6 +40,16 @@ foreach ($page in $pages) {
 }
 $links = $links | Sort-Object -Unique
 $links | Set-Content (Join-Path $out 'links.txt')
+# Into the log as well (the artifact can't always be read): the links that could lead to the download, and the small
+# download page itself.
+$links | Where-Object { $_ -match 'download|windows|win|\.exe|msix|store|microsoft|cdn|installer|setup' } | ForEach-Object { Write-Host "link: $_" }
+$small = Get-ChildItem $out -Filter 'page-*download*.html' -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($small) { Write-Host '--- download page ---'; Get-Content $small.FullName | Select-Object -First 200 | ForEach-Object { Write-Host $_ }; Write-Host '--- end ---' }
+foreach ($page in Get-ChildItem $out -Filter 'page-*.html') {
+    $content = Get-Content $page.FullName -Raw
+    foreach ($m in [regex]::Matches($content, '(https?:)?//[^"''\s<>]+\.(exe|msix|msixbundle|appinstaller|zip)[^"''\s<>]*')) { Write-Host "file url: $($m.Value)" }
+    foreach ($m in [regex]::Matches($content, '[^"''\s<>]*(ms-windows-store|apps\.microsoft\.com|9P9RB7ZF49XK|9NBLGGH4VM4H)[^"''\s<>]*')) { Write-Host "store url: $($m.Value)" }
+}
 $candidates = @($links | Where-Object { $_ -match '\.(exe|msix|msixbundle|appx|appxbundle|appinstaller)(\?|$)' -or $_ -match 'download' -and $_ -match 'windows|win' })
 Note "installer candidates: $($candidates -join ' | ')"
 
