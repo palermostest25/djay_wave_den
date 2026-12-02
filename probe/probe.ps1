@@ -17,6 +17,26 @@ public static class Input {
     [DllImport("user32.dll")] static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+    [ComImport, Guid("2e941141-7f97-4756-ba1d-9decde894a3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IApplicationActivationManager {
+        [PreserveSig] int ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string app, [MarshalAs(UnmanagedType.LPWStr)] string args, int options, out uint pid);
+        [PreserveSig] int ActivateForFile([MarshalAs(UnmanagedType.LPWStr)] string app, IntPtr items, [MarshalAs(UnmanagedType.LPWStr)] string verb, out uint pid);
+    }
+    [ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")] class ActivationManager { }
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHCreateItemFromParsingName(string path, IntPtr bc, ref Guid riid, out IntPtr item);
+    [DllImport("shell32.dll")] static extern int SHCreateShellItemArrayFromShellItem(IntPtr item, ref Guid riid, out IntPtr array);
+    // A file opened in a Store app, as Explorer's "Open with" does
+    public static string OpenWith(string app, string path) {
+        Guid itemId = new Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe"), arrayId = new Guid("b63ea76d-1f85-456f-a19c-48159efa858b");
+        IntPtr item, array; uint pid;
+        int hr = SHCreateItemFromParsingName(path, IntPtr.Zero, ref itemId, out item);
+        if (hr != 0) return "item " + hr.ToString("x");
+        hr = SHCreateShellItemArrayFromShellItem(item, ref arrayId, out array);
+        if (hr != 0) return "array " + hr.ToString("x");
+        var m = (IApplicationActivationManager)new ActivationManager();
+        hr = m.ActivateForFile(app, array, "open", out pid);
+        return "activate " + hr.ToString("x") + " pid " + pid;
+    }
     public static void Click(int x, int y) {
         SetCursorPos(x, y); System.Threading.Thread.Sleep(80);
         mouse_event(2, 0, 0, 0, IntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(4, 0, 0, 0, IntPtr.Zero);
@@ -116,8 +136,8 @@ $scan = Start-Process python -ArgumentList @("$PSScriptRoot\strings_scan.py", "`
 # 3. Test tracks in Music: a 124 BPM click track and a 128 BPM one, 3 minutes each, tagged
 & python "$PSScriptRoot\make_tracks.py" "$env:USERPROFILE\Music" 2>&1 | ForEach-Object { Note "tracks: $_" }
 
-# 4. Start djay with the OSC listener running (15 minutes: through every step below)
-$listener = Start-Process python -ArgumentList @("$PSScriptRoot\osc_listen.py", (Join-Path $out 'osc.jsonl'), '900') -PassThru -RedirectStandardOutput (Join-Path $out 'osc-listener.txt') -NoNewWindow
+# 4. Start djay with the OSC listener running (25 minutes: through every step below)
+$listener = Start-Process python -ArgumentList @("$PSScriptRoot\osc_listen.py", (Join-Path $out 'osc.jsonl'), '1500') -PassThru -RedirectStandardOutput (Join-Path $out 'osc-listener.txt') -NoNewWindow
 $aumid = "$($appx.PackageFamilyName)!App"
 Start-Process "shell:AppsFolder\$aumid"
 for ($i = 0; $i -lt 30 -and -not (Djay); $i++) { Start-Sleep 2 }
@@ -127,40 +147,50 @@ if (-not $p) { Note 'djay has no window'; Shot 'no-window'; exit 0 }
 [Input]::ShowWindow($p.MainWindowHandle, 3) | Out-Null   # maximised: more of its UI on screen
 Start-Sleep 3
 
-# 5. Through the first-run screens: the first of these on screen is pressed, until none is left. Never anything
-# that buys, signs in or picks a streaming service.
-$prefer = 'Continue', 'Other', 'Pro', 'Intermediate', 'Skip', 'Not Now', 'Not now', 'Maybe Later', 'Maybe later', 'Later', 'No Thanks',
-          'No thanks', 'Get Started', 'Start', 'Done', 'OK', 'Ok', 'Close', 'Dismiss', 'Allow', 'Accept'
-$never = 'Subscribe|Purchase|Restore|Buy|Sign ?in|Log ?in|Apple Music|Spotify|TIDAL|SoundCloud|Beatport|Minimize|Restore|Maximize|terms|privacy'
+# 5. Through the first-run screens. A choice screen gets its answer (Other, Pro) once, then Continue; the
+# subscription offer is closed with its icon button. Never anything that buys, signs in or picks a streaming service.
+$answers = 'Other', 'Pro'
+$prefer = 'Continue', 'Skip', 'Not Now', 'Not now', 'Maybe Later', 'Maybe later', 'Later', 'No Thanks', 'No thanks', 'Get Started',
+          'Done', 'OK', 'Ok', 'Dismiss', 'Allow', 'Accept'
+$never = 'Subscribe|Purchase|Restore|Buy|Sign ?in|Log ?in|Apple Music|Spotify|TIDAL|SoundCloud|Beatport|Minimize|Maximize|terms|privacy'
+function Pressable($v) { $v | Where-Object { $_.Type -match 'Button|ListItem|RadioButton|CheckBox|Hyperlink|TabItem' -and $_.Enabled -and $_.Name -notmatch $never -and $_.Id -notmatch 'ChromeButton' } }
 $pressed = @{}
 for ($step = 1; $step -le 30; $step++) {
     $v = Dump ("start-{0:d2}" -f $step)
-    $buttons = $v | Where-Object { $_.Type -match 'Button|ListItem|RadioButton|CheckBox|Hyperlink' -and $_.Enabled -and $_.Name -notmatch $never -and $_.Id -notmatch 'ChromeButton' }
+    $screen = ($v | Where-Object { $_.Type -eq 'Text' -and $_.Name -and $_.Name -ne '?' } | Select-Object -First 3 | ForEach-Object Name) -join ' / '
+    $buttons = Pressable $v
     $pick = $null
-    foreach ($name in $prefer) {
-        $pick = $buttons | Where-Object { $_.Name -eq $name -and $pressed["$name@$($_.X),$($_.Y)"] -lt 3 } | Select-Object -First 1
-        if ($pick) { break }
+    $options = $buttons | Where-Object { $_.Id -match 'OptionButton' }
+    if ($options -and -not $pressed["$screen|answer"]) {
+        $pick = $options | Where-Object { $answers -contains $_.Name } | Select-Object -First 1
+        if ($pick) { $pressed["$screen|answer"] = 1 }
     }
-    # The subscription offer closes with its icon button (no name UI Automation can read, shown as "?")
     if (-not $pick) {
-        $pick = $buttons | Where-Object { $_.Name -eq '?' -and $_.Id -notmatch 'ChromeButton' -and $pressed["?@$($_.X),$($_.Y)"] -lt 2 } | Select-Object -First 1
+        foreach ($name in $prefer) {
+            $pick = $buttons | Where-Object { $_.Name -eq $name -and $pressed["$screen|$name"] -lt 2 } | Select-Object -First 1
+            if ($pick) { $pressed["$screen|$name"]++; break }
+        }
     }
-    if (-not $pick) { Note "start: nothing left to press after step $step"; break }
-    $pressed["$($pick.Name)@$($pick.X),$($pick.Y)"]++
-    Press $pick "first-run step $step"
+    if (-not $pick) {
+        $pick = $buttons | Where-Object { $_.Name -eq '?' -and $pressed["$screen|?"] -lt 2 } | Select-Object -First 1
+        if ($pick) { $pressed["$screen|?"]++ }
+    }
+    if (-not $pick) { Note "start: nothing left to press at step $step ($screen)"; break }
+    Press $pick "first-run step $step on '$screen'"
     Start-Sleep 2
 }
 
 # 6. The main screen, then djay's settings: a button named like settings or preferences, else Ctrl+,
 $main = Dump 'main'
 Note ("main screen: {0} elements; buttons: {1}" -f $main.Count, (($main | Where-Object Type -match 'Button' | ForEach-Object Name | Sort-Object -Unique) -join ' | '))
-$gear = $main | Where-Object { $_.Name -match '^(Settings|Preferences|Setup)$|settings|preferences' -or $_.Id -match 'Settings|Preferences' } | Select-Object -First 1
+$gear = $main | Where-Object { $_.Id -notmatch 'ChromeButton' -and ($_.Name -match 'settings|preferences|^setup$' -or $_.Id -match 'Settings|Preferences') } | Select-Object -First 1
 if ($gear) { Press $gear 'settings' } else { Keys '^,' 'settings by shortcut' }
 Start-Sleep 2
 $s = Dump 'settings'
 if (-not ($s | Where-Object { $_.Name -match 'OSC|Open Sound' })) {
-    # Settings with tabs or sections: each tried in turn, looking for OSC
-    $sections = $s | Where-Object { $_.Type -match 'TabItem|ListItem|Button' -and $_.Name -and $_.Name -notmatch $never } | Select-Object -First 25
+    # Settings with tabs or sections: each tried in turn, looking for OSC (the ones not on the main screen first)
+    $mainNames = $main | ForEach-Object Name
+    $sections = Pressable $s | Where-Object { $_.Name -and $mainNames -notcontains $_.Name } | Select-Object -First 30
     $n = 0
     foreach ($sec in $sections) {
         $n++
@@ -171,56 +201,56 @@ if (-not ($s | Where-Object { $_.Name -match 'OSC|Open Sound' })) {
 }
 $osc = $s | Where-Object { $_.Name -match 'OSC|Open Sound' }
 $osc | ForEach-Object { Note "OSC element: $($_.Type) '$($_.Name)' $($_.Id) $($_.Rect)" }
-# The switch beside it: the nearest checkbox or button on the same row
 foreach ($o in $osc) {
-    $switch = $s | Where-Object { $_.Type -match 'CheckBox|Button' -and [Math]::Abs($_.Y - $o.Y) -lt 20 -and $_ -ne $o } | Select-Object -First 1
+    $switch = $s | Where-Object { $_.Type -match 'CheckBox|Button' -and $_.Id -notmatch 'ChromeButton' -and [Math]::Abs($_.Y - $o.Y) -lt 24 -and $_ -ne $o } | Select-Object -First 1
     if ($switch) { Press $switch "OSC switch beside '$($o.Name)'"; Dump 'osc-on' | Out-Null; break }
 }
-$after = Visible
-$after | Where-Object { $_.Name -match 'port|host|address|IP|OSC|send|receive' } | ForEach-Object { Note "OSC setting: $($_.Type) '$($_.Name)' $($_.Id) $($_.Rect)" }
+Visible | Where-Object { $_.Name -match 'port|address|OSC|Sending|PRO|Stopped|Start' } | ForEach-Object { Note "OSC setting: $($_.Type) '$($_.Name)' $($_.Id) $($_.Rect)" }
 Keys '{ESC}' 'settings closed'
 
-# 7. A track on deck 1 and playing: the library's first row loaded by double-click and Enter, then play (space)
-$lib = Dump 'library'
-$row = $lib | Where-Object { $_.Type -match 'DataItem|ListItem|TreeItem' -and $_.Name -match 'Wave Probe' } | Select-Object -First 1
-if (-not $row) {
-    $search = $lib | Where-Object { $_.Type -match 'Edit' } | Select-Object -First 1
-    if ($search) { Press $search 'library search'; Keys 'Wave Probe{ENTER}' 'search for the test tracks'; $lib = Dump 'library-search'
-                   $row = $lib | Where-Object { $_.Name -match 'Wave Probe' -and $_.Type -notmatch 'Edit' } | Select-Object -First 1 }
-}
-if ($row) {
-    Note "track row: $($row.Type) '$($row.Name)' $($row.Rect)"
-    [Input]::Click($row.X, $row.Y); Start-Sleep -Milliseconds 150; [Input]::Click($row.X, $row.Y)
-    Start-Sleep 4
-    Dump 'loaded' | Out-Null
-} else { Note 'no test track in the library' }
-$play = Visible | Where-Object { $_.Name -match '^Play' -and $_.Type -match 'Button' } | Select-Object -First 1
-if ($play) { Press $play 'play deck 1' } else { Keys ' ' 'play by space' }
-for ($i = 1; $i -le 6; $i++) { Start-Sleep 10; Shot ("playing-{0:d2}" -f $i) }
-Dump 'playing' | Out-Null
+# 7. djay closed so its preferences are on disk: what they are, then OSC switched on in them (to 127.0.0.1:9000,
+# where the listener is), and djay started again
+$p = Djay
+if ($p) { $p.CloseMainWindow() | Out-Null; if (-not $p.WaitForExit(20000)) { Note 'djay did not close; stopped'; Stop-Process -Id $p.Id -Force } }
+Start-Sleep 3
+$state = Join-Path $env:LOCALAPPDATA "Packages\$($appx.PackageFamilyName)"
+Get-ChildItem $state -Recurse -ErrorAction SilentlyContinue | ForEach-Object { '{0,12} {1}' -f $(if ($_.PSIsContainer) { '<dir>' } else { $_.Length }), $_.FullName.Substring($state.Length) } |
+    Set-Content (Join-Path $out 'package-state.txt')
+& python "$PSScriptRoot\set_prefs.py" $state (Join-Path $out 'prefs') 2>&1 | ForEach-Object { Note "prefs: $_" }
+Start-Process "shell:AppsFolder\$aumid"
+for ($i = 0; $i -lt 30 -and -not (Djay); $i++) { Start-Sleep 2 }
+Start-Sleep 10
+$v = Dump 'restarted'
+# Anything it asks first (the subscription offer again): closed
+foreach ($b in Pressable $v | Where-Object { $_.Name -eq '?' -or $prefer -contains $_.Name } | Select-Object -First 2) { Press $b 'after restart' }
 
-# 8. Ask djay's process which UDP ports it holds: where OSC goes out from (and whether it listens)
+# 8. A test track opened in djay (as Explorer's Open with would), then played
+$track = Join-Path $env:USERPROFILE 'Music\Wave Probe 124.wav'
+Note ("open with djay: " + [Input]::OpenWith($aumid, $track))
+Start-Sleep 8
+$v = Dump 'track-opened'
+$play = $v | Where-Object { $_.Name -match '^Play' -and $_.Type -match 'Button' } | Select-Object -First 1
+if ($play) { Press $play 'play' } else { Keys ' ' 'play by space' }
+for ($i = 1; $i -le 4; $i++) { Start-Sleep 10; Shot ("playing-{0:d2}" -f $i) }
+Dump 'playing' | Out-Null
 Get-NetUDPEndpoint -ErrorAction SilentlyContinue | Where-Object OwningProcess -eq (Djay).Id |
     ForEach-Object { Note "djay UDP: $($_.LocalAddress):$($_.LocalPort)" }
-Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object OwningProcess -eq (Djay).Id |
-    ForEach-Object { Note "djay TCP: $($_.LocalAddress):$($_.LocalPort) -> $($_.RemoteAddress):$($_.RemotePort) $($_.State)" }
+# Settings again, for OSC's status line ("Sending to ... at N messages/second", or why not)
+Keys '^,' 'settings again'
+Start-Sleep 2
+Dump 'settings-after' | Out-Null
+Visible | Where-Object { $_.Name -match 'OSC|Sending|Stopped|PRO|port|address' } | ForEach-Object { Note "OSC now: $($_.Type) '$($_.Name)'" }
 
 # 9. What it wrote and what it sent
 Stop-Process -Id $listener.Id -ErrorAction SilentlyContinue
 Start-Sleep 2
-Note ("OSC packets: {0}" -f @(Get-Content (Join-Path $out 'osc.jsonl') -ErrorAction SilentlyContinue).Count)
+$packets = @(Get-Content (Join-Path $out 'osc.jsonl') -ErrorAction SilentlyContinue)
+Note ("OSC packets: {0}" -f $packets.Count)
+$packets | Select-Object -First 40 | ForEach-Object { Note "osc: $_" }
 Listing 'after'
 $new = Compare-Object (Get-Content (Join-Path $out 'files-before.txt')) (Get-Content (Join-Path $out 'files-after.txt')) |
     Where-Object SideIndicator -eq '=>' | Select-Object -ExpandProperty InputObject
 $new | Set-Content (Join-Path $out 'files-new.txt')
-$keep = Join-Path $out 'settings'
-New-Item -ItemType Directory -Force $keep | Out-Null
-foreach ($f in $new) {
-    $item = Get-Item $f -ErrorAction SilentlyContinue
-    if ($item -and -not $item.PSIsContainer -and $item.Length -lt 4MB -and $item.Extension -match '\.(json|plist|xml|ini|cfg|txt|log|db|sqlite|settings|dat|conf)$') {
-        Copy-Item $f (Join-Path $keep (($f -replace '[:\\]+', '_'))) -ErrorAction SilentlyContinue
-    }
-}
 if (-not $scan.WaitForExit(900000)) { Note 'string scan still running after 15 min' }
 Get-Content (Join-Path $out 'scan.txt') -ErrorAction SilentlyContinue | ForEach-Object { Note "scan: $_" }
 Note 'probe finished'

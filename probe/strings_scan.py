@@ -113,6 +113,29 @@ def main():
                     kept += 1
                     with open(os.path.join(out_dir, "resources", f"{name}-{offset:x}.txt"), "wb") as f:
                         f.write(blob[:2 << 20])
+    # Around each OSC address in djay itself, every string: the addresses built some other way show up here
+    exe = os.path.join(root, "djayApp.exe")
+    if os.path.exists(exe):
+        with open(exe, "rb") as f:
+            data = f.read()
+        spans = []
+        for needle in (b"/turntable/", b"/mixer/", b"OSC Playback State", b"oscTransmitter"):
+            i = data.find(needle)
+            while i != -1:
+                spans.append((max(0, i - 6000), i + 6000))
+                i = data.find(needle, i + 1)
+        spans.sort()
+        merged = []
+        for a, b in spans:
+            if merged and a <= merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(b, merged[-1][1]))
+            else:
+                merged.append((a, b))
+        with open(os.path.join(out_dir, "osc-context.txt"), "w", encoding="utf-8") as f:
+            for a, b in merged:
+                f.write(f"--- {a:#x}..{b:#x}\n")
+                for m in ASCII.finditer(data, a, b):
+                    f.write(f"{m.start():#x} {m.group().decode()}\n")
     with open(os.path.join(out_dir, "strings-osc.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     print(f"{len(lines)} strings, {kept} resources kept")
