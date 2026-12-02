@@ -58,17 +58,31 @@ $storeId = $null
 $hop = 'https://geni.us/djayProWindows'
 for ($i = 0; $i -lt 8 -and $hop; $i++) {
     try {
-        $r = Invoke-WebRequest -Uri $hop -Headers $headers -UseBasicParsing -MaximumRedirection 0 -ErrorAction Stop
-        Note "hop $hop : $($r.StatusCode) (no redirect)"
-        $meta = [regex]::Match($r.Content, 'url=([^"''>]+)')
-        $hop = if ($meta.Success) { $meta.Groups[1].Value } else { $null }
-    } catch {
-        $resp = $_.Exception.Response
-        $next = if ($resp) { $resp.Headers['Location'] } else { $null }
-        Note "hop $hop -> $next"
-        $hop = $next
+        $req = [Net.HttpWebRequest]::Create($hop)
+        $req.AllowAutoRedirect = $false
+        $req.UserAgent = $headers['User-Agent']
+        $resp = $req.GetResponse()
+    } catch [Net.WebException] { $resp = $_.Exception.Response }
+    if (-not $resp) { Note "hop $hop : no answer"; break }
+    $next = $resp.Headers['Location']
+    Note "hop $hop : $([int]$resp.StatusCode) -> $next"
+    if (-not $next) {
+        $body = (New-Object IO.StreamReader($resp.GetResponseStream())).ReadToEnd()
+        $m = [regex]::Match($body, '(https?://[^"''\s<>]*(microsoft|ms-windows-store)[^"''\s<>]*)')
+        $next = if ($m.Success) { $m.Groups[1].Value } else { $null }
+        if ($next) { Note "  in its page: $next" }
     }
-    if ($hop -match '(9[A-Z0-9]{11})') { $storeId = $Matches[1] }
+    $resp.Close()
+    if ($next -and $next -notlike 'http*') { $next = ([Uri]::new([Uri]$hop, $next)).AbsoluteUri }
+    $hop = $next
+    if ($hop -match '(9[A-Z0-9]{11})') { $storeId = $Matches[1].ToUpper() }
+}
+# The ids search results show for djay on the Microsoft Store, each described by winget.
+& winget --version | ForEach-Object { Note "winget $_" }
+foreach ($id in @($storeId, '9P9RB7ZF49XK', '9NBLGGH4VM4H') | Where-Object { $_ } | Select-Object -Unique) {
+    $show = & winget show --id $id --source msstore --accept-source-agreements 2>&1 | Select-Object -First 12
+    $show | ForEach-Object { Note "winget show ${id}: $_" }
+    if (-not $storeId -and ($show -match 'djay')) { $storeId = $id }
 }
 Note "Microsoft Store id: $storeId"
 if ($storeId) {
