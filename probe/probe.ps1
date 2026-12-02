@@ -1,7 +1,7 @@
-# djay Pro on a GitHub Windows runner: find its installer, install it, start it, and record what it does.
-# Everything lands in .\out (uploaded as the run's artifact): the download page and its links, what the installer is,
-# where djay installed, what it wrote (settings files and registry), screenshots while it runs, its UI Automation
-# tree (to find its settings, e.g. OSC), and every OSC packet sent to the usual ports meanwhile.
+# djay Pro on a GitHub Windows runner: install it from the Microsoft Store, get it past its first-run screens, find
+# its settings (OSC), play a test track and record what it sends. Everything lands in .\out (pushed to the
+# probe-results branch): notes, screenshots of each step, the UI Automation tree of each screen, OSC packets, the
+# files djay wrote, and every string in its install that mentions OSC.
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
@@ -9,171 +9,218 @@ $out = Join-Path $PWD 'out'
 New-Item -ItemType Directory -Force $out | Out-Null
 function Note([string]$text) { Write-Host $text; Add-Content (Join-Path $out 'notes.txt') $text }
 
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class Input {
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+    public static void Click(int x, int y) {
+        SetCursorPos(x, y); System.Threading.Thread.Sleep(80);
+        mouse_event(2, 0, 0, 0, IntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(4, 0, 0, 0, IntPtr.Zero);
+    }
+}
+'@
+$UIA = [System.Windows.Automation.AutomationElement]
+$Tree = [System.Windows.Automation.TreeScope]
+$True_ = [System.Windows.Automation.Condition]::TrueCondition
+
+$shots = 0
 function Shot([string]$name) {
+    $script:shots++
     $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
     $bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
-    $bmp.Save((Join-Path $out "$name.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+    $bmp.Save((Join-Path $out ('{0:d2}-{1}.png' -f $script:shots, $name)), [System.Drawing.Imaging.ImageFormat]::Png)
     $g.Dispose(); $bmp.Dispose()
 }
 function Listing([string]$name) {
     $roots = @($env:LOCALAPPDATA, $env:APPDATA, "$env:USERPROFILE\Documents", "$env:USERPROFILE\Music", $env:ProgramData)
     Get-ChildItem $roots -Recurse -Depth 3 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName | Sort-Object |
         Set-Content (Join-Path $out "files-$name.txt")
-    & reg.exe export HKCU\Software (Join-Path $out "hkcu-$name.reg") /y | Out-Null
 }
-
-# 1. The download page and its links
-$headers = @{ 'User-Agent' = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36' }
-$pages = 'https://www.algoriddim.com/djay-pro-windows', 'https://www.algoriddim.com/djay-pro-windows/download'
-$links = @()
-foreach ($page in $pages) {
-    try {
-        $r = Invoke-WebRequest -Uri $page -Headers $headers -UseBasicParsing -MaximumRedirection 5
-        $file = Join-Path $out ('page-' + ($page -replace '[^a-z0-9]+', '-') + '.html')
-        Set-Content $file $r.Content
-        $links += ([regex]::Matches($r.Content, 'href="([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
-        Note "page $page : $($r.StatusCode), $($r.Content.Length) bytes"
-    } catch { Note "page $page : $($_.Exception.Message)" }
-}
-$links = $links | Sort-Object -Unique
-$links | Set-Content (Join-Path $out 'links.txt')
-# Into the log as well (the artifact can't always be read): the links that could lead to the download, and the small
-# download page itself.
-$links | Where-Object { $_ -match 'download|windows|win|\.exe|msix|store|microsoft|cdn|installer|setup' } | ForEach-Object { Write-Host "link: $_" }
-$small = Get-ChildItem $out -Filter 'page-*download*.html' -ErrorAction SilentlyContinue | Select-Object -First 1
-if ($small) { Write-Host '--- download page ---'; Get-Content $small.FullName | Select-Object -First 200 | ForEach-Object { Write-Host $_ }; Write-Host '--- end ---' }
-foreach ($page in Get-ChildItem $out -Filter 'page-*.html') {
-    $content = Get-Content $page.FullName -Raw
-    foreach ($m in [regex]::Matches($content, '(https?:)?//[^"''\s<>]+\.(exe|msix|msixbundle|appinstaller|zip)[^"''\s<>]*')) { Write-Host "file url: $($m.Value)" }
-    foreach ($m in [regex]::Matches($content, '[^"''\s<>]*(ms-windows-store|apps\.microsoft\.com|9P9RB7ZF49XK|9NBLGGH4VM4H)[^"''\s<>]*')) { Write-Host "store url: $($m.Value)" }
-}
-$candidates = @($links | Where-Object { $_ -match '\.(exe|msix|msixbundle|appx|appxbundle|appinstaller)(\?|$)' -or $_ -match 'download' -and $_ -match 'windows|win' })
-Note "installer candidates: $($candidates -join ' | ')"
-
-# The download is a short link: followed hop by hop. A Microsoft Store product id at the end is installed with winget.
-$storeId = $null
-$hop = 'https://geni.us/djayProWindows'
-for ($i = 0; $i -lt 8 -and $hop; $i++) {
-    try {
-        $req = [Net.HttpWebRequest]::Create($hop)
-        $req.AllowAutoRedirect = $false
-        $req.UserAgent = $headers['User-Agent']
-        $resp = $req.GetResponse()
-    } catch [Net.WebException] { $resp = $_.Exception.Response }
-    if (-not $resp) { Note "hop $hop : no answer"; break }
-    $next = $resp.Headers['Location']
-    Note "hop $hop : $([int]$resp.StatusCode) -> $next"
-    if (-not $next) {
-        $body = (New-Object IO.StreamReader($resp.GetResponseStream())).ReadToEnd()
-        $m = [regex]::Match($body, '(https?://[^"''\s<>]*(microsoft|ms-windows-store)[^"''\s<>]*)')
-        $next = if ($m.Success) { $m.Groups[1].Value } else { $null }
-        if ($next) { Note "  in its page: $next" }
+function Djay { Get-Process djayApp -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1 }
+# What is on screen in djay now: every element that isn't off screen, with its rectangle.
+function Visible {
+    $p = Djay
+    if (-not $p) { return @() }
+    $root = $UIA::FromHandle($p.MainWindowHandle)
+    $win = $root.Current.BoundingRectangle
+    $list = @()
+    foreach ($e in $root.FindAll($Tree::Descendants, $True_)) {
+        try {
+            $c = $e.Current
+            if ($c.IsOffscreen) { continue }
+            $r = $c.BoundingRectangle
+            if ($r.IsEmpty -or $r.Width -lt 2 -or $r.Height -lt 2) { continue }
+            $cx = $r.X + $r.Width / 2; $cy = $r.Y + $r.Height / 2
+            if ($cx -lt $win.Left -or $cx -gt $win.Right -or $cy -lt $win.Top -or $cy -gt $win.Bottom) { continue }  # e.g. a swipe view's other pages
+            $list += [pscustomobject]@{ Element = $e; Type = $c.ControlType.ProgrammaticName -replace 'ControlType\.', ''; Name = ($c.Name -replace '\s+', ' ');
+                                        Id = ($c.AutomationId -replace '.*\.', ''); Enabled = $c.IsEnabled; X = [int]($r.X + $r.Width / 2); Y = [int]($r.Y + $r.Height / 2);
+                                        Rect = '{0},{1} {2}x{3}' -f [int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height }
+        } catch { }
     }
-    $resp.Close()
-    if ($next -and $next -notlike 'http*') { $next = ([Uri]::new([Uri]$hop, $next)).AbsoluteUri }
-    $hop = $next
-    if ($hop -match '(9[A-Z0-9]{11})') { $storeId = $Matches[1].ToUpper() }
+    return $list
 }
-# The ids search results show for djay on the Microsoft Store, each described by winget.
-& winget --version | ForEach-Object { Note "winget $_" }
-foreach ($id in @($storeId, '9P9RB7ZF49XK', '9NBLGGH4VM4H') | Where-Object { $_ } | Select-Object -Unique) {
-    $show = & winget show --id $id --source msstore --accept-source-agreements 2>&1 | Select-Object -First 12
-    $show | ForEach-Object { Note "winget show ${id}: $_" }
-    if (-not $storeId -and ($show -match 'djay')) { $storeId = $id }
+function Dump([string]$name) {
+    $v = Visible
+    $v | ForEach-Object { '{0} | {1} | {2} | {3}{4}' -f $_.Type, $_.Name, $_.Id, $_.Rect, $(if ($_.Enabled) { '' } else { ' (disabled)' }) } |
+        Set-Content (Join-Path $out "ui-$name.txt")
+    Shot $name
+    return $v
 }
-Note "Microsoft Store id: $storeId"
-if ($storeId) {
-    Listing 'before'
-    & winget --version | ForEach-Object { Note "winget $_" }
-    $w = & winget install --id $storeId --source msstore --accept-package-agreements --accept-source-agreements --silent 2>&1
-    $w | ForEach-Object { Note "winget: $_" }
-}
-
-# 2. Download the first real installer
-$installer = $null
-foreach ($c in $candidates) {
-    $url = if ($c -like 'http*') { $c } else { 'https://www.algoriddim.com' + $c }
+function Press($item, [string]$why) {
+    Note ("press '{0}' ({1}) at {2},{3}: {4}" -f $item.Name, $item.Type, $item.X, $item.Y, $why)
+    $p = Djay
+    if ($p) { [Input]::SetForegroundWindow($p.MainWindowHandle) | Out-Null }
+    $done = $false
     try {
-        $resp = Invoke-WebRequest -Uri $url -Headers $headers -UseBasicParsing -MaximumRedirection 10 -OutFile (Join-Path $env:RUNNER_TEMP 'djay-download') -PassThru
-        $ct = $resp.Headers['Content-Type']
-        $size = (Get-Item (Join-Path $env:RUNNER_TEMP 'djay-download')).Length
-        Note "download $url : $ct, $size bytes"
-        if ($size -gt 5MB) {
-            $bytes = [IO.File]::ReadAllBytes((Join-Path $env:RUNNER_TEMP 'djay-download'))
-            $ext = if ($bytes[0] -eq 0x4D -and $bytes[1] -eq 0x5A) { '.exe' } elseif ($bytes[0] -eq 0x50 -and $bytes[1] -eq 0x4B) { '.msix' } else { '.bin' }
-            $installer = Join-Path $env:RUNNER_TEMP ('djay-installer' + $ext)
-            Move-Item (Join-Path $env:RUNNER_TEMP 'djay-download') $installer -Force
-            break
-        }
-    } catch { Note "download $url : $($_.Exception.Message)" }
+        $pattern = $item.Element.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+        $pattern.Invoke(); $done = $true
+    } catch { }
+    if (-not $done) {
+        try { $item.Element.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); $done = $true } catch { }
+    }
+    if (-not $done) { [Input]::Click($item.X, $item.Y) }
+    Start-Sleep -Milliseconds 1500
 }
-$fromStore = [bool](Get-AppxPackage *djay* -ErrorAction SilentlyContinue)
-if (-not $installer -and -not $fromStore) { Note 'NO INSTALLER FOUND'; Shot 'no-installer'; exit 0 }
-if ($installer) {
-$sig = Get-AuthenticodeSignature $installer
-Note "installer $installer : signature $($sig.Status) by $($sig.SignerCertificate.Subject)"
-$text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($installer)[0..([Math]::Min(20MB, (Get-Item $installer).Length) - 1)])
-foreach ($kind in 'Nullsoft', 'Inno Setup', 'WiX', 'Squirrel', 'InstallShield', 'Advanced Installer', 'MSIX', 'AppxManifest', 'Electron', 'Qt5Core', 'Qt6Core') {
-    if ($text.Contains($kind)) { Note "installer mentions: $kind" }
+function Keys([string]$keys, [string]$why) {
+    Note "keys $keys : $why"
+    $p = Djay
+    if ($p) { [Input]::SetForegroundWindow($p.MainWindowHandle) | Out-Null }
+    Start-Sleep -Milliseconds 300
+    [System.Windows.Forms.SendKeys]::SendWait($keys)
+    Start-Sleep -Milliseconds 1500
 }
 
+# 1. Install
+& winget --version | ForEach-Object { Note "winget $_" }
+Listing 'before'
+$w = & winget install --id 9P9RB7ZF49XK --source msstore --accept-package-agreements --accept-source-agreements --silent 2>&1
+$w | Where-Object { $_ -notmatch '^\s*[^\w\s]+\s+\d+%|^\s*$|^\s*[-\\|/]\s*$' } | ForEach-Object { Note "winget: $_" }
+$appx = Get-AppxPackage *djay* -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $appx) { Note 'djay did not install'; exit 0 }
+Note "appx: $($appx.Name) $($appx.Version) $($appx.InstallLocation)"
+Copy-Item (Join-Path $appx.InstallLocation 'AppxManifest.xml') (Join-Path $out 'AppxManifest.xml') -ErrorAction SilentlyContinue
+Get-ChildItem $appx.InstallLocation -Recurse -ErrorAction SilentlyContinue |
+    ForEach-Object { '{0,12} {1}' -f $(if ($_.PSIsContainer) { '<dir>' } else { $_.Length }), $_.FullName.Substring($appx.InstallLocation.Length) } |
+    Set-Content (Join-Path $out 'install-files.txt')
+
+# 2. Everything in djay's install that mentions OSC (while djay runs, in the background)
+& python -m pip install -q zstandard 2>&1 | Out-Null
+$scan = Start-Process python -ArgumentList @("$PSScriptRoot\strings_scan.py", "`"$($appx.InstallLocation)`"", "`"$out`"") -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $out 'scan.txt') -RedirectStandardError (Join-Path $out 'scan-errors.txt')
+
+# 3. Test tracks in Music: a 124 BPM click track and a 128 BPM one, 3 minutes each, tagged
+& python "$PSScriptRoot\make_tracks.py" "$env:USERPROFILE\Music" 2>&1 | ForEach-Object { Note "tracks: $_" }
+
+# 4. Start djay with the OSC listener running (15 minutes: through every step below)
+$listener = Start-Process python -ArgumentList @("$PSScriptRoot\osc_listen.py", (Join-Path $out 'osc.jsonl'), '900') -PassThru -RedirectStandardOutput (Join-Path $out 'osc-listener.txt') -NoNewWindow
+$aumid = "$($appx.PackageFamilyName)!App"
+Start-Process "shell:AppsFolder\$aumid"
+for ($i = 0; $i -lt 30 -and -not (Djay); $i++) { Start-Sleep 2 }
+Start-Sleep 8
+$p = Djay
+if (-not $p) { Note 'djay has no window'; Shot 'no-window'; exit 0 }
+[Input]::ShowWindow($p.MainWindowHandle, 3) | Out-Null   # maximised: more of its UI on screen
+Start-Sleep 3
+
+# 5. Through the first-run screens: the first of these on screen is pressed, until none is left. Never anything
+# that buys, signs in or picks a streaming service.
+$prefer = 'Continue', 'Other', 'Pro', 'Intermediate', 'Skip', 'Not Now', 'Not now', 'Maybe Later', 'Maybe later', 'Later', 'No Thanks',
+          'No thanks', 'Get Started', 'Start', 'Done', 'OK', 'Ok', 'Close', 'Dismiss', 'Allow', 'Accept'
+$never = 'Subscribe|Purchase|Restore|Buy|Sign ?in|Log ?in|Apple Music|Spotify|TIDAL|SoundCloud|Beatport|Minimize|Restore|Maximize|terms|privacy'
+$pressed = @{}
+for ($step = 1; $step -le 30; $step++) {
+    $v = Dump ("start-{0:d2}" -f $step)
+    $buttons = $v | Where-Object { $_.Type -match 'Button|ListItem|RadioButton|CheckBox|Hyperlink' -and $_.Enabled -and $_.Name -notmatch $never -and $_.Id -notmatch 'ChromeButton' }
+    $pick = $null
+    foreach ($name in $prefer) {
+        $pick = $buttons | Where-Object { $_.Name -eq $name -and $pressed["$name@$($_.X),$($_.Y)"] -lt 3 } | Select-Object -First 1
+        if ($pick) { break }
+    }
+    # The subscription offer closes with its icon button (no name UI Automation can read, shown as "?")
+    if (-not $pick) {
+        $pick = $buttons | Where-Object { $_.Name -eq '?' -and $_.Id -notmatch 'ChromeButton' -and $pressed["?@$($_.X),$($_.Y)"] -lt 2 } | Select-Object -First 1
+    }
+    if (-not $pick) { Note "start: nothing left to press after step $step"; break }
+    $pressed["$($pick.Name)@$($pick.X),$($pick.Y)"]++
+    Press $pick "first-run step $step"
+    Start-Sleep 2
 }
-# 3. Install
-if (-not $fromStore) { Listing 'before' }
-if (-not $installer) { Note 'installed from the Microsoft Store' }
-elseif ($installer -like '*.msix') {
-    try { Add-AppxPackage -Path $installer -ErrorAction Stop; Note 'Add-AppxPackage: ok' } catch { Note "Add-AppxPackage: $($_.Exception.Message)" }
-} else {
-    $installArgs = if ($text.Contains('Inno Setup')) { '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' } elseif ($text.Contains('Nullsoft')) { '/S' } else { '/quiet /norestart' }
-    $p = Start-Process $installer -ArgumentList $installArgs -PassThru
-    if (-not $p.WaitForExit(600000)) { Note 'installer still running after 10 min'; Shot 'installer-stuck' }
-    Note "installer ($installArgs) exit $($p.ExitCode)"
+
+# 6. The main screen, then djay's settings: a button named like settings or preferences, else Ctrl+,
+$main = Dump 'main'
+Note ("main screen: {0} elements; buttons: {1}" -f $main.Count, (($main | Where-Object Type -match 'Button' | ForEach-Object Name | Sort-Object -Unique) -join ' | '))
+$gear = $main | Where-Object { $_.Name -match '^(Settings|Preferences|Setup)$|settings|preferences' -or $_.Id -match 'Settings|Preferences' } | Select-Object -First 1
+if ($gear) { Press $gear 'settings' } else { Keys '^,' 'settings by shortcut' }
+Start-Sleep 2
+$s = Dump 'settings'
+if (-not ($s | Where-Object { $_.Name -match 'OSC|Open Sound' })) {
+    # Settings with tabs or sections: each tried in turn, looking for OSC
+    $sections = $s | Where-Object { $_.Type -match 'TabItem|ListItem|Button' -and $_.Name -and $_.Name -notmatch $never } | Select-Object -First 25
+    $n = 0
+    foreach ($sec in $sections) {
+        $n++
+        Press $sec "settings section"
+        $here = Dump ("settings-{0:d2}" -f $n)
+        if ($here | Where-Object { $_.Name -match 'OSC|Open Sound' }) { Note "OSC found under '$($sec.Name)'"; $s = $here; break }
+    }
 }
-Start-Sleep 10
-Shot 'after-install'
-
-# 4. Where djay is
-$appx = Get-AppxPackage *djay* -ErrorAction SilentlyContinue
-if ($appx) { Note "appx: $($appx.Name) $($appx.Version) $($appx.InstallLocation)" }
-$exe = @(Get-ChildItem "$env:ProgramFiles", "${env:ProgramFiles(x86)}", "$env:LOCALAPPDATA" -Recurse -Depth 4 -Filter '*djay*.exe' -ErrorAction SilentlyContinue |
-         Where-Object { $_.Name -notmatch 'unins|setup|install|update' }) | Select-Object -First 1
-Note "exe: $($exe.FullName)"
-Get-StartApps | Where-Object { $_.Name -match 'djay' } | ForEach-Object { Note "start app: $($_.Name) -> $($_.AppID)" }
-
-# 5. Start it, with the OSC listener running, screenshots and the UI tree as it comes up
-$listener = Start-Process python -ArgumentList @("$PSScriptRoot\osc_listen.py", (Join-Path $out 'osc.jsonl'), '170') -PassThru -RedirectStandardOutput (Join-Path $out 'osc-listener.txt') -NoNewWindow
-$app = Get-StartApps | Where-Object { $_.Name -match 'djay' } | Select-Object -First 1
-if ($exe) { Start-Process $exe.FullName } elseif ($app) { Start-Process "shell:AppsFolder\$($app.AppID)" } else { Note 'nothing to start' }
-for ($i = 1; $i -le 15; $i++) { Start-Sleep 10; Shot ('running-{0:d2}' -f $i) }
-Get-Process | Where-Object { $_.ProcessName -match 'djay' } | ForEach-Object { Note "process: $($_.ProcessName) $($_.Path) window '$($_.MainWindowTitle)'" }
-
-# The UI Automation tree of djay's window (names, control types): where its settings and OSC switch are
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$djay = Get-Process | Where-Object { $_.ProcessName -match 'djay' -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1
-if ($djay) {
-    $root = [System.Windows.Automation.AutomationElement]::FromHandle($djay.MainWindowHandle)
-    $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
-    $lines = foreach ($e in $all) { try { '{0} | {1} | {2}' -f $e.Current.ControlType.ProgrammaticName, $e.Current.Name, $e.Current.AutomationId } catch { } }
-    $lines | Set-Content (Join-Path $out 'uia-tree.txt')
-    Note "UI Automation: $($all.Count) elements"
+$osc = $s | Where-Object { $_.Name -match 'OSC|Open Sound' }
+$osc | ForEach-Object { Note "OSC element: $($_.Type) '$($_.Name)' $($_.Id) $($_.Rect)" }
+# The switch beside it: the nearest checkbox or button on the same row
+foreach ($o in $osc) {
+    $switch = $s | Where-Object { $_.Type -match 'CheckBox|Button' -and [Math]::Abs($_.Y - $o.Y) -lt 20 -and $_ -ne $o } | Select-Object -First 1
+    if ($switch) { Press $switch "OSC switch beside '$($o.Name)'"; Dump 'osc-on' | Out-Null; break }
 }
+$after = Visible
+$after | Where-Object { $_.Name -match 'port|host|address|IP|OSC|send|receive' } | ForEach-Object { Note "OSC setting: $($_.Type) '$($_.Name)' $($_.Id) $($_.Rect)" }
+Keys '{ESC}' 'settings closed'
 
-# 6. What it wrote
-$listener.WaitForExit(60000) | Out-Null
+# 7. A track on deck 1 and playing: the library's first row loaded by double-click and Enter, then play (space)
+$lib = Dump 'library'
+$row = $lib | Where-Object { $_.Type -match 'DataItem|ListItem|TreeItem' -and $_.Name -match 'Wave Probe' } | Select-Object -First 1
+if (-not $row) {
+    $search = $lib | Where-Object { $_.Type -match 'Edit' } | Select-Object -First 1
+    if ($search) { Press $search 'library search'; Keys 'Wave Probe{ENTER}' 'search for the test tracks'; $lib = Dump 'library-search'
+                   $row = $lib | Where-Object { $_.Name -match 'Wave Probe' -and $_.Type -notmatch 'Edit' } | Select-Object -First 1 }
+}
+if ($row) {
+    Note "track row: $($row.Type) '$($row.Name)' $($row.Rect)"
+    [Input]::Click($row.X, $row.Y); Start-Sleep -Milliseconds 150; [Input]::Click($row.X, $row.Y)
+    Start-Sleep 4
+    Dump 'loaded' | Out-Null
+} else { Note 'no test track in the library' }
+$play = Visible | Where-Object { $_.Name -match '^Play' -and $_.Type -match 'Button' } | Select-Object -First 1
+if ($play) { Press $play 'play deck 1' } else { Keys ' ' 'play by space' }
+for ($i = 1; $i -le 6; $i++) { Start-Sleep 10; Shot ("playing-{0:d2}" -f $i) }
+Dump 'playing' | Out-Null
+
+# 8. Ask djay's process which UDP ports it holds: where OSC goes out from (and whether it listens)
+Get-NetUDPEndpoint -ErrorAction SilentlyContinue | Where-Object OwningProcess -eq (Djay).Id |
+    ForEach-Object { Note "djay UDP: $($_.LocalAddress):$($_.LocalPort)" }
+Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object OwningProcess -eq (Djay).Id |
+    ForEach-Object { Note "djay TCP: $($_.LocalAddress):$($_.LocalPort) -> $($_.RemoteAddress):$($_.RemotePort) $($_.State)" }
+
+# 9. What it wrote and what it sent
+Stop-Process -Id $listener.Id -ErrorAction SilentlyContinue
+Start-Sleep 2
+Note ("OSC packets: {0}" -f @(Get-Content (Join-Path $out 'osc.jsonl') -ErrorAction SilentlyContinue).Count)
 Listing 'after'
-$before = Get-Content (Join-Path $out 'files-before.txt'); $after = Get-Content (Join-Path $out 'files-after.txt')
-$new = Compare-Object $before $after | Where-Object SideIndicator -eq '=>' | Select-Object -ExpandProperty InputObject
+$new = Compare-Object (Get-Content (Join-Path $out 'files-before.txt')) (Get-Content (Join-Path $out 'files-after.txt')) |
+    Where-Object SideIndicator -eq '=>' | Select-Object -ExpandProperty InputObject
 $new | Set-Content (Join-Path $out 'files-new.txt')
 $keep = Join-Path $out 'settings'
 New-Item -ItemType Directory -Force $keep | Out-Null
 foreach ($f in $new) {
     $item = Get-Item $f -ErrorAction SilentlyContinue
-    if ($item -and -not $item.PSIsContainer -and $item.Length -lt 2MB -and $item.Extension -match '\.(json|plist|xml|ini|cfg|txt|log|db|sqlite|settings|dat)$') {
+    if ($item -and -not $item.PSIsContainer -and $item.Length -lt 4MB -and $item.Extension -match '\.(json|plist|xml|ini|cfg|txt|log|db|sqlite|settings|dat|conf)$') {
         Copy-Item $f (Join-Path $keep (($f -replace '[:\\]+', '_'))) -ErrorAction SilentlyContinue
     }
 }
-Note "new files: $($new.Count)"
+if (-not $scan.WaitForExit(900000)) { Note 'string scan still running after 15 min' }
+Get-Content (Join-Path $out 'scan.txt') -ErrorAction SilentlyContinue | ForEach-Object { Note "scan: $_" }
 Note 'probe finished'
