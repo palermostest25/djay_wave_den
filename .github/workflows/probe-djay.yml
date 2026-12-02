@@ -7,6 +7,9 @@ on:
   push:
     paths: ['probe/**', '.github/workflows/probe-djay.yml']
 
+permissions:
+  contents: write   # each run's findings pushed to the probe-results branch
+
 jobs:
   probe:
     runs-on: windows-latest
@@ -19,6 +22,18 @@ jobs:
       - name: Install, start and watch djay Pro
         shell: powershell
         run: .\probe\probe.ps1
+      - name: Push the findings to the probe-results branch
+        if: always()
+        shell: bash
+        run: |
+          mkdir results
+          find out -type f -size -8M -exec cp --parents {} results/ \;
+          cd results
+          git init -q && git checkout -q -b probe-results
+          echo "Run ${{ github.run_id }} of ${{ github.sha }}" > RUN.txt
+          git add -A
+          git -c user.name='djay probe' -c user.email='probe@users.noreply.github.com' commit -qm "Probe run ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" probe-results
       - uses: actions/upload-artifact@v4
         if: always()
         with:
