@@ -53,6 +53,31 @@ foreach ($page in Get-ChildItem $out -Filter 'page-*.html') {
 $candidates = @($links | Where-Object { $_ -match '\.(exe|msix|msixbundle|appx|appxbundle|appinstaller)(\?|$)' -or $_ -match 'download' -and $_ -match 'windows|win' })
 Note "installer candidates: $($candidates -join ' | ')"
 
+# The download is a short link: followed hop by hop. A Microsoft Store product id at the end is installed with winget.
+$storeId = $null
+$hop = 'https://geni.us/djayProWindows'
+for ($i = 0; $i -lt 8 -and $hop; $i++) {
+    try {
+        $r = Invoke-WebRequest -Uri $hop -Headers $headers -UseBasicParsing -MaximumRedirection 0 -ErrorAction Stop
+        Note "hop $hop : $($r.StatusCode) (no redirect)"
+        $meta = [regex]::Match($r.Content, 'url=([^"''>]+)')
+        $hop = if ($meta.Success) { $meta.Groups[1].Value } else { $null }
+    } catch {
+        $resp = $_.Exception.Response
+        $next = if ($resp) { $resp.Headers['Location'] } else { $null }
+        Note "hop $hop -> $next"
+        $hop = $next
+    }
+    if ($hop -match '(9[A-Z0-9]{11})') { $storeId = $Matches[1] }
+}
+Note "Microsoft Store id: $storeId"
+if ($storeId) {
+    Listing 'before'
+    & winget --version | ForEach-Object { Note "winget $_" }
+    $w = & winget install --id $storeId --source msstore --accept-package-agreements --accept-source-agreements --silent 2>&1
+    $w | ForEach-Object { Note "winget: $_" }
+}
+
 # 2. Download the first real installer
 $installer = $null
 foreach ($c in $candidates) {
@@ -71,7 +96,9 @@ foreach ($c in $candidates) {
         }
     } catch { Note "download $url : $($_.Exception.Message)" }
 }
-if (-not $installer) { Note 'NO INSTALLER FOUND'; Shot 'no-installer'; exit 0 }
+$fromStore = [bool](Get-AppxPackage *djay* -ErrorAction SilentlyContinue)
+if (-not $installer -and -not $fromStore) { Note 'NO INSTALLER FOUND'; Shot 'no-installer'; exit 0 }
+if ($installer) {
 $sig = Get-AuthenticodeSignature $installer
 Note "installer $installer : signature $($sig.Status) by $($sig.SignerCertificate.Subject)"
 $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($installer)[0..([Math]::Min(20MB, (Get-Item $installer).Length) - 1)])
@@ -79,9 +106,11 @@ foreach ($kind in 'Nullsoft', 'Inno Setup', 'WiX', 'Squirrel', 'InstallShield', 
     if ($text.Contains($kind)) { Note "installer mentions: $kind" }
 }
 
+}
 # 3. Install
-Listing 'before'
-if ($installer -like '*.msix') {
+if (-not $fromStore) { Listing 'before' }
+if (-not $installer) { Note 'installed from the Microsoft Store' }
+elseif ($installer -like '*.msix') {
     try { Add-AppxPackage -Path $installer -ErrorAction Stop; Note 'Add-AppxPackage: ok' } catch { Note "Add-AppxPackage: $($_.Exception.Message)" }
 } else {
     $installArgs = if ($text.Contains('Inno Setup')) { '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' } elseif ($text.Contains('Nullsoft')) { '/S' } else { '/quiet /norestart' }
