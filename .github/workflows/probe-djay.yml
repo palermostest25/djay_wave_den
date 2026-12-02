@@ -1,0 +1,27 @@
+name: Probe djay Pro (Windows)
+
+# A lab run on GitHub's Windows machine: install djay Pro, start it, and record what it does (installer, settings,
+# screenshots, UI tree, OSC output). Runs on each push to probe/ and by hand.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['probe/**', '.github/workflows/probe-djay.yml']
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install, start and watch djay Pro
+        shell: powershell
+        run: .\probe\probe.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: djay-probe
+          path: out/
+          if-no-files-found: warn
