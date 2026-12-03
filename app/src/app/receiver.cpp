@@ -8,6 +8,7 @@
 #include <QNetworkDatagram>
 #include <QSemaphore>
 #include <QUdpSocket>
+#include <QVariant>
 
 Q_LOGGING_CATEGORY(lcReceiver, "wave.osc")
 
@@ -45,7 +46,7 @@ QString Receiver::listen(int port) {
             return;
         }
         // A deep receive buffer: four decks at 50 bundles a second never overflow it while Wave is briefly busy.
-        socket->setSocketOption(QAbstractSocket::ReceiveBufferSizeSocketOption, 1 << 20);
+        socket->setSocketOption(QAbstractSocket::ReceiveBufferSizeSocketOption, QVariant(1 << 20));
         connect(socket, &QUdpSocket::readyRead, socket, [this, socket] {
             while (socket->hasPendingDatagrams()) {
                 const QNetworkDatagram d = socket->receiveDatagram();

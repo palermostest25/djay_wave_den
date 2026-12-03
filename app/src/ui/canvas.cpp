@@ -487,7 +487,8 @@ void Canvas::drawPanel(QPainter &p, int idx, const QRectF &r) {
         if (!deck.error.isEmpty()) text(p, QRectF(textX, top + line, textW, line), deck.error, line * .55, QColor("#9aa3ad"));
     } else {
         // djay's song structure: the section playing now, and the one coming (Intro, Buildup, Drop, Breakdown, Outro).
-        if (deck.status && s.flag("segments") && !deck.status->segment.isEmpty()) {
+        if (deck.status && s.flag("segments") && !deck.status->segment.isEmpty() &&
+            inner.right() - textX - chipWidth(p, line * .78, deck.status->segment.toUpper()) > line * 4.5) {  // the title comes first
             const double chipH = line * .78;
             double right = inner.right();
             const QString section = deck.status->segment.toUpper(), next = deck.status->upcoming.toUpper();

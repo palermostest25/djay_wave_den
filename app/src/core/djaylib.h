@@ -8,6 +8,7 @@
 #include "core/tsaf.h"
 
 #include <QDateTime>
+#include <QMetaType>
 #include <QString>
 #include <QStringList>
 
@@ -93,3 +94,4 @@ private:
 };
 
 }  // namespace wave
+Q_DECLARE_METATYPE(wave::DjayTrack)

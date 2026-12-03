@@ -352,7 +352,7 @@ void SettingsPage::build() {
     offset->setMinimumHeight(44);
     connect(offset, &QSpinBox::valueChanged, this, [this](int v) { window_->setView("osc_offset_ms", v); });
     p->row(QStringLiteral("Waveform timing"), offset,
-           QStringLiteral("If the beats you hear land before or after the playhead, move the waveforms by this much (+ moves them earlier)."));
+           QStringLiteral("If the beats you hear land before or after the playhead, move the waveforms by this much (+ moves them ahead)."));
     p->card(QStringLiteral("djay itself"));
     p->row(QStringLiteral("Start djay with Wave"), sw("start_djay"), QStringLiteral("djay starts when Wave does, if it isn't running."));
     p->row(QStringLiteral("djay"), buttons({action(QStringLiteral("SHOW DJAY"), [this] { window_->showDjay(); })}),

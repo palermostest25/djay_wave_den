@@ -112,6 +112,7 @@ add_test(NAME core_tests COMMAND core_tests)
 
 add_executable(app_tests tests/app_tests.cpp)
 target_link_libraries(app_tests PRIVATE waveapp Qt6::Test)
+target_compile_definitions(app_tests PRIVATE WAVE_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
 add_test(NAME app_tests COMMAND app_tests)
 # Off screen where Qt has that platform; a static Windows Qt has only the desktop one, which CI's runner has.
 if(NOT WIN32)

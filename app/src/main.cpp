@@ -3,6 +3,7 @@
 #include "app/install.h"
 #include "app/session.h"
 #include "app/updater.h"
+#include "core/analyse.h"
 #include "core/clock.h"
 #include "host/djay.h"
 #include "core/settings.h"
@@ -115,10 +116,11 @@ int main(int argc, char **argv) {
     const QCommandLineOption uninstall("uninstall", "Remove djay Wave from this computer.");
     const QCommandLineOption uninstallNow("uninstall-now");
     const QCommandLineOption afterInstall("after-install");
+    const QCommandLineOption analyse("analyse", "Analyse <file> as Wave would for a deck, print what it found, then quit.", "file");
     const QCommandLineOption selfCheck("self-check", "Check this build can read artwork and reach GitHub over HTTPS.");
     const QCommandLineOption page("page", "Open on <page>: settings, browser, or a settings page.", "page");
     const QCommandLineOption applianceMode("appliance", "Wave as the computer's only screen (Windows IoT Enterprise shell): × offers sleep, restart, shut down.");
-    args.addOptions({demo, config, smoke, installSelf, replace, uninstall, uninstallNow, afterInstall, page, selfCheck, applianceMode});
+    args.addOptions({demo, config, smoke, analyse, installSelf, replace, uninstall, uninstallNow, afterInstall, page, selfCheck, applianceMode});
     args.process(app);
 
     if (args.isSet(selfCheck)) {
@@ -127,6 +129,16 @@ int main(int argc, char **argv) {
         const bool tls = QSslSocket::supportsSsl();
         fprintf(stdout, "jpeg %d, tls %d (%s)\n", jpeg, tls, qPrintable(QSslSocket::availableBackends().join(", ")));
         return jpeg && tls ? 0 : 1;
+    }
+    if (args.isSet(analyse)) {
+        QString error;
+        const auto a = wave::analyseFile(args.value(analyse), &error);
+        if (!a) { fprintf(stdout, "not analysed: %s\n", qPrintable(error)); return 1; }
+        double low = 0, mid = 0, high = 0;
+        for (int i = 0; i < a->columns(); ++i) { low += a->low[size_t(i)]; mid += a->mid[size_t(i)]; high += a->high[size_t(i)]; }
+        const int n = std::max(1, a->columns());
+        fprintf(stdout, "%.2f s, %d columns; mean low %.2f mid %.2f high %.2f\n", a->duration, a->columns(), low / n, mid / n, high / n);
+        return a->columns() > 0 && low / n > .05 ? 0 : 1;
     }
     // The installer's halves: no window, an exit code.
     if (args.isSet(installSelf)) return wave::install::runInstall();

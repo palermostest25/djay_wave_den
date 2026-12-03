@@ -1,0 +1,233 @@
+name: Test and build djay Wave
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Draft a release with this tag (for example v1.0.0) from the commit this run builds'
+        required: false
+        default: ''
+      publish_tag:
+        description: 'Only publish the drafted release with this tag (for example v1.0.0); nothing is built'
+        required: false
+        default: ''
+  push:
+    branches: [main, 'claude/**']
+    paths: ['app/**', 'installer/**', '.github/workflows/build.yml']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  publish:
+    # Publishes a draft checked on GitHub as the latest full release: Wave's updater offers it from then on.
+    if: startsWith(inputs.publish_tag, 'v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.publish_tag }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets --jq '{draft: .isDraft, files: [.assets[].name]}'
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,url
+  linux:
+    # The tests, quickly: djay's OSC and library, the analysis, the window off screen.
+    if: ${{ !startsWith(inputs.publish_tag, 'v') }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq qt6-base-dev libgl-dev libssl-dev ninja-build
+      - run: cmake -S app -B app-build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build app-build
+      - run: QT_QPA_PLATFORM=offscreen ctest --test-dir app-build --output-on-failure --timeout 300
+  app:
+    # Windows: one static exe (Qt from vcpkg, built once and cached). macOS: Qt's frameworks, Apple silicon.
+    if: ${{ !startsWith(inputs.publish_tag, 'v') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            triplet: x64-windows-wave
+          - os: macos-15
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    env:
+      VCPKG_TAG: '2025.07.25'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        if: runner.os != 'Windows'
+        with:
+          version: '6.8.3'
+          cache: true
+      - name: Set up MSVC
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Fetch vcpkg
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "$VCPKG_TAG" https://github.com/microsoft/vcpkg "$RUNNER_TEMP/vcpkg"
+          "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.bat" -disableMetrics
+          echo "VCPKG_BINARY_SOURCES=clear;files,$RUNNER_TEMP/vcpkg-cache,readwrite" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/vcpkg-cache"
+      - uses: actions/cache/restore@v4
+        if: runner.os == 'Windows'
+        with:
+          path: ${{ runner.temp }}/vcpkg-cache
+          key: vcpkg-${{ matrix.triplet }}-${{ env.VCPKG_TAG }}-${{ hashFiles('app/vcpkg.json', 'app/triplets/*') }}-${{ github.run_id }}
+          restore-keys: vcpkg-${{ matrix.triplet }}-${{ env.VCPKG_TAG }}-${{ hashFiles('app/vcpkg.json', 'app/triplets/*') }}-
+      - name: Build
+        id: build
+        shell: bash
+        run: |
+          pip install ninja || true
+          args=(-DCMAKE_BUILD_TYPE=Release -DWAVE_PACKAGED=ON)
+          if [ -n "${{ matrix.triplet }}" ]; then
+            args+=("-DCMAKE_TOOLCHAIN_FILE=$RUNNER_TEMP/vcpkg/scripts/buildsystems/vcpkg.cmake"
+                   "-DVCPKG_TARGET_TRIPLET=${{ matrix.triplet }}" "-DVCPKG_HOST_TRIPLET=${{ matrix.triplet }}"
+                   "-DVCPKG_OVERLAY_TRIPLETS=$PWD/app/triplets")
+          fi
+          if [ -n "${{ matrix.arch }}" ]; then
+            args+=("-DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }}" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0)
+          fi
+          cmake -S app -B app-build -G Ninja "${args[@]}" 2>&1 | tee configure.log
+          if grep -q "^Building " configure.log; then echo "rebuilt=true" >> "$GITHUB_OUTPUT"; fi
+          cmake --build app-build 2>&1 | tee build.log
+          test "${PIPESTATUS[0]}" = 0
+      - uses: actions/cache/save@v4
+        # Saved even when Wave's own build fails: Qt takes long to build, and is the same either way.
+        if: always() && runner.os == 'Windows' && steps.build.outputs.rebuilt == 'true'
+        with:
+          path: ${{ runner.temp }}/vcpkg-cache
+          key: vcpkg-${{ matrix.triplet }}-${{ env.VCPKG_TAG }}-${{ hashFiles('app/vcpkg.json', 'app/triplets/*') }}-${{ github.run_id }}
+      - name: Test
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" != Windows ]; then export QT_QPA_PLATFORM=offscreen; fi
+          ctest --test-dir app-build --output-on-failure --timeout 300
+      - name: Package for Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist, validation | Out-Null
+          Copy-Item "app-build\djay Wave.exe" "dist\djay Wave.exe"
+          # One self-contained exe: nothing but Windows' own libraries.
+          $deps = dumpbin /dependents "dist\djay Wave.exe" | Select-String '\.dll' | ForEach-Object { $_.ToString().Trim() }
+          $deps
+          $foreign = $deps | Where-Object { $_ -match '^(Qt|lib|msvcp|vcruntime|sqlite)' }
+          if ($foreign) { throw "Wave needs DLLs it doesn't carry: $foreign" }
+          Copy-Item "dist\djay Wave.exe" dist\djay-Wave-Windows-x64.exe
+          $check = Start-Process "dist\djay Wave.exe" -ArgumentList '--self-check' -Wait -PassThru
+          if ($check.ExitCode) { throw "This build can't read JPEG artwork or speak HTTPS" }
+          $run = Start-Process "dist\djay Wave.exe" -ArgumentList '--demo','--config','validation\profile.json','--smoke-test','validation\windows-demo.png' -Wait -PassThru
+          if ($run.ExitCode) { throw "Wave did not start" }
+          foreach ($page in 'settings','browser','djay') {
+            $run = Start-Process "dist\djay Wave.exe" -ArgumentList '--demo','--config','validation\profile.json','--page',$page,'--smoke-test',"validation\windows-$page.png" -Wait -PassThru
+            if ($run.ExitCode) { throw "Wave did not show $page" }
+          }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $version = (Select-String -Path app\CMakeLists.txt -Pattern 'project\(DjayWave VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          & $iscc /Q "/DAppVersion=$version" installer\windows\DjayWave.iss
+          if ($LASTEXITCODE) { throw "The installer did not build" }
+      - name: Decode audio with Media Foundation
+        if: runner.os == 'Windows'
+        shell: pwsh
+        # Wave's own waveform from an MP3 and an M4A, as Windows decodes them (the formats djay libraries hold most).
+        run: |
+          $ffmpeg = (Get-Command ffmpeg -ErrorAction SilentlyContinue)
+          if (-not $ffmpeg) { choco install ffmpeg -y --no-progress | Out-Null }
+          New-Item -ItemType Directory -Force audio | Out-Null
+          ffmpeg -loglevel error -f lavfi -i "sine=frequency=60:duration=8" -f lavfi -i "sine=frequency=6000:duration=8" -filter_complex amix=inputs=2 audio\test.mp3
+          ffmpeg -loglevel error -f lavfi -i "sine=frequency=60:duration=8" audio\test.m4a
+          $run = Start-Process "dist\djay Wave.exe" -ArgumentList '--analyse','audio\test.mp3' -Wait -PassThru -RedirectStandardOutput audio\mp3.txt
+          Get-Content audio\mp3.txt
+          if ($run.ExitCode) { throw "MP3 was not analysed" }
+          $run = Start-Process "dist\djay Wave.exe" -ArgumentList '--analyse','audio\test.m4a' -Wait -PassThru -RedirectStandardOutput audio\m4a.txt
+          Get-Content audio\m4a.txt
+          if ($run.ExitCode) { throw "M4A was not analysed" }
+      - name: Install, start and uninstall with the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process dist\djay-Wave-Setup-Windows-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=desktopicon' -Wait
+          $folder = "$env:LOCALAPPDATA\Programs\djay Wave"
+          if (-not (Test-Path "$folder\djay Wave.exe")) { throw "Wave was not installed" }
+          $run = Start-Process "$folder\djay Wave.exe" -ArgumentList '--demo','--config','validation\installed.json','--smoke-test','validation\installed.png' -Wait -PassThru
+          if ($run.ExitCode) { throw "The installed Wave did not start" }
+          Start-Process "$folder\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -Wait
+          Start-Sleep -Seconds 3
+          if (Test-Path "$folder\djay Wave.exe") { throw "Wave was not uninstalled" }
+      - name: Install from the portable exe into Program Files, start, uninstall
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $run = Start-Process "dist\djay Wave.exe" -ArgumentList '--install' -Wait -PassThru
+          if ($run.ExitCode) { throw "--install failed ($($run.ExitCode))" }
+          $exe = "$env:ProgramFiles\djay Wave\djay Wave.exe"
+          if (-not (Test-Path $exe)) { throw "Not in Program Files" }
+          $run = Start-Process $exe -ArgumentList '--demo','--config','validation\pf.json','--smoke-test','validation\program-files.png' -Wait -PassThru
+          if ($run.ExitCode) { throw "The installed Wave did not start" }
+          $run = Start-Process $exe -ArgumentList '--uninstall-now' -Wait -PassThru
+          if ($run.ExitCode) { throw "--uninstall-now failed" }
+          Start-Sleep -Seconds 6
+          if (Test-Path "$env:ProgramFiles\djay Wave") { throw "Wave's folder is still there" }
+      - name: Package for macOS
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p dist validation dmg
+          cp -R "app-build/djay Wave.app" dmg/
+          macdeployqt "dmg/djay Wave.app"
+          codesign --force --deep --sign - --identifier io.github.palermostest25.djay-wave "dmg/djay Wave.app"
+          codesign --verify --deep --strict "dmg/djay Wave.app"
+          "dmg/djay Wave.app/Contents/MacOS/djay Wave" --self-check
+          "dmg/djay Wave.app/Contents/MacOS/djay Wave" --demo --config validation/profile.json --smoke-test "$PWD/validation/mac-demo.png"
+          ln -s /Applications dmg/Applications
+          for attempt in 1 2 3; do
+            rm -f dist/djay-Wave-macOS-AppleSilicon.dmg
+            hdiutil create -volname "djay Wave" -srcfolder dmg -format UDZO dist/djay-Wave-macOS-AppleSilicon.dmg && break
+            [ "$attempt" = 3 ] && exit 1
+            echo "hdiutil failed (attempt $attempt): trying again"; sleep 10
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wave-release-${{ matrix.os }}
+          path: |
+            dist/djay-Wave-*.exe
+            dist/*.dmg
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wave-screens-${{ matrix.os }}
+          path: validation/
+          if-no-files-found: ignore
+      - name: Show what failed
+        if: failure()
+        shell: bash
+        run: |
+          grep -E "error|FAILED|undefined|unresolved|fatal" build.log 2>/dev/null | grep -v "^-- \|warning" | cut -c1-400 | head -40 || true
+          find "$RUNNER_TEMP/vcpkg/buildtrees" -name '*-err.log' -size +0 2>/dev/null | head -3 | xargs -r tail -n 30 || true
+  release:
+    # Drafts the release with every download; the publish run makes it the latest full release.
+    if: startsWith(inputs.release_tag, 'v')
+    needs: [linux, app]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wave-release-*
+          merge-multiple: true
+          path: downloads
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: >-
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --generate-notes
+          --title "djay Wave ${TAG#v}" downloads/*
