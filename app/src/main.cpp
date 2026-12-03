@@ -224,7 +224,7 @@ int main(int argc, char **argv) {
             window.firstRun();
         });
     if (smokeTest)
-        QTimer::singleShot(900, &window, [&window, &app, path = args.value(smoke)] {
+        QTimer::singleShot(qEnvironmentVariableIntValue("WAVE_SMOKE_MS") > 0 ? qEnvironmentVariableIntValue("WAVE_SMOKE_MS") : 900, &window, [&window, &app, path = args.value(smoke)] {
             QDir().mkpath(QFileInfo(path).absolutePath());
             const bool ok = window.isVisible() && window.grab().save(path);
             window.close();
