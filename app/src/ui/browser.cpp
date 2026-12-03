@@ -14,6 +14,7 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QLocale>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QScroller>
@@ -65,6 +66,12 @@ QString keyOf(const DjayTrack &t) { return keyText(djayKeyName(t.key)); }
 // Drag to scroll with momentum, for a finger or a mouse alike. A press becomes a tap only if the finger
 // stays put, so a scroll never opens or picks what it started on.
 void kinetic(QAbstractItemView *view) {
+#ifdef Q_OS_MACOS
+    // A Mac has a trackpad (or a wheel) that scrolls lists itself, and the finger-drag scroller below can swallow its
+    // clicks: nothing could be picked.
+    Q_UNUSED(view);
+    return;
+#endif
     QScroller::grabGesture(view->viewport(), QScroller::LeftMouseButtonGesture);
     QScroller *scroller = QScroller::scroller(view->viewport());
     QScrollerProperties p = scroller->scrollerProperties();
@@ -444,6 +451,33 @@ private:
     std::vector<std::pair<QPushButton *, QChar>> letters_;
 };
 
+// A press and release in the same place on a list is a tap: it picks the row under it, even where a scroller held
+// the press back. A drag (scrolling) picks nothing.
+class TapPicker : public QObject {
+public:
+    TapPicker(QAbstractItemView *view, std::function<void(int)> tapped) : QObject(view), view_(view), tapped_(std::move(tapped)) {
+        view->viewport()->installEventFilter(this);
+    }
+protected:
+    bool eventFilter(QObject *, QEvent *e) override {
+        if (e->type() == QEvent::MouseButtonPress) {
+            pressedAt_ = static_cast<QMouseEvent *>(e)->position();
+        } else if (e->type() == QEvent::MouseButtonRelease && pressedAt_) {
+            const QPointF at = static_cast<QMouseEvent *>(e)->position();
+            if ((at - *pressedAt_).manhattanLength() < 12) {
+                const QModelIndex i = view_->indexAt(at.toPoint());
+                if (i.isValid()) tapped_(i.row());
+            }
+            pressedAt_.reset();
+        }
+        return false;
+    }
+private:
+    QAbstractItemView *view_;
+    std::function<void(int)> tapped_;
+    std::optional<QPointF> pressedAt_;
+};
+
 // --- The page ------------------------------------------------------------------------------------
 
 BrowserPage::BrowserPage(QWidget *parent)
@@ -518,7 +552,10 @@ BrowserPage::BrowserPage(QWidget *parent)
     list_->setUniformItemSizes(true);
     list_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     list_->setAccessibleName(QStringLiteral("Browse list"));
-    connect(list_, &QListView::clicked, this, [this](const QModelIndex &i) { tapped(i.row()); });
+    new TapPicker(list_, [this](int row) {
+        list_->setCurrentIndex(categories_->index(row));
+        tapped(row);
+    });
     kinetic(list_);
     stack_->addWidget(list_);
     model_ = new TrackModel(this);
@@ -550,8 +587,18 @@ BrowserPage::BrowserPage(QWidget *parent)
     connect(header, &QHeaderView::sectionClicked, this, &BrowserPage::sortBy);
     kinetic(table_);
     connect(table_->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this] { selectionChanged(); });
-    // A double tap on a track loads it, as on a deck's browser.
-    connect(table_, &QTableView::doubleClicked, this, [this] { load(); });
+    // A tap picks a track; a second tap on it soon after loads it, as on a deck's browser.
+    new TapPicker(table_, [this](int row) {
+        const auto was = selectedTrack();
+        if (table_->selectionModel()->selectedRows().value(0).row() != row || !was) table_->selectRow(row);
+        const double t = now();
+        if (was && lastTrackTap_ && lastTrackTap_->first == row && t - lastTrackTap_->second < kDoubleTap) {
+            lastTrackTap_.reset();
+            load();
+            return;
+        }
+        lastTrackTap_ = {row, t};
+    });
     stack_->addWidget(table_);
 
     keyboard_ = new TouchKeyboard(search_);

@@ -292,7 +292,15 @@ private slots:
         auto *table = browser.findChild<QTableView *>();
         QVERIFY(table);
         QTRY_COMPARE(table->model()->rowCount(), 2);
-        QVERIFY(browser.step(1) == 0);
+        // A tap on a row picks it, as a finger or a mouse would.
+        browser.resize(1000, 700);
+        browser.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&browser));
+        const QRect row = table->visualRect(table->model()->index(1, 1));
+        QTest::mouseClick(table->viewport(), Qt::LeftButton, {}, row.center());
+        QTRY_VERIFY_WITH_TIMEOUT(browser.selectedTrack().has_value(), 2000);
+        QCOMPARE(browser.selectedTrack()->title, table->model()->index(1, 1).data().toString());
+        QVERIFY(browser.step(-1) == 0);
         QVERIFY(browser.selectedTrack());
         QSignalSpy spy(&browser, &BrowserPage::loadRequested);
         browser.loadHighlighted();
