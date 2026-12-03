@@ -277,6 +277,31 @@ Start-Sleep 2
 Dump 'settings-after' | Out-Null
 Visible | Where-Object { $_.Name -match 'OSC|Sending|Stopped|PRO|port|address' } | ForEach-Object { Note "OSC now: $($_.Type) '$($_.Name)'" }
 
+# 8b. A second track handed to the running djay (as Wave's LOAD would): which deck takes it?
+$v = Visible
+foreach ($b in $v | Where-Object { $_.Type -match 'Button' -and $_.Name -eq '?' } | Select-Object -First 1) { Press $b 'close the offer' }
+Dump 'before-second' | Out-Null
+$second = Join-Path $env:USERPROFILE 'Music\Wave Probe 128.wav'
+$r = [Input]::Launch($aumid, "`"$second`""); Note "second track to the running djay: $r"
+Start-Sleep 12
+$v = Dump 'second-loaded'
+$v | Where-Object { $_.Name -match 'Wave Probe|^1(24|28)' } | ForEach-Object { Note "after second: $($_.Type) '$($_.Name)' $($_.Rect)" }
+$third = Join-Path $env:USERPROFILE 'Music\Wave Probe 124.wav'
+$r = [Input]::Launch($aumid, "`"$third`""); Note "third (124 again) to the running djay: $r"
+Start-Sleep 12
+$v = Dump 'third-loaded'
+$v | Where-Object { $_.Name -match 'Wave Probe|^1(24|28)' } | ForEach-Object { Note "after third: $($_.Type) '$($_.Name)' $($_.Rect)" }
+
+# 8c. djay's library, closed first so its write-ahead log is folded in
+$p = Djay
+if ($p) { $p.CloseMainWindow() | Out-Null; if (-not $p.WaitForExit(20000)) { Stop-Process -Id $p.Id -Force } }
+Start-Sleep 5
+$lib = Join-Path $env:USERPROFILE 'Music\djay\djay Media Library'
+New-Item -ItemType Directory -Force (Join-Path $out 'library') | Out-Null
+Get-ChildItem $lib -ErrorAction SilentlyContinue | Where-Object { -not $_.PSIsContainer -and $_.Length -lt 8MB } |
+    ForEach-Object { Copy-Item $_.FullName (Join-Path $out 'library') ; Note "library file: $($_.Name) $($_.Length)" }
+Get-ChildItem (Split-Path $lib) -Recurse -Depth 2 -ErrorAction SilentlyContinue | ForEach-Object { Note "djay folder: $($_.FullName) $($_.Length)" }
+
 # 9. What it wrote and what it sent
 Stop-Process -Id $listener.Id -ErrorAction SilentlyContinue
 Start-Sleep 2
