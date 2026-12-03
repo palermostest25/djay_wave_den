@@ -25,6 +25,7 @@ add_library(wavecore STATIC
   src/core/analyse.cpp
   src/core/audio.cpp
   src/core/djaylib.cpp
+  src/core/djaymeta.cpp
   src/core/osc.cpp
   src/core/tsaf.cpp
   src/core/waveform.cpp
