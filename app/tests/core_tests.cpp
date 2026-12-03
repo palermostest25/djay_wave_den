@@ -1,0 +1,235 @@
+// The core, checked against real data: djay's OSC as a Mac sent it (osc-capture-mac.jsonl), djay's library as the
+// Windows probe left it (djay-library.db), and Wave's own analysis on made-up audio.
+#include "core/analyse.h"
+#include "core/audio.h"
+#include "core/djaylib.h"
+#include "core/keys.h"
+#include "core/osc.h"
+#include "core/settings.h"
+#include "core/tsaf.h"
+#include "core/waveform.h"
+
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QtEndian>
+
+#include <cmath>
+#include <set>
+
+using namespace wave;
+
+namespace {
+
+QString data(const char *name) { return QStringLiteral(WAVE_TEST_DATA "/") + QLatin1String(name); }
+
+// The capture's messages, each packet as djay sent it (re-encoded as a bundle).
+std::vector<std::pair<double, QByteArray>> capture() {
+    std::vector<std::pair<double, QByteArray>> out;
+    QFile f(data("osc-capture-mac.jsonl"));
+    if (!f.open(QIODevice::ReadOnly)) return out;
+    for (const QByteArray &line : f.readAll().split('\n')) {
+        const QJsonObject o = QJsonDocument::fromJson(line).object();
+        if (o.isEmpty()) continue;
+        std::vector<osc::Message> messages;
+        for (const QJsonValue &mv : o.value("messages").toArray()) {
+            const QJsonObject m = mv.toObject();
+            osc::Message msg;
+            msg.address = m.value("address").toString();
+            const QString types = m.value("types").toString().mid(1);
+            const QJsonArray args = m.value("args").toArray();
+            for (int i = 0; i < args.size(); ++i)
+                msg.args.emplace_back(i < types.size() && types[i] == 's' ? QVariant(args[i].toString()) : QVariant(args[i].toDouble()));
+            messages.push_back(msg);
+        }
+        out.emplace_back(o.value("t").toDouble(), osc::bundle(messages));
+    }
+    return out;
+}
+
+QByteArray wav(const std::vector<float> &samples, int rate) {
+    QByteArray pcm;
+    for (float s : samples) {
+        const qint16 v = qint16(std::lround(std::clamp(s, -1.f, 1.f) * 32767));
+        char b[2];
+        qToLittleEndian(v, b);
+        pcm.append(b, 2);
+    }
+    QByteArray out("RIFF");
+    auto u32 = [&](quint32 v) { char b[4]; qToLittleEndian(v, b); out.append(b, 4); };
+    auto u16 = [&](quint16 v) { char b[2]; qToLittleEndian(v, b); out.append(b, 2); };
+    u32(quint32(36 + pcm.size()));
+    out += "WAVEfmt ";
+    u32(16); u16(1); u16(1); u32(quint32(rate)); u32(quint32(rate * 2)); u16(2); u16(16);
+    out += "data";
+    u32(quint32(pcm.size()));
+    return out + pcm;
+}
+
+}  // namespace
+
+class CoreTests : public QObject {
+    Q_OBJECT
+private slots:
+    void oscRoundTrip() {
+        osc::Message m;
+        m.address = "/djay/turntable2/song/title";
+        m.args = {QVariant(QStringLiteral("Cadence (Extended Mix)"))};
+        osc::Message t;
+        t.address = "/djay/turntable2/playback/time";
+        t.args = {QVariant(12.5)};
+        const auto parsed = osc::parse(osc::bundle({m, t}));
+        QCOMPARE(parsed.size(), size_t(2));
+        QCOMPARE(parsed[0].text(), QStringLiteral("Cadence (Extended Mix)"));
+        QCOMPARE(parsed[1].number(), 12.5);
+        // Damaged packets give nothing, never a crash.
+        QByteArray broken = osc::bundle({m});
+        broken.chop(5);
+        QVERIFY(osc::parse(broken).empty());
+        QVERIFY(osc::parse(QByteArray("#bundle\0\0\0", 10)).empty());
+    }
+
+    void captureDecks() {
+        const auto packets = capture();
+        QVERIFY(packets.size() > 100);
+        osc::Decks decks;
+        bool sawLoop = false;
+        for (const auto &[t, p] : packets)
+            for (const auto &m : osc::parse(p)) {
+                decks.apply(m, t);
+                sawLoop = sawLoop || (decks.deck(0).loopActive && decks.deck(0).loopOut > decks.deck(0).loopIn);
+            }
+        const osc::Deck &d = decks.deck(0);
+        QCOMPARE(d.title, QStringLiteral("Cadence (Extended Mix)"));
+        QCOMPARE(d.artist, QStringLiteral("MPH"));
+        QVERIFY(d.loaded);
+        QVERIFY(std::abs(d.duration - 213.333) < .01);
+        QCOMPARE(d.songBpm, 135.0);
+        QVERIFY(sawLoop);
+        QVERIFY(d.timeAt > 0);
+        QVERIFY(decks.deck(3).timeAt > 0);  // the fast stream carries every deck
+    }
+
+    void keys() {
+        QCOMPARE(djayKeyName(5), QStringLiteral("Cm"));
+        QCOMPARE(djayKeyCamelot(5), QStringLiteral("10A"));
+        QCOMPARE(djayKeyName(8), QStringLiteral("F"));
+        QCOMPARE(djayKeyCamelot(8), QStringLiteral("12B"));
+        QCOMPARE(djayKeyName(23), QStringLiteral("Am"));
+        QCOMPARE(keyText(QStringLiteral("Am"), QStringLiteral("alphanumeric")), QStringLiteral("8A"));
+        QCOMPARE(keyText(QStringLiteral("Bbm"), QStringLiteral("alphanumeric")), QStringLiteral("3A"));
+        QCOMPARE(djayKeyName(24), QString());
+    }
+
+    void library() {
+        QString error;
+        auto lib = DjayLibrary::open(data("djay-library.db"), &error);
+        QVERIFY2(lib, qPrintable(error));
+        QVERIFY(lib->refresh(&error));
+        QCOMPARE(lib->tracks().size(), size_t(2));
+        const auto t = lib->match(QStringLiteral("Wave Probe 124"), {}, 180.0);
+        QVERIFY(t);
+        QCOMPARE(t->bpm, 124.0);
+        QCOMPARE(t->key, 1);
+        QVERIFY(t->path.endsWith(QStringLiteral("Wave Probe 124.wav")));
+        QVERIFY(t->path.contains(QStringLiteral("runneradmin")));
+        QVERIFY(!lib->match(QStringLiteral("Not a track"), {}, 180));
+        QCOMPARE(lib->history().size(), size_t(1));
+        QCOMPARE(lib->history().front().tracks.front().second, 2);  // played on deck 2
+        const auto last = lib->lastLoaded();
+        QVERIFY(last.count(2));
+        QCOMPARE(last.at(2).first, t->id);
+        const DjayTrackData d = lib->trackData(t->id);
+        QCOMPARE(d.bpm, 124.0);
+        QVERIFY(d.startPoint);  // djay's magic start cue
+        // Three hot cues set on the probe (Cue Point 1-3), and the start point.
+        int hot = 0;
+        std::set<int> numbers;
+        for (const Cue &c : d.cues) if (!c.memory) { ++hot; numbers.insert(c.number); QVERIFY(!c.endSec); QVERIFY(std::abs(c.timeSec - 13.205) < .01); }
+        QCOMPARE(hot, 3);
+        QCOMPARE(numbers, (std::set<int>{1, 2, 3}));
+    }
+
+    void uris() {
+        QCOMPARE(pathFromUri(QStringLiteral("file:///C:%5CUsers%5Cdj%5CMusic%5CA%20B.mp3")).replace('\\', '/'), QStringLiteral("C:/Users/dj/Music/A B.mp3"));
+#ifndef Q_OS_WIN
+        QCOMPARE(pathFromUri(QStringLiteral("file:///Users/dj/Music/A%20B.mp3")), QStringLiteral("/Users/dj/Music/A B.mp3"));
+#endif
+        QCOMPARE(pathFromUri(QStringLiteral("tidal:track:1")), QString());
+    }
+
+    void bands() {
+        const int rate = 44100;
+        auto tone = [&](double hz) {
+            std::vector<float> s(rate * 2);
+            for (size_t i = 0; i < s.size(); ++i) s[i] = float(.8 * std::sin(2 * M_PI * hz * double(i) / rate));
+            BandAnalyser b(rate);
+            b.feed(s.data(), int(s.size()));
+            return b.finish(2.0);
+        };
+        const Analysis low = tone(60), high = tone(8000), mid = tone(800);
+        QVERIFY(std::abs(low.columns() - 300) <= 1);
+        const int c = 150;
+        QVERIFY(low.low[c] > .5 && low.high[c] < .1);
+        QVERIFY(high.high[c] > .5 && high.low[c] < .1);
+        QVERIFY(mid.mid[c] > .5 && mid.low[c] < .3 && mid.high[c] < .3);
+    }
+
+    void wavAnalysedAndCached() {
+        QTemporaryDir dir;
+        qputenv("XDG_CACHE_HOME", dir.path().toUtf8());
+        const int rate = 22050;
+        std::vector<float> s(rate * 3);
+        for (size_t i = 0; i < s.size(); ++i) s[i] = float(.5 * std::sin(2 * M_PI * 100 * double(i) / rate));
+        const QString file = dir.filePath("tone.wav");
+        QFile f(file);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(wav(s, rate));
+        f.close();
+        QString error;
+        auto a = analyseFile(file, &error);
+        QVERIFY2(a, qPrintable(error));
+        QVERIFY(std::abs(a->duration - 3.0) < .01);
+        QVERIFY(std::abs(a->columns() - 450) <= 1);
+        auto again = analyseFile(file, &error);  // from the cache now
+        QVERIFY(again);
+        QCOMPARE(again->columns(), a->columns());
+        QVERIFY(std::abs(again->low[200] - a->low[200]) < .01);
+        QVERIFY(!analyseFile(dir.filePath("missing.mp3"), &error));
+    }
+
+    void grid() {
+        const auto g = steadyGrid(120, 1.0, 1, 10);
+        QVERIFY(!g.empty());
+        QCOMPARE(g.front().timeMs, 0.0);
+        QCOMPARE(g.front().number, 3);  // 1.0 s is a downbeat: half a bar before it, beat 3
+        QCOMPARE(g[2].timeMs, 1000.0);
+        QCOMPARE(g[2].number, 1);
+        QVERIFY(steadyGrid(0, 0, 1, 10).empty());
+    }
+
+    void settings() {
+        QTemporaryDir dir;
+        Settings s;
+        QCOMPARE(int(s.number("osc_port")), 10000);
+        s.setView("osc_port", 9001);
+        QVERIFY(s.save(dir.filePath("p.json")));
+        Settings t;
+        QVERIFY(t.load(dir.filePath("p.json")));
+        QCOMPARE(int(t.number("osc_port")), 9001);
+    }
+
+    void tiles() {
+        Analysis a;
+        a.duration = 10;
+        a.low.assign(1500, .5f); a.mid.assign(1500, .3f); a.high.assign(1500, .1f);
+        const QImage img = renderTile(a, 0, Palette{}, Levels{});
+        QVERIFY(!img.isNull());
+    }
+};
+
+QTEST_MAIN(CoreTests)
+#include "core_tests.moc"

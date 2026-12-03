@@ -1,0 +1,508 @@
+#include "app/session.h"
+
+#include "core/analyse.h"
+#include "core/clock.h"
+#include "host/djay.h"
+
+#include <QDir>
+#include <QFileInfo>
+#include <QLoggingCategory>
+#include <QtConcurrent>
+
+#include <cmath>
+
+Q_LOGGING_CATEGORY(lcSession, "wave.session")
+
+namespace wave {
+namespace {
+
+constexpr double kResolveDelay = .3;   // djay sends a song's title, artist and length one by one: looked up once all came
+constexpr double kQuiet = 2.0;         // no OSC for this long: djay isn't sending
+
+// A demo track: a few minutes of shaped bands with a grid and cues, for --demo and screenshots.
+std::shared_ptr<Analysis> demoAnalysis(int deck) {
+    auto a = std::make_shared<Analysis>();
+    const double bpm = 120 + deck * 4, seconds = 240;
+    const int columns = int(seconds * kColumnsPerSecond);
+    a->low.resize(columns); a->mid.resize(columns); a->high.resize(columns);
+    for (int i = 0; i < columns; ++i) {
+        const double t = i / double(kColumnsPerSecond), beat = std::fmod(t * bpm / 60, 1.0);
+        const double section = 0.55 + 0.45 * std::sin(t / 23 + deck);
+        const double kick = std::exp(-beat * 9) * section;
+        a->low[i] = float(std::clamp(0.15 + 0.8 * kick, 0.0, 1.0));
+        a->mid[i] = float(std::clamp(0.2 + 0.35 * section * (0.6 + 0.4 * std::sin(t * 7.3 + deck)), 0.0, 1.0));
+        a->high[i] = float(std::clamp(0.1 + 0.25 * std::exp(-std::fmod(beat + .5, 1.0) * 14) + 0.05 * std::sin(t * 31), 0.0, 1.0));
+    }
+    a->duration = seconds;
+    a->originalBpm = bpm;
+    a->grid = steadyGrid(bpm, 0, 1, seconds);
+    for (int k = 0; k < 4; ++k) {
+        Cue c;
+        c.timeSec = 16 + k * 48 * 60 / bpm;
+        c.number = k + 1;
+        c.color = cueColour(false, c.number);
+        if (k == 2) c.endSec = c.timeSec + 8 * 60 / bpm;
+        a->cues.push_back(c);
+    }
+    Cue start;
+    start.timeSec = 8;
+    start.memory = true;
+    start.color = cueColour(true, 0);
+    a->cues.push_back(start);
+    return a;
+}
+
+struct Resolved {
+    uint64_t song = 0;
+    TrackInfo meta;
+    std::shared_ptr<const Analysis> analysis;
+    std::vector<Cue> cues;
+    double bpm = 0;
+    bool live = false;
+    QString error;
+};
+
+}  // namespace
+
+Session::Session(const QString &path, bool demo, QObject *parent)
+    : QObject(parent), settingsPath(path), demo_(demo), library_(std::make_shared<std::unique_ptr<DjayLibrary>>()) {
+    QString error;
+    if (!settings.load(settingsPath, &error)) settingsError = error;
+    analysisPool_.setMaxThreadCount(1);
+    for (auto &c : cancel_) c = std::make_shared<std::atomic<bool>>(false);
+    started_ = now();
+    if (demo_) {
+        static const char *titles[][4] = {{"Night Drive", "Lumen", "8A", "Drop"}, {"Second Sun", "Okara", "11B", "Buildup"},
+                                          {"Glass Hours", "Vela Ray", "5A", "Intro"}, {"Undertow", "Mira Kade", "2B", "Outro"}};
+        for (int i = 0; i < 4; ++i) {
+            DeckView &d = decks_[size_t(i)];
+            auto a = demoAnalysis(i);
+            d.cues = a->cues;
+            d.grid = a->grid;
+            d.originalBpm = d.currentBpm = a->originalBpm;
+            d.analysis = a;
+            d.generation = nextGeneration_++;
+            d.meta.title = titles[i][0];
+            d.meta.artist = titles[i][1];
+            d.meta.key = titles[i][2];
+            DeckStatus s;
+            s.loaded = true;
+            s.playing = i != 3;
+            s.segment = titles[i][3];
+            s.upcoming = i == 1 ? QStringLiteral("Drop") : QString();
+            d.status = s;
+        }
+        setStatus(QStringLiteral("DEMO · synthetic decks"));
+        return;
+    }
+    receiver_ = new Receiver(this);
+    connect(receiver_, &Receiver::packet, this, &Session::receive, Qt::QueuedConnection);
+    listen();
+    pollTimer_.setInterval(100);
+    connect(&pollTimer_, &QTimer::timeout, this, &Session::poll);
+    pollTimer_.start();
+}
+
+Session::~Session() {
+    if (receiver_) receiver_->stop();
+    for (auto &c : cancel_) c->store(true);
+    analysisPool_.clear();
+    analysisPool_.waitForDone(3000);
+}
+
+bool Session::save() {
+    QString error;
+    if (!settings.save(settingsPath, &error)) {
+        qCWarning(lcSession) << "Settings could not be saved:" << error;
+        return false;
+    }
+    return true;
+}
+
+void Session::setStatus(const QString &s) {
+    if (s == status_) return;
+    status_ = s;
+    emit statusChanged(s);
+}
+
+int Session::oscPort() const {
+    const int port = int(settings.number("osc_port"));
+    return port > 0 && port < 65536 ? port : 10000;
+}
+
+void Session::listen() {
+    if (!receiver_) return;
+    listenError_ = receiver_->listen(oscPort());
+    if (!listenError_.isEmpty()) emit notice(listenError_);
+    setStatus(listenError_.isEmpty() ? QStringLiteral("Waiting for djay's OSC on port %1").arg(oscPort()) : listenError_);
+}
+
+bool Session::connected() const { return demo_ || (osc_.lastPacket >= 0 && now() - osc_.lastPacket < kQuiet); }
+
+bool Session::playing(int idx) const {
+    const DeckView &d = decks_[size_t(idx)];
+    if (demo_) return d.status && d.status->playing;
+    return d.timeline.playing.value_or(false);
+}
+
+std::optional<double> Session::position(int idx) const {
+    const DeckView &d = decks_[size_t(idx)];
+    if (demo_) return d.status && d.status->playing ? 40 + std::fmod(now() - started_ + idx * 17, 100.0) : 63.0;
+    const double t = now();
+    const auto p = d.timeline.stale(t) ? d.timeline.samplePosition : d.timeline.position(t);
+    if (!p) return p;
+    return *p + settings.number("osc_offset_ms") / 1000.0 * (d.timeline.playing.value_or(false) ? d.timeline.rate : 0);
+}
+
+std::optional<double> Session::previewPosition(int idx) const {
+    const auto it = previews_.find(idx);
+    if (it == previews_.end()) return std::nullopt;
+    const auto [seconds, until] = it->second;
+    if (!until) return seconds;
+    const double t = now();
+    const auto live = position(idx);
+    if (!live || t >= *until + kPreviewReturn) return std::nullopt;
+    if (t <= *until) return seconds;
+    double blend = (t - *until) / kPreviewReturn;
+    blend = blend * blend * (3 - 2 * blend);
+    return seconds + (*live - seconds) * blend;
+}
+
+bool Session::animating() const {
+    if (!previews_.empty()) return true;
+    for (int i = 0; i < 4; ++i)
+        if (decks_[size_t(i)].analysis && playing(i)) return true;
+    return false;
+}
+
+double Session::zoomBeats() const { return knobBeats_.value_or(settings.number("zoom_beats")); }
+
+double Session::knobZoom(int value, bool reverse) {
+    const double base = std::clamp(settings.number("zoom_beats"), kKnobNear, kKnobFar);
+    double x = std::clamp((value - 64) / (value > 64 ? 63.0 : 64.0), -1.0, 1.0);
+    if (!reverse) x = -x;
+    const double end = x > 0 ? kKnobFar : kKnobNear;
+    knobBeats_ = base * std::pow(end / base, std::abs(x));
+    emit changed();
+    return *knobBeats_;
+}
+
+void Session::previewHold(int idx, double seconds) {
+    // djay can't be moved from outside: a touch on the overview only looks at that part of the track.
+    previews_[idx] = {seconds, std::nullopt};
+    emit changed();
+}
+
+void Session::previewRelease(int idx) {
+    auto it = previews_.find(idx);
+    if (it == previews_.end()) return;
+    it->second.second = now() + kPreviewHold;
+}
+
+std::vector<int> Session::decksWithoutSong() const {
+    std::vector<int> out;
+    if (demo_ || !connected()) return out;
+    for (int i = 0; i < 4; ++i) {
+        const osc::Deck &d = osc_.deck(i);
+        if (!d.seenSong && d.timeAt >= 0 && (d.time > .05 || d.playing)) out.push_back(i);
+    }
+    return out;
+}
+
+void Session::feed(const QByteArray &packet, double when) { receive(packet, when); }
+
+void Session::receive(const QByteArray &packet, double when) {
+    const bool wasConnected = osc_.lastPacket >= 0 && when - osc_.lastPacket < kQuiet;
+    std::array<unsigned, 4> changes{};
+    for (const osc::Message &m : osc::parse(packet)) {
+        int idx = -1;
+        const unsigned c = osc_.apply(m, when, &idx);
+        if (idx >= 0) changes[size_t(idx)] |= c;
+    }
+    if (!wasConnected) setStatus(QStringLiteral("djay connected · OSC port %1").arg(oscPort()));
+    bool visible = false;
+    for (int idx = 0; idx < 4; ++idx) {
+        const unsigned c = changes[size_t(idx)];
+        if (!c) continue;
+        const osc::Deck &o = osc_.deck(idx);
+        DeckView &d = decks_[size_t(idx)];
+        if (c & osc::Decks::Song) {
+            resolveAt_[size_t(idx)] = now() + kResolveDelay;
+            if (!o.loaded) {  // emptied, or the next song on its way: nothing of the last one stays on screen
+                clearDeck(idx, true);
+                visible = true;
+            }
+        }
+        DeckStatus s;
+        s.loaded = o.loaded;
+        s.playing = o.playing;
+        s.segment = o.segment;
+        s.upcoming = o.upcoming;
+        s.songKey = o.songKey;
+        s.key = o.key;
+        s.meterDb = o.meterDb;
+        d.status = s;
+        if (o.bpm > 0) d.currentBpm = o.bpm;
+        const double original = o.songBpm > 0 ? o.songBpm : d.originalBpm;
+        if (original > 0) d.originalBpm = original;
+        if (o.key >= 0) d.meta.key = djayKeyName(o.key);
+        d.timeline.rateHint = original > 0 && d.currentBpm > 0 ? std::optional<double>(d.currentBpm / original) : std::nullopt;
+        d.timeline.beatSeconds = original > 0 ? std::optional<double>(60 / original) : std::nullopt;
+        if (c & (osc::Decks::Position | osc::Decks::Transport | osc::Decks::Loop)) {
+            d.timeline.timing({.08, .25, 0.0, .3});
+            Observation obs;
+            obs.position = o.time;
+            obs.observedAt = std::min(o.timeAt >= 0 ? o.timeAt : when, now());
+            obs.playing = o.playing;
+            obs.loopActive = o.loopActive && o.loopOut > o.loopIn;
+            if (*obs.loopActive) { obs.loopStart = o.loopIn; obs.loopEnd = o.loopOut; }
+            d.timeline.observe(obs, now());
+            updateGrid(idx);
+            if (d.live) recordLevel(idx);
+        }
+        if (c & (osc::Decks::Song | osc::Decks::Transport | osc::Decks::Loop | osc::Decks::Info)) visible = true;
+        if ((c & osc::Decks::Position) && (o.playing || d.analysis)) visible = true;
+    }
+    if (visible) emit changed();
+}
+
+void Session::clearDeck(int idx, bool keepSong) {
+    DeckView &d = decks_[size_t(idx)];
+    cancel_[size_t(idx)]->store(true);
+    const uint64_t song = d.song;
+    d = DeckView{};
+    if (keepSong) d.song = song;
+    level_[size_t(idx)].clear();
+    previews_.erase(idx);
+    emit analysisChanged();
+}
+
+void Session::updateGrid(int idx) {
+    DeckView &d = decks_[size_t(idx)];
+    const osc::Deck &o = osc_.deck(idx);
+    const double bpm = o.songBpm > 0 ? o.songBpm : d.originalBpm;
+    const double duration = d.analysis ? d.analysis->duration : o.duration;
+    if (!(bpm > 0) || !(duration > 0) || o.bar == 0) return;
+    // djay counts bars and beats from 1, and its phase runs through each beat: the beat at ``time`` is this far in.
+    const double beats = (o.bar - 1) * 4 + (o.beat - 1) + o.phase;
+    const double anchor = o.time - beats * 60 / bpm;
+    if (std::abs(anchor - d.gridAnchor) < .004 && !d.grid.empty()) return;
+    d.gridAnchor = anchor;
+    d.grid = steadyGrid(bpm, anchor, 1, duration);
+}
+
+void Session::recordLevel(int idx) {
+    // A streamed track has no file to analyse: what djay's meter heard, column by column, is drawn behind the playhead.
+    DeckView &d = decks_[size_t(idx)];
+    const osc::Deck &o = osc_.deck(idx);
+    if (!o.playing) return;
+    auto &level = level_[size_t(idx)];
+    const double duration = o.duration > 0 ? o.duration : 600;
+    const size_t columns = size_t(duration * kColumnsPerSecond);
+    if (level.size() != columns) level.resize(columns, 0.f);
+    const long at = std::lround(o.time * kColumnsPerSecond);
+    const float v = float(std::clamp((o.meterDb + 48) / 48, 0.0, 1.0));
+    for (long i = at - 4; i <= at + 4; ++i)  // 50 readings a second over 150 columns: each fills its neighbours
+        if (i >= 0 && size_t(i) < columns) level[size_t(i)] = std::max(level[size_t(i)], v);
+    if (now() - levelPublished_[size_t(idx)] < .5) return;
+    levelPublished_[size_t(idx)] = now();
+    auto a = std::make_shared<Analysis>();
+    a->duration = duration;
+    a->threeBand = false;
+    a->low = level;
+    a->mid.resize(columns);
+    a->high.resize(columns);
+    for (size_t i = 0; i < columns; ++i) { a->mid[i] = level[i] * .72f; a->high[i] = level[i] * .38f; }
+    d.analysis = a;
+    d.generation = nextGeneration_++;
+}
+
+void Session::poll() {
+    const double t = now();
+    for (int idx = 0; idx < 4; ++idx)
+        if (resolveAt_[size_t(idx)] > 0 && t >= resolveAt_[size_t(idx)]) {
+            resolveAt_[size_t(idx)] = 0;
+            resolve(idx);
+        }
+    if (loading_) {
+        for (int idx = 0; idx < 4; ++idx) {
+            const osc::Deck &o = osc_.deck(idx);
+            if (o.song != loading_->songs[size_t(idx)] && o.loaded && normalised(o.title) == normalised(loading_->title)) {
+                emit loadStatus(QStringLiteral("Loaded %1 on deck %2").arg(loading_->title).arg(idx + 1));
+                loading_.reset();
+                break;
+            }
+        }
+        if (loading_ && t > loading_->deadline) {
+            emit loadStatus(connected() ? QStringLiteral("djay didn't report %1 on a deck").arg(loading_->title)
+                                        : QStringLiteral("Sent %1 to djay (its OSC is off, so Wave can't see which deck)").arg(loading_->title));
+            loading_.reset();
+        }
+    }
+    if (!demo_ && listenError_.isEmpty()) {
+        if (osc_.lastPacket >= 0 && t - osc_.lastPacket >= kQuiet)
+            setStatus(host::djayPid() ? QStringLiteral("djay stopped sending OSC (port %1)").arg(oscPort())
+                                      : QStringLiteral("djay isn't running"));
+    }
+}
+
+void Session::resolve(int idx) {
+    DeckView &d = decks_[size_t(idx)];
+    const osc::Deck &o = osc_.deck(idx);
+    if (!o.loaded || o.title.isEmpty()) {
+        if (!o.loaded) clearDeck(idx, true);
+        return;
+    }
+    if (d.song == o.song && (d.analysis || !d.error.isEmpty())) return;
+    cancel_[size_t(idx)]->store(true);
+    cancel_[size_t(idx)] = std::make_shared<std::atomic<bool>>(false);
+    auto cancel = cancel_[size_t(idx)];
+    const uint64_t song = o.song;
+    const QString title = o.title, artist = o.artist;
+    const double duration = o.duration;
+    d = DeckView{};
+    d.song = song;
+    d.status = DeckStatus{o.loaded, o.playing, o.segment, o.upcoming, o.songKey, o.key, o.meterDb};
+    d.meta.title = title;
+    d.meta.artist = artist;
+    d.meta.key = djayKeyName(o.key >= 0 ? o.key : o.songKey);
+    d.originalBpm = o.songBpm;
+    d.currentBpm = o.bpm;
+    d.generation = nextGeneration_++;
+    d.error = QStringLiteral("Finding %1…").arg(title);
+    level_[size_t(idx)].clear();
+    // The position djay last sent, so a paused deck shows where it is at once.
+    if (o.timeAt >= 0) {
+        Observation obs;
+        obs.position = o.time;
+        obs.observedAt = std::min(o.timeAt, now());
+        obs.playing = o.playing;
+        d.timeline.observe(obs, now());
+    }
+    updateGrid(idx);
+    emit trackLoaded(idx);
+    emit analysisChanged();
+    emit changed();
+    qCInfo(lcSession) << "Deck" << idx + 1 << "loaded" << title << "by" << artist << duration << "s";
+    auto library = library_;
+    auto *watcher = new QFutureWatcher<Resolved>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, idx] {
+        watcher->deleteLater();
+        Resolved r = watcher->result();
+        DeckView &d = decks_[size_t(idx)];
+        if (d.song != r.song) return;  // another song came meanwhile
+        if (!r.meta.title.isEmpty()) d.meta.title = r.meta.title;
+        if (!r.meta.artist.isEmpty()) d.meta.artist = r.meta.artist;
+        if (d.meta.key.isEmpty()) d.meta.key = r.meta.key;
+        d.meta.path = r.meta.path;
+        d.meta.id = r.meta.id;
+        d.cues = r.cues;
+        d.live = r.live;
+        if (d.originalBpm <= 0 && r.bpm > 0) d.originalBpm = r.bpm;
+        if (r.analysis) {
+            d.analysis = r.analysis;
+            d.error.clear();
+        } else {
+            d.error = r.error;
+        }
+        d.generation = nextGeneration_++;
+        updateGrid(idx);
+        if (d.grid.empty() && d.analysis && d.originalBpm > 0) d.grid = steadyGrid(d.originalBpm, 0, 1, d.analysis->duration);
+        emit analysisChanged();
+        emit changed();
+    });
+    watcher->setFuture(QtConcurrent::run(&analysisPool_, [library, cancel, song, title, artist, duration, idx]() -> Resolved {
+        Resolved r;
+        r.song = song;
+        if (cancel->load()) return r;
+        QString error;
+        if (!*library) {
+            const QString file = djayLibraryFile();
+            *library = file.isEmpty() ? nullptr : DjayLibrary::open(file, &error);
+            if (!*library && error.isEmpty()) error = QStringLiteral("djay's library wasn't found in Music\\djay");
+        }
+        if (!*library) {
+            r.error = QStringLiteral("No waveform: %1").arg(error);
+            return r;
+        }
+        (*library)->refresh(&error);
+        auto track = (*library)->match(title, artist, duration);
+        if (!track) {
+            // djay may not have written a track it has just added yet: a second look, a moment later.
+            for (int i = 0; i < 8 && !track && !cancel->load(); ++i) {
+                QThread::msleep(500);
+                (*library)->refresh();
+                track = (*library)->match(title, artist, duration);
+            }
+        }
+        if (cancel->load()) return r;
+        if (!track) {
+            r.live = true;
+            r.error = QStringLiteral("Not in djay's library: the waveform follows the sound as it plays");
+            qCInfo(lcSession) << "Deck" << idx + 1 << ":" << title << "not found in djay's library";
+            return r;
+        }
+        r.meta.id = track->id;
+        r.meta.path = track->path;
+        r.meta.key = djayKeyName(track->key);
+        r.bpm = track->bpm;
+        const DjayTrackData data = (*library)->trackData(track->id);
+        r.cues = data.cues;
+        if (data.bpm > 0) r.bpm = data.bpm;
+        qCInfo(lcSession).noquote() << "Deck" << idx + 1 << "track" << track->id << QDir::toNativeSeparators(track->path)
+                                    << "cues" << r.cues.size() << "records:" << data.debug.left(1500);
+        if (track->path.isEmpty()) {
+            r.live = true;
+            r.error = QStringLiteral("Streamed track: the waveform follows the sound as it plays");
+            return r;
+        }
+        QString why;
+        auto analysis = analyseFile(track->path, &why, cancel.get());
+        if (!analysis) {
+            r.error = QStringLiteral("No waveform: %1").arg(why);
+            qCWarning(lcSession) << "Deck" << idx + 1 << "analysis failed:" << why;
+            return r;
+        }
+        analysis->cues = r.cues;
+        analysis->originalBpm = r.bpm;
+        r.analysis = analysis;
+        return r;
+    }));
+}
+
+QString Session::loadUnavailable() const {
+    if (demo_) return QStringLiteral("Demo decks don't load tracks");
+#if !defined(Q_OS_WIN) && !defined(Q_OS_MACOS)
+    return QStringLiteral("djay runs on Windows and macOS");
+#else
+    return {};
+#endif
+}
+
+bool Session::loadTrack(const DjayTrack &track) {
+    QString why = loadUnavailable();
+    if (why.isEmpty() && track.path.isEmpty()) why = QStringLiteral("%1 is streamed: load it from djay's own browser").arg(track.title);
+    if (why.isEmpty() && loading_) why = QStringLiteral("Still loading %1").arg(loading_->title);
+    if (why.isEmpty() && connected()) {
+        bool stopped = false;
+        for (int i = 0; i < 4; ++i) stopped = stopped || !osc_.deck(i).playing;
+        if (!stopped) why = QStringLiteral("Every deck is playing: djay loads onto a stopped deck");
+    }
+    if (!why.isEmpty()) {
+        emit loadStatus(why);
+        return false;
+    }
+    const QString error = host::openInDjay(track.path);
+    if (!error.isEmpty()) {
+        emit loadStatus(error);
+        return false;
+    }
+    Loading l{track.title, track.path, now() + 10, {}};
+    for (int i = 0; i < 4; ++i) l.songs[size_t(i)] = osc_.deck(i).song;
+    loading_ = l;
+    emit loadStatus(QStringLiteral("Loading %1…").arg(track.title));
+    qCInfo(lcSession) << "Asked djay to load" << track.path;
+    return true;
+}
+
+}  // namespace wave

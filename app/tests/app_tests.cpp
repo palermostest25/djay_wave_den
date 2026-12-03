@@ -1,0 +1,318 @@
+// The app: the window and its controls on demo decks, the session on djay's real OSC, the browser on djay's real
+// library (the Windows probe's), the controller's maps and what the DJ teaches Wave, and the updater's choice.
+#include "app/diagnostics.h"
+#include "app/gig.h"
+#include "app/session.h"
+#include "app/updater.h"
+#include "core/clock.h"
+#include "core/osc.h"
+#include "host/midi.h"
+#include "ui/browser.h"
+#include "ui/canvas.h"
+#include "ui/mainwindow.h"
+#include "ui/widgets.h"
+
+#include <QApplication>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMainWindow>
+#include <QSignalSpy>
+#include <QTableView>
+#include <QTemporaryDir>
+#include <QTest>
+
+using namespace wave;
+
+namespace {
+const char *kFlx10 = "@file,1,DDJ-FLX10,,,,,,,,,,,,\n"
+                     "#name,function,type,input,deck1,deck2,deck3,deck4,output,deck1,deck2,deck3,deck4,option,comment\n"
+                                          "Browse,Browse,Rotary,B640,,,,,,,,,,,Browse(Track/Folder Select)\n"
+                     "BrowsePress,BrowsePress,Button,9641,,,,,,,,,,,\"Load, or open a folder\"\n"
+                     "Back,Back,Button,9665,,,,,,,,,,,Back\n"
+                     "View,View,Button,9666,,,,,,,,,,,View\n"
+                     "LoadDeck1,Load,Button,9046,0,1,2,3,,,,,,,Load\n"
+                     "SamplerVolume,SamplerVolume,Knob,B602,,,,,,,,,,,Sampler volume\n"
+                     "Zoom,Browse+Shift,Rotary,B664,,,,,,,,,,,Scaling Waveform for all deck\n"
+                     "GetLoopActive,LoopState,Indicator,,,,,,,9F04,9F05,9F06,9F07,RO;Priority=100,\n";
+// The browser rows of Rekordbox 7.2.19's own DDJ-FLX10.midi.csv, as it ships.
+const char *kFlx10Real = "@file,1,DDJ-FLX10\n"
+    "#name,function,type,input,deck1,deck2,deck3,deck4,output,deck1,deck2,deck3,deck4,option,comment\n"
+    "Browse,Browse,Rotary,B640,,,,,,,,,,,Browse(Track/Folder Select)\n"
+    "Zoom,Browse+Shift,Rotary,B664,,,,,,,,,,,Scaling Waveform for all deck\n"
+    "ForwardAndLoad,Browse+Press,Button,,9646,9647,9648,9649,,,,,,,Load to Deck / Instant Double (double click)\n"
+    "Back,Back,Button,9665,,,,,,,,,,,Library Back (Folder Close)\n"
+    "Area,Back+Shift,Button,9666,,,,,,,,,,,Area (Change panel type from among several types)\n"
+    "SwitchActiveWindow,BrowseView,Button,967A,,,,,,,,,,,BROWSE VIEW\n"
+    "AddToTagList,BrowseView+LongPress,Button,9667,,,,,,,,,,,Tag Track\n"
+    "RelatedTracks,BrowseView+Shift,Button,9668,,,,,,,,,,,Related Track\n"
+    "SamplerVolume,SamplerVolume,KnobSliderHiRes,B603,,,,,,,,,,,Sampler Volume\n"
+    "LoadedIndicator,LoadedIndicator,Indicator,,,,,,,9F00,9F01,9F02,9F03,RO;Priority=100,Trigger for Load illumination\n";
+
+QString data(const char *name) { return QStringLiteral(WAVE_TEST_DATA "/") + QLatin1String(name); }
+
+osc::Message message(const QString &address, const QVariant &value) {
+    osc::Message m;
+    m.address = address;
+    m.args = {value};
+    return m;
+}
+}  // namespace
+
+class AppTests : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase() {
+        qputenv("DJAY_WAVE_CONFIG_DIR", QDir::tempPath().toUtf8() + "/djay-wave-app-tests");
+        qputenv("DJAY_WAVE_LIBRARY", data("djay-library.db").toUtf8());
+    }
+
+    void anUpdateKeepsApplianceMode() {
+        // Wave as the computer's only screen restarts after an update as it started: --appliance again.
+        QVERIFY(relaunchArguments().isEmpty());
+        setAppliance(true);
+        QCOMPARE(relaunchArguments(), QStringList{QStringLiteral("--appliance")});
+        setAppliance(false);
+        QVERIFY(!appliance());
+    }
+    void diagnosticsFitAndHideNames() {
+        // Names blanked, the newest lines kept, the page's address short enough for GitHub, the clipboard copy longer.
+        QString log;
+        for (int i = 0; i < 3000; ++i)
+            log += QStringLiteral("2026-11-21 10:00:%1 INFO wave.window: line %2 C:\\Users\\DJ Name\\Music on LAPTOP-7\n").arg(i % 60).arg(i);
+        const QString clean = diagnostics::redact(log, {QStringLiteral("LAPTOP-7"), QStringLiteral("DJ Name")}, QStringLiteral("C:/Users/DJ Name"));
+        QVERIFY(!clean.contains(QLatin1String("DJ Name")) && !clean.contains(QLatin1String("LAPTOP-7")));
+        const auto r = diagnostics::build(clean, QStringLiteral("**Wave diagnostics** · djay Wave 9.9.9\ndjay 6.0"), QStringLiteral("{}"));
+        QCOMPARE(r.title, QStringLiteral("Wave diagnostics · djay Wave 9.9.9"));
+        QVERIFY(r.body.contains(QLatin1String("line 2999")));  // the newest line
+        QVERIFY(!r.body.contains(QLatin1String("line 10 ")));   // the oldest don't fit
+        QVERIFY(r.full.size() <= 60000 && r.full.size() > r.body.size() && r.full.contains(QLatin1String("Settings")));
+        const QUrl url = diagnostics::issueUrl(QStringLiteral("https://github.com/o/r"), r);
+        QVERIFY(url.isValid());
+        QVERIFY2(url.toEncoded().size() < 7500, qPrintable(QString::number(url.toEncoded().size())));
+        QVERIFY(QUrl::fromPercentEncoding(url.toEncoded()).contains(QLatin1String("line 2999")));
+    }
+    void theMostSpecificMapIsChosenAndTheStreamDecoded() {
+        std::vector<std::pair<QString, midi::Table>> maps = {{"DDJ-FLX10", {}}, {"DDJ-FLX1", {}}, {"XDJ", {}}};
+        QCOMPARE(midi::findMap("DDJ-FLX10 MIDI 1", maps)->first, QStringLiteral("DDJ-FLX10"));
+        QCOMPARE(midi::findMap("Pioneer DJ DDJ-FLX1", maps)->first, QStringLiteral("DDJ-FLX1"));
+        QVERIFY(!midi::findMap("Launchpad", maps));
+        const auto m = midi::messages(QByteArray::fromHex("f0010203f7" "b6407e" "4101" "fe" "96417f"));
+        QCOMPARE(int(m.size()), 3);  // sysex skipped, running status kept, realtime ignored
+        QCOMPARE(m[0][0], 0xB6);
+        QCOMPARE(m[1][1], 0x41);  // running status: B6 41 ...
+    }
+
+    void buildingTheWindowOpensNoOtherWindows() {
+        // A widget made visible before it has a parent opens as a window of its own: on Windows, Wave's startup flashed
+        // one per Settings row.
+        struct Watch : QObject {
+            QStringList seen;
+            bool eventFilter(QObject *o, QEvent *e) override {
+                if (e->type() == QEvent::Show)
+                    if (auto *w = qobject_cast<QWidget *>(o); w && w->isWindow() && !qobject_cast<QMainWindow *>(w))
+                        seen << QString::fromLatin1(w->metaObject()->className()) + ' ' + w->objectName();
+                return false;
+            }
+        } watch;
+        qApp->installEventFilter(&watch);
+        QTemporaryDir dir;
+        Session session(dir.filePath("settings.json"), true);
+        MainWindow window(&session);
+        qApp->removeEventFilter(&watch);
+        QVERIFY2(watch.seen.isEmpty(), qPrintable(watch.seen.join(", ")));
+    }
+
+    void theDeckScreenDrawsOnlyWhileSomethingMoves() {
+        QTemporaryDir dir;
+        Session session(dir.filePath("settings.json"), true);
+        MainWindow window(&session);
+        window.resize(1280, 800);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(session.animating());  // the demo decks play
+        QImage shot = window.grab().toImage();
+        QVERIFY(!shot.isNull());
+        // A waveform is drawn in the first lane: its colours, not just black.
+        int coloured = 0;
+        for (int x = 100; x < shot.width() - 20; x += 7) if (qRed(shot.pixel(x, std::min(120, shot.height() / 6))) > 150) ++coloured;
+        QVERIFY2(coloured > 20, qPrintable(QString::number(coloured)));
+    }
+
+    void controlsKeepTheirSettings() {
+        QTemporaryDir dir;
+        Session session(dir.filePath("settings.json"), true);
+        MainWindow window(&session);
+        window.setView("keyboard", "windows");
+        window.setView("tap_to_open", "single");
+        window.setCount(2);
+        window.zoomBy(2);
+        Settings again;
+        window.persist();
+        QVERIFY(again.load(dir.filePath("settings.json")));
+        QCOMPARE(again.text("keyboard"), QStringLiteral("windows"));
+        QCOMPARE(again.text("tap_to_open"), QStringLiteral("single"));
+        QCOMPARE(again.deckCount(), 2);
+        QCOMPARE(again.number("zoom_beats"), 64.0);
+        window.zoomBy(1000);
+        QCOMPARE(session.zoomBeats(), 512.0);  // 4 to 512 beats across a lane
+    }
+
+    void theSamplerKnobZoomsAroundTheSetting() {
+        QTemporaryDir dir;
+        Session session(dir.filePath("settings.json"), true);
+        session.settings.setView("zoom_beats", 32);
+        QCOMPARE(session.knobZoom(64, false), 32.0);  // the middle: the zoom set in Settings
+        QCOMPARE(session.knobZoom(127, false), 4.0);  // clockwise: in, to a bar
+        QCOMPARE(session.knobZoom(0, false), 128.0);  // and out, to 32 bars
+        QCOMPARE(session.knobZoom(127, true), 128.0);  // reversed
+        session.endKnobZoom();
+        QCOMPARE(session.zoomBeats(), 32.0);
+    }
+
+    void segmentedChoicesPickTheNearestNumber() {
+        Segmented s({{"A", .8}, {"B", 1.0}, {"C", 1.25}}, 1.1);
+        QCOMPARE(s.value().toDouble(), 1.0);
+        QSignalSpy spy(&s, &Segmented::changed);
+        s.setValue(1.25, true);
+        QCOMPARE(spy.count(), 1);
+        Segmented t({{"Wave", "wave"}, {"Windows", "windows"}}, "windows");
+        QCOMPARE(t.value().toString(), QStringLiteral("windows"));
+    }
+
+    void djaysMapsAndLearnedControlsReachWave() {
+        const auto [name, table] = midi::loadMap(QString::fromLatin1(kFlx10), "DDJ-FLX10.midi.csv");
+        QCOMPARE(name, QStringLiteral("DDJ-FLX10"));
+        QCOMPARE(int(table.at({0xB6, 0x40}).kind), int(midi::Kind::Browse));
+        QCOMPARE(int(table.at({0x96, 0x65}).kind), int(midi::Kind::Back));
+        midi::Listener listener;
+        listener.addDevice(1, "DDJ-FLX10", table);
+        // A knob taught by the DJ, on a controller Rekordbox has no map for.
+        listener.setLearned(QJsonArray{midi::learnedEntry(midi::Kind::Browse, 0xB0, 0x10, -1), midi::learnedEntry(midi::Kind::Load, 0x90, 0x20, -1)});
+        QSignalSpy spy(&listener, &midi::Listener::controller);
+        listener.receive(2, QByteArray::fromHex("b0107f" "90207f" "902000"));
+        QCOMPARE(spy.count(), 2);
+        QCOMPARE(spy[0][1].toInt(), -1);
+        QCOMPARE(spy[1][0].value<midi::Kind>(), midi::Kind::Load);
+        // While learning, everything is heard and nothing acts.
+        QSignalSpy heard(&listener, &midi::Listener::heard);
+        listener.setLearning(true);
+        listener.receive(1, QByteArray::fromHex("b64001"));
+        QCOMPARE(heard.count(), 1);
+        QCOMPARE(spy.count(), 2);
+    }
+
+    void onlyANewerChecksummedGitHubReleaseIsOffered() {
+        QCOMPARE(versionNumbers("v1.0.10"), (QList<int>{1, 0, 10}));
+        QVERIFY(versionNumbers("v1.0-beta").isEmpty());
+        auto release = [](const QString &tag, const QString &url, const QString &digest, bool draft = false) {
+            QJsonObject asset{{"name", "djay-Wave-Windows-x64.exe"}, {"browser_download_url", url}, {"digest", digest}, {"size", 1234}};
+            return QJsonDocument(QJsonObject{{"tag_name", tag}, {"draft", draft}, {"assets", QJsonArray{asset}},
+                                             {"html_url", "https://github.com/palermostest25/djay_wave_den/releases/tag/" + tag}}).toJson();
+        };
+        const QString good = "https://github.com/palermostest25/djay_wave_den/releases/download/v1.1.0/djay-Wave-Windows-x64.exe";
+        const QString sha = "sha256:" + QString(64, 'a');
+        const auto u = newerIn(release("v1.1.0", good, sha), "1.0.0", "djay-Wave-Windows-x64.exe");
+        QVERIFY(u);
+        QCOMPARE(u->version, QStringLiteral("1.1.0"));
+        QVERIFY(!newerIn(release("v1.0.0", good, sha), "1.0.0", "djay-Wave-Windows-x64.exe"));
+        QVERIFY(!newerIn(release("v1.1.0", good, sha, true), "1.0.0", "djay-Wave-Windows-x64.exe"));
+        QVERIFY(!newerIn(release("v1.1.0", "https://example.com/x.exe", sha), "1.0.0", "djay-Wave-Windows-x64.exe"));
+        QVERIFY(!newerIn(release("v1.1.0", good, "md5:abc"), "1.0.0", "djay-Wave-Windows-x64.exe"));
+#ifdef Q_OS_WIN
+        QCOMPARE(assetName(), QStringLiteral("djay-Wave-Windows-x64.exe"));
+#endif
+    }
+
+    void djaysOscFillsTheDecks() {
+        // The Mac capture, played into a session as it came: deck 1 has its song, its loop, its tempo.
+        QTemporaryDir dir;
+        qputenv("XDG_CACHE_HOME", dir.path().toUtf8());
+        Session session(dir.filePath("settings.json"));
+        QFile f(data("osc-capture-mac.jsonl"));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        double first = -1;
+        for (const QByteArray &line : f.readAll().split('\n')) {
+            const QJsonObject o = QJsonDocument::fromJson(line).object();
+            if (o.isEmpty()) continue;
+            std::vector<osc::Message> messages;
+            for (const QJsonValue &mv : o.value("messages").toArray()) {
+                const QJsonObject m = mv.toObject();
+                const QString types = m.value("types").toString();
+                const QJsonArray args = m.value("args").toArray();
+                messages.push_back(message(m.value("address").toString(), types.contains('s') ? QVariant(args.isEmpty() ? QString() : args[0].toString())
+                                                                                              : QVariant(args.isEmpty() ? 0.0 : args[0].toDouble())));
+            }
+            if (first < 0) first = o.value("t").toDouble();
+            session.feed(osc::bundle(messages), now() - 5 + (o.value("t").toDouble() - first) / 1000);
+        }
+        QVERIFY(session.everHeard());
+        QTRY_VERIFY_WITH_TIMEOUT(!session.deck(0).meta.title.isEmpty(), 3000);
+        QCOMPARE(session.deck(0).meta.title, QStringLiteral("Cadence (Extended Mix)"));
+        QCOMPARE(session.deck(0).originalBpm, 135.0);
+        QVERIFY(session.deck(0).status);
+        // Not in the probe's library: the deck says so and follows the sound as it plays.
+        QTRY_VERIFY_WITH_TIMEOUT(session.deck(0).error.contains(QLatin1String("Not in djay's library")), 15000);
+        QVERIFY(session.deck(0).live);
+    }
+
+    void aDeckFindsItsFileInDjaysLibrary() {
+        // A song djay's library knows (the probe's track): Wave finds its file, its BPM, key and start point. The file
+        // itself was on the probe's computer, so the deck says the waveform can't be made, naming the file.
+        QTemporaryDir dir;
+        Session session(dir.filePath("settings.json"));
+        const double t = now();
+        session.feed(osc::bundle({message("/djay/turntable2/song/loaded", 0.0)}), t);
+        session.feed(osc::bundle({message("/djay/turntable2/song/title", QStringLiteral("Wave Probe 124")),
+                                  message("/djay/turntable2/song/duration", 180.0), message("/djay/turntable2/song/bpm", 124.0),
+                                  message("/djay/turntable2/song/loaded", 1.0)}), t);
+        session.feed(osc::bundle({message("/djay/turntable2/playback/time", 4.0), message("/djay/turntable2/playback/bar", 3.0),
+                                  message("/djay/turntable2/playback/beat", 1.0), message("/djay/turntable2/playback/phase", 0.0)}), t);
+        QTRY_VERIFY_WITH_TIMEOUT(session.deck(1).error.contains(QLatin1String("isn't there")), 8000);
+        QVERIFY(session.deck(1).error.contains(QLatin1String("Wave Probe 124.wav")));
+        QCOMPARE(session.deck(1).meta.key, QStringLiteral("Bbm"));
+        QVERIFY(!session.deck(1).cues.empty());
+        QVERIFY(!session.deck(1).meta.id.isEmpty());
+        // The grid from djay's bar and beat: bar 3 beat 1 at 4.0 s is a downbeat.
+        const auto &grid = session.deck(1).grid;
+        QVERIFY(!grid.empty());
+        bool found = false;
+        for (const Beat &b : grid) if (std::abs(b.timeMs - 4000) < 1 && b.number == 1) found = true;
+        QVERIFY(found);
+        // Emptied: nothing of it stays.
+        session.feed(osc::bundle({message("/djay/turntable2/song/loaded", 0.0)}), now());
+        QVERIFY(session.deck(1).meta.title.isEmpty());
+    }
+
+    void theBrowserListsDjaysLibrary() {
+        BrowserPage browser;
+        QTRY_COMPARE_WITH_TIMEOUT(browser.trackCount(), 2, 5000);
+        auto *table = browser.findChild<QTableView *>();
+        QVERIFY(table);
+        QTRY_COMPARE(table->model()->rowCount(), 2);
+        QVERIFY(browser.step(1) == 0);
+        QVERIFY(browser.selectedTrack());
+        QSignalSpy spy(&browser, &BrowserPage::loadRequested);
+        browser.loadHighlighted();
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(spy[0][0].value<DjayTrack>().title, browser.selectedTrack()->title);
+        browser.setDecks({}, QStringLiteral("Demo decks don't load tracks"));
+        browser.loadHighlighted();
+        QCOMPARE(spy.count(), 1);
+        browser.shutdown();
+    }
+
+    void timesAndLoopsReadAsOnTheDecks() {
+        QCOMPARE(clockText(83.47), QStringLiteral("01:23.4"));
+        QCOMPARE(clockText(83.47, false), QStringLiteral("01:23"));
+        QCOMPARE(clockText(-3), QStringLiteral("00:00.0"));
+        QCOMPARE(beatLabel(.25), QStringLiteral("1/4"));
+        QCOMPARE(beatLabel(4.02), QStringLiteral("4"));
+        QCOMPARE(beatLabel(3.5), QStringLiteral("3.5"));
+    }
+};
+
+QTEST_MAIN(AppTests)
+#include "app_tests.moc"

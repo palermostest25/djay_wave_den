@@ -1,0 +1,144 @@
+// Wave's one window: the toolbar, a one-line banner for what the DJ should know now, and the deck screen, the
+// touch browser or Settings below. djay plays behind it; Wave follows djay's OSC and the controller, and only
+// draws while something on screen moves.
+#pragma once
+
+#include "app/gig.h"
+#include "app/updater.h"
+#include "host/midi.h"
+
+#include <QMainWindow>
+#include <QPointer>
+#include <QTimer>
+
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+
+class QLabel;
+class QPushButton;
+class QStackedWidget;
+class QFrame;
+class QScreen;
+
+namespace wave {
+
+class Session;
+class Canvas;
+class BrowserPage;
+class SettingsPage;
+class Segmented;
+
+class MainWindow : public QMainWindow {
+    Q_OBJECT
+public:
+    explicit MainWindow(Session *session, QWidget *parent = nullptr);
+    ~MainWindow() override;
+
+    Session *session() const { return session_; }
+    Canvas *canvas() const { return canvas_; }
+    BrowserPage *browser() const { return browser_; }
+    touch::Guard &touchGuard() { return touch_; }
+    midi::Listener *midi() const { return midi_; }
+    void useController(midi::Listener *listener);
+    bool controllerSeen() const { return controllerSeen_; }
+
+    // What Settings changes.
+    void setView(const QString &key, const QVariant &value);
+    void setCount(int count);
+    void setDeckOrder(const QString &order);
+    void setColoursChanged();
+    void setScale(double scale);
+    void setOnTop(bool on);
+    void selectScreen(const QString &key);
+    void changeFullscreen(bool on);
+    void zoomBy(double factor);
+    void toggleSettings();
+    void showPage(const QString &name);   // "settings", "browser" or a settings page by name
+    void showDjay();                      // djay in front; tap Wave to come back
+    void checkForUpdate(bool asked);
+    void installWave();
+    void openLog();
+    void sendDiagnostics();
+    void showPowerMenu();
+    void toggleKeyboard();
+    void showKeyboard();
+    void powerOff(bool restart);
+    void persist();
+    void firstRun();
+    void learn(midi::Kind kind);          // the next control moved on the controller becomes ``kind``
+    void clearLearned();
+    QString learnedSummary() const;
+    void showBanner(const QString &text, const QString &tone = "info", const QString &action = {},
+                    std::function<void()> callback = {}, int timeoutMs = 0, const QString &key = {});
+    void hideBanner(const QString &key = {});
+    QString controllerSummary() const;
+    QString pillText() const;
+
+protected:
+    void closeEvent(QCloseEvent *) override;
+    void changeEvent(QEvent *) override;
+    bool nativeEvent(const QByteArray &type, void *message, qintptr *result) override;
+    bool eventFilter(QObject *, QEvent *) override;
+
+private:
+    QPushButton *toolbarButton(const QString &title, std::function<void()> action);
+    void frame();
+    void paceFrames();
+    void watch();                         // four times a second: djay, OSC, the decks
+    void readouts();                      // once a second: clock, battery
+    void updateStatus();
+    void syncNav();
+    void browse(bool byKnob = false);
+    void toggleBrowser(bool byKnob = false);
+    void escape();
+    void onController(midi::Kind kind, int value, int deck);
+    void syncLoadTargets();
+    void comeBack();                      // after djay took the foreground to load a track
+    void offerUpdate();
+    void ensureDisplay();
+    void bind(QScreen *screen);
+    void leaveFullscreen();
+    void toggleFullscreen();
+
+    Session *session_;
+    touch::Guard touch_;
+    Updater updater_;
+    midi::Listener *midi_ = nullptr;
+    QWidget *root_;
+    QFrame *toolbar_;
+    Segmented *count_;
+    QPushButton *browseButton_, *djayButton_, *installButton_, *updateButton_, *settingsButton_, *minimiseButton_, *closeButton_,
+        *keyboardButton_ = nullptr;
+    QLabel *status_, *battery_, *clock_;
+    QFrame *banner_;
+    QLabel *bannerText_;
+    QPushButton *bannerAction_;
+    std::function<void()> bannerCallback_;
+    QString bannerKey_;
+    QTimer bannerTimer_, frameTimer_, watchTimer_, clockTimer_, screenTimer_, updateTimer_, saveTimer_;
+    QStackedWidget *pages_;
+    Canvas *canvas_;
+    BrowserPage *browser_;
+    SettingsPage *settings_ = nullptr;
+    QWidget *dimmer_;
+
+    std::optional<Update> update_;
+    bool updating_ = false, checkAsked_ = false;
+    std::optional<bool> plugged_;
+    bool onTop_ = false, powering_ = false, steppedBack_ = false, djayShown_ = false;
+    double reclaimUntil_ = 0;             // djay was handed a track: Wave takes the foreground back until then
+    double startedAt_ = 0, djayStartedAt_ = 0;
+    bool restartHinted_ = false;
+    std::optional<midi::Kind> learning_;
+    bool controllerSeen_ = false;
+    QPointer<QScreen> connectedScreen_;
+    bool holdWindowed_ = false;
+    double boundAt_ = -1e9;
+    double infoAt_ = 0;
+};
+
+QString screenKey(const QScreen *screen);
+
+}  // namespace wave
