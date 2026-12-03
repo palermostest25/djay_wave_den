@@ -292,6 +292,26 @@ Start-Sleep 12
 $v = Dump 'third-loaded'
 $v | Where-Object { $_.Name -match 'Wave Probe|^1(24|28)' } | ForEach-Object { Note "after third: $($_.Type) '$($_.Name)' $($_.Rect)" }
 
+# 8b2. Hot cues set on the left deck while it plays (Cue Point 1-3, a few seconds apart), and its start point
+$v = Visible
+foreach ($b in $v | Where-Object { $_.Type -match 'Button' -and $_.Name -eq '?' } | Select-Object -First 1) { Press $b 'close the offer' }
+$v = Visible
+$play = $v | Where-Object { $_.Name -match '^Play' -and $_.Type -match 'Button' } | Sort-Object X | Select-Object -First 1
+if ($play) { Press $play 'play the left deck' }
+foreach ($n in 1..3) {
+    Start-Sleep 4
+    $cue = Visible | Where-Object { $_.Name -eq "Cue Point $n" } | Sort-Object X | Select-Object -First 1
+    if ($cue) { Press $cue "hot cue $n" } else { Note "no Cue Point $n button" }
+}
+Start-Sleep 2
+$loop = Visible | Where-Object { $_.Name -eq 'Loop' -and $_.Type -match 'Button' } | Sort-Object X | Select-Object -First 1
+if ($loop) { Press $loop 'loop on the left deck' }
+Start-Sleep 4
+Dump 'cues-set' | Out-Null
+$play = Visible | Where-Object { $_.Name -match '^Play' -and $_.Type -match 'Button' } | Sort-Object X | Select-Object -First 1
+if ($play) { Press $play 'pause the left deck' }
+Start-Sleep 3
+
 # 8c. djay's library, closed first so its write-ahead log is folded in
 $p = Djay
 if ($p) { $p.CloseMainWindow() | Out-Null; if (-not $p.WaitForExit(20000)) { Stop-Process -Id $p.Id -Force } }
