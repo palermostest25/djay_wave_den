@@ -1,0 +1,935 @@
+#include "ui/browser.h"
+
+#include "app/gig.h"
+#include "core/clock.h"
+#include "core/keys.h"
+#include "ui/widgets.h"
+
+#include <QAbstractListModel>
+#include <QCollator>
+#include <QDir>
+#include <QFutureWatcher>
+#include <QHeaderView>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListView>
+#include <QLocale>
+#include <QPainter>
+#include <QPainterPath>
+#include <QScroller>
+#include <QStackedWidget>
+#include <QStyledItemDelegate>
+#include <QTableView>
+#include <QTimer>
+#include <QVBoxLayout>
+#include <QtConcurrent>
+
+#include <algorithm>
+#include <set>
+
+namespace wave {
+
+constexpr double kDoubleTap = .5;  // seconds between the two taps that open a playlist
+const QColor kBlue(kAccent);
+
+// djay's library as the browser last read it.
+struct LibrarySnapshot {
+    std::map<QString, DjayTrack> tracks;
+    std::vector<DjayPlaylist> playlists;
+    std::vector<DjayHistory> history;
+    QString error;
+};
+
+struct Category {
+    QString id, name;
+    int count = 0;
+    bool folder = false;
+};
+
+namespace {
+
+QFont arial(double size, bool bold = false) {
+    QFont f(QStringLiteral("Arial"));
+    f.setPixelSize(std::max(9, int(std::lround(size))));
+    f.setBold(bold);
+    return f;
+}
+
+QString minutes(double seconds) {
+    const int s = int(std::max(0.0, seconds));
+    return QStringLiteral("%1:%2").arg(s / 60, 2, 10, QChar('0')).arg(s % 60, 2, 10, QChar('0'));
+}
+
+QString keyOf(const DjayTrack &t) { return keyText(djayKeyName(t.key)); }
+
+// Drag to scroll with momentum, for a finger or a mouse alike. A press becomes a tap only if the finger
+// stays put, so a scroll never opens or picks what it started on.
+void kinetic(QAbstractItemView *view) {
+    QScroller::grabGesture(view->viewport(), QScroller::LeftMouseButtonGesture);
+    QScroller *scroller = QScroller::scroller(view->viewport());
+    QScrollerProperties p = scroller->scrollerProperties();
+    p.setScrollMetric(QScrollerProperties::DragStartDistance, .003);
+    p.setScrollMetric(QScrollerProperties::MousePressEventDelay, .1);
+    p.setScrollMetric(QScrollerProperties::VerticalOvershootPolicy, QScrollerProperties::OvershootAlwaysOff);
+    p.setScrollMetric(QScrollerProperties::HorizontalOvershootPolicy, QScrollerProperties::OvershootAlwaysOff);
+    scroller->setScrollerProperties(p);
+}
+
+}  // namespace
+
+class TrackModel : public QAbstractTableModel {
+public:
+    using QAbstractTableModel::QAbstractTableModel;
+    std::vector<DjayTrack> tracks;
+    std::vector<int> decks;                       // per row: the deck it was played on (history), 0 if none
+    std::map<QString, std::vector<int>> loaded;   // title ID -> the decks it is on now
+    int rowCount(const QModelIndex &p = {}) const override { return p.isValid() ? 0 : int(tracks.size()); }
+    int columnCount(const QModelIndex &p = {}) const override { return p.isValid() ? 0 : 5; }
+    QVariant data(const QModelIndex &i, int role) const override {
+        if (!i.isValid() || i.row() >= int(tracks.size())) return {};
+        const DjayTrack &t = tracks[size_t(i.row())];
+        if (role == Qt::DisplayRole) {
+            switch (i.column()) {
+            case 0: return decks.size() > size_t(i.row()) && decks[size_t(i.row())] ? QString::number(decks[size_t(i.row())]) : QString();
+            case 1: return t.title.isEmpty() ? QStringLiteral("Untitled") : t.title;
+            case 2: return t.bpm > 0 ? QString::number(t.bpm, 'f', 2) : QStringLiteral("—");
+            case 3: return t.key < 0 ? QStringLiteral("—") : keyOf(t);
+            case 4: return minutes(t.duration);
+            }
+        }
+        if (role == Qt::ToolTipRole || role == Qt::AccessibleTextRole) return t.title + QStringLiteral(" — ") + t.artist;
+        return {};
+    }
+    QVariant headerData(int section, Qt::Orientation o, int role) const override {
+        static const char *names[] = {"", "TITLE", "BPM", "KEY", "TIME"};
+        if (o == Qt::Horizontal && role == Qt::TextAlignmentRole && section == 1) return int(Qt::AlignLeft | Qt::AlignVCenter);
+        return o == Qt::Horizontal && role == Qt::DisplayRole ? QString::fromLatin1(names[section]) : QVariant();
+    }
+    void replace(std::vector<DjayTrack> rows, std::vector<int> deckOf = {}) {
+        beginResetModel();
+        tracks = std::move(rows);
+        decks = std::move(deckOf);
+        endResetModel();
+    }
+};
+
+class TrackDelegate : public QStyledItemDelegate {
+public:
+    TrackDelegate(TrackModel *model, QObject *parent) : QStyledItemDelegate(parent), model_(model) {}
+    void paint(QPainter *p, const QStyleOptionViewItem &option, const QModelIndex &index) const override {
+        if (index.row() >= int(model_->tracks.size())) return;
+        const DjayTrack &t = model_->tracks[size_t(index.row())];
+        const QRectF r(option.rect);
+        p->save();
+        p->setRenderHint(QPainter::Antialiasing);
+        const bool selected = option.state & QStyle::State_Selected;
+        p->fillRect(r, selected ? kBlue : QColor(index.row() % 2 ? "#121212" : "#0c0c0c"));
+        switch (index.column()) {
+        case 0: {  // a streamed track, or the deck a history entry was played on
+            const QString deck = model_->data(index, Qt::DisplayRole).toString();
+            p->setPen(QColor(selected ? "#e8f1ff" : "#7d858e"));
+            p->setFont(arial(r.height() * .24, true));
+            p->drawText(r, Qt::AlignCenter, !deck.isEmpty() ? QStringLiteral("D%1").arg(deck) : t.path.isEmpty() ? QStringLiteral("STREAM") : QString());
+            break;
+        }
+        case 1: {
+            double right = r.right() - 8;
+            const auto it = model_->loaded.find(t.id);
+            if (it != model_->loaded.end())
+                for (auto d = it->second.rbegin(); d != it->second.rend(); ++d) {  // the decks this track is on now
+                    const QRectF box(right - 26, r.center().y() - 13, 26, 26);
+                    p->setPen(Qt::NoPen);
+                    p->setBrush(selected ? Qt::white : kBlue);
+                    p->drawRoundedRect(box, 3, 3);
+                    p->setPen(selected ? kBlue : Qt::white);
+                    p->setFont(arial(16, true));
+                    p->drawText(box, Qt::AlignCenter, QString::number(*d));
+                    right = box.left() - 6;
+                }
+            const QRectF text(r.left() + 10, r.top(), right - r.left() - 14, r.height());
+            p->setFont(arial(r.height() * .32, true));
+            p->setPen(Qt::white);
+            p->drawText(QRectF(text.left(), text.top(), text.width(), text.height() * .5 - 1), Qt::AlignLeft | Qt::AlignBottom,
+                        p->fontMetrics().elidedText(t.title.isEmpty() ? QStringLiteral("Untitled") : t.title, Qt::ElideRight, int(text.width())));
+            p->setFont(arial(r.height() * .26));
+            p->setPen(QColor(selected ? "#e8f1ff" : "#9aa3ad"));
+            p->drawText(QRectF(text.left(), text.top() + text.height() * .5 + 4, text.width(), text.height() * .4), Qt::AlignLeft | Qt::AlignTop,
+                        p->fontMetrics().elidedText(t.artist, Qt::ElideRight, int(text.width())));
+            break;
+        }
+        case 3:
+            if (t.key >= 0) {
+                const QString key = keyOf(t);
+                p->setFont(arial(r.height() * .3, true));
+                const double w = p->fontMetrics().horizontalAdvance(key) + 18;
+                const QRectF box(r.center().x() - w / 2, r.center().y() - r.height() * .22, w, r.height() * .44);
+                p->setPen(Qt::NoPen);
+                p->setBrush(QColor(selected ? "#103a68" : "#1f3a2a"));
+                p->drawRoundedRect(box, 4, 4);
+                p->setPen(selected ? Qt::white : QColor("#7ee2a8"));
+                p->drawText(box, Qt::AlignCenter, key);
+                break;
+            }
+            [[fallthrough]];
+        default:
+            p->setFont(arial(r.height() * .32, index.column() == 2));
+            p->setPen(selected || index.column() == 2 ? Qt::white : QColor("#c7cdd4"));
+            p->drawText(r, Qt::AlignCenter, model_->data(index, Qt::DisplayRole).toString());
+        }
+        p->restore();
+    }
+    QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override { return {80, 64}; }
+private:
+    TrackModel *model_;
+};
+
+class CategoryModel : public QAbstractListModel {
+public:
+    using QAbstractListModel::QAbstractListModel;
+    std::vector<Category> items;
+    int rowCount(const QModelIndex &p = {}) const override { return p.isValid() ? 0 : int(items.size()); }
+    QVariant data(const QModelIndex &i, int role) const override {
+        if (!i.isValid() || i.row() >= int(items.size())) return {};
+        return role == Qt::DisplayRole || role == Qt::AccessibleTextRole ? QVariant(items[size_t(i.row())].name) : QVariant();
+    }
+    void replace(std::vector<Category> rows) { beginResetModel(); items = std::move(rows); endResetModel(); }
+};
+
+class CategoryDelegate : public QStyledItemDelegate {
+public:
+    CategoryDelegate(CategoryModel *model, QObject *parent) : QStyledItemDelegate(parent), model_(model) {}
+    void paint(QPainter *p, const QStyleOptionViewItem &option, const QModelIndex &index) const override {
+        if (index.row() >= int(model_->items.size())) return;
+        const Category &item = model_->items[size_t(index.row())];
+        const QRectF r(option.rect);
+        const bool selected = option.state & QStyle::State_Selected;
+        p->save();
+        p->setRenderHint(QPainter::Antialiasing);
+        p->fillRect(r, selected ? kBlue : QColor(index.row() % 2 ? "#121212" : "#0c0c0c"));
+        const QRectF icon(r.left() + 18, r.center().y() - 14, 28, 28);
+        p->setPen(QPen(selected ? Qt::white : QColor("#8a929b"), 2));
+        p->setBrush(Qt::NoBrush);
+        if (item.folder) {
+            QPainterPath path;
+            path.moveTo(icon.left(), icon.top() + 6);
+            path.lineTo(icon.left() + 10, icon.top() + 6);
+            path.lineTo(icon.left() + 13, icon.top() + 10);
+            path.lineTo(icon.right(), icon.top() + 10);
+            path.lineTo(icon.right(), icon.bottom() - 3);
+            path.lineTo(icon.left(), icon.bottom() - 3);
+            path.closeSubpath();
+            p->drawPath(path);
+        } else {
+            for (int k = 0; k < 3; ++k) {
+                const double y = icon.top() + 7 + k * 7;
+                p->drawLine(QPointF(icon.left() + 7, y), QPointF(icon.right(), y));
+                p->drawPoint(QPointF(icon.left() + 1, y));
+            }
+        }
+        const double right = r.right() - (item.folder ? 34 : 18);
+        const QString count = item.folder ? QString() : QLocale().toString(item.count);
+        p->setFont(arial(r.height() * .3));
+        const double cw = count.isEmpty() ? 0 : p->fontMetrics().horizontalAdvance(count) + 12;
+        p->setPen(QColor(selected ? "#e8f1ff" : "#7d858e"));
+        p->drawText(QRectF(right - cw, r.top(), cw, r.height()), Qt::AlignRight | Qt::AlignVCenter, count);
+        p->setFont(arial(r.height() * .36));
+        p->setPen(Qt::white);
+        const double nameW = right - cw - icon.right() - 24;
+        p->drawText(QRectF(icon.right() + 18, r.top(), nameW, r.height()), Qt::AlignLeft | Qt::AlignVCenter,
+                    p->fontMetrics().elidedText(item.name, Qt::ElideRight, int(nameW - 6)));
+        if (item.folder) {
+            p->setPen(QPen(QColor(selected ? "#e8f1ff" : "#7d858e"), 2.5));
+            const double x = r.right() - 22, y = r.center().y();
+            p->drawLine(QPointF(x - 6, y - 8), QPointF(x + 2, y));
+            p->drawLine(QPointF(x + 2, y), QPointF(x - 6, y + 8));
+        }
+        p->restore();
+    }
+    QSize sizeHint(const QStyleOptionViewItem &, const QModelIndex &) const override { return {80, 64}; }
+private:
+    CategoryModel *model_;
+};
+
+// A category tile in the left column: a drawn icon over a small bold label.
+class NavTile : public QAbstractButton {
+public:
+    NavTile(const QString &kind, QWidget *parent = nullptr) : QAbstractButton(parent), kind_(kind) {
+        setFixedSize(76, 64);
+        setAccessibleName(QStringLiteral("Browse by %1").arg(kind.toLower()));
+        setFocusPolicy(Qt::NoFocus);
+        setCursor(Qt::PointingHandCursor);
+    }
+    void setOn(bool on) { if (on != on_) { on_ = on; update(); } }
+protected:
+    void paintEvent(QPaintEvent *) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QRectF r = QRectF(rect()).adjusted(5, 3, -5, -3);
+        if (on_ || isDown()) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(on_ ? kBlue : QColor("#1d2733"));
+            p.drawRoundedRect(r, 6, 6);
+        }
+        const QColor ink = on_ ? Qt::white : QColor("#b9bfc6");
+        const QRectF icon(r.center().x() - 12, r.top() + 6, 24, 24);
+        p.setPen(QPen(ink, 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        const QPointF c = icon.center();
+        if (kind_ == "PLAYLIST") {
+            for (int i = 0; i < 3; ++i) {
+                const double y = icon.top() + 5 + i * 7;
+                p.drawLine(QPointF(icon.left() + 6, y), QPointF(icon.right(), y));
+                p.drawPoint(QPointF(icon.left(), y));
+            }
+        } else if (kind_ == "TRACK") {
+            p.drawEllipse(QPointF(icon.left() + 6, icon.bottom() - 5), 5, 4);
+            p.drawLine(QPointF(icon.left() + 11, icon.bottom() - 5), QPointF(icon.left() + 11, icon.top() + 1));
+            p.drawLine(QPointF(icon.left() + 11, icon.top() + 1), QPointF(icon.right() - 2, icon.top() + 5));
+        } else if (kind_ == "ARTIST") {
+            p.drawEllipse(QPointF(c.x(), icon.top() + 7), 6, 6);
+            p.drawArc(QRectF(icon.left() + 2, icon.top() + 15, 20, 18), 0, 180 * 16);
+        } else if (kind_ == "ALBUM") {
+            p.drawEllipse(c, 11, 11);
+            p.drawEllipse(c, 3, 3);
+        } else if (kind_ == "KEY") {
+            p.drawEllipse(QPointF(icon.left() + 7, c.y()), 6, 6);
+            p.drawLine(QPointF(icon.left() + 13, c.y()), QPointF(icon.right(), c.y()));
+            p.drawLine(QPointF(icon.right() - 4, c.y()), QPointF(icon.right() - 4, c.y() + 6));
+            p.drawLine(QPointF(icon.right() - 9, c.y()), QPointF(icon.right() - 9, c.y() + 4));
+        } else if (kind_ == "HISTORY") {
+            p.drawEllipse(c, 11, 11);
+            p.drawLine(c, QPointF(c.x(), icon.top() + 5));
+            p.drawLine(c, QPointF(c.x() + 6, c.y() + 2));
+        } else if (kind_ == "__none1") {  // streaming: a play button in a circle
+            p.drawEllipse(c, 11, 11);
+            const QPointF tri[] = {{c.x() - 3.5, c.y() - 6}, {c.x() - 3.5, c.y() + 6}, {c.x() + 6.5, c.y()}};
+            p.drawPolygon(tri, 3);
+        } else if (kind_ == "__none2") {  // streaming: sound waves
+            for (int k = 0; k < 3; ++k) {
+                const double rr = 4 + k * 4.5;
+                p.drawArc(QRectF(icon.left() + 2 - rr, c.y() - rr, 2 * rr, 2 * rr), -50 * 16, 100 * 16);
+            }
+            p.drawPoint(QPointF(icon.left() + 2, c.y()));
+        } else if (kind_ == "__none3") {  // a USB stick: its plug and its body
+            p.drawRect(QRectF(c.x() - 4, icon.top() + 1, 8, 7));
+            p.drawRoundedRect(QRectF(c.x() - 7, icon.top() + 8, 14, 17), 3, 3);
+        } else if (kind_ == "SEARCH") {
+            p.drawEllipse(QPointF(icon.left() + 9, icon.top() + 9), 8, 8);
+            p.drawLine(QPointF(icon.left() + 15, icon.top() + 15), QPointF(icon.right() - 1, icon.bottom() - 1));
+        }
+        p.setPen(ink);
+        p.setFont(arial(10, true));
+        p.drawText(QRectF(r.left(), icon.bottom() + 5, r.width(), 14), Qt::AlignCenter, kind_);
+    }
+private:
+    QString kind_;
+    bool on_ = false;
+};
+
+// LOAD, as large as a thumb: djay takes the track onto a deck that isn't playing.
+class LoadButton : public QAbstractButton {
+public:
+    explicit LoadButton(QWidget *parent = nullptr) : QAbstractButton(parent) {
+        setFixedSize(168, 80);
+        setAccessibleName(QStringLiteral("Load the selected track in djay"));
+        setCursor(Qt::PointingHandCursor);
+    }
+    void setLocked(bool locked) { if (locked != locked_) { locked_ = locked; update(); } }
+protected:
+    void paintEvent(QPaintEvent *) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const QRectF r = QRectF(rect()).adjusted(1, 1, -1, -1);
+        const bool live = isEnabled() && !locked_;
+        p.setPen(QPen(QColor(live ? "#4a5058" : "#24272b"), 1));
+        p.setBrush(isDown() && live ? kBlue : QColor(live ? "#1b1b1b" : "#101010"));
+        p.drawRoundedRect(r, 8, 8);
+        p.setPen(live ? Qt::white : QColor("#4a4f55"));
+        p.setFont(arial(30, true));
+        p.drawText(QRectF(r.left(), r.top() + 4, r.width(), r.height() - 26), Qt::AlignCenter, QStringLiteral("LOAD"));
+        p.setFont(arial(12, true));
+        p.drawText(QRectF(r.left(), r.bottom() - 26, r.width(), 18), Qt::AlignCenter, QStringLiteral("TO A STOPPED DECK"));
+    }
+private:
+    bool locked_ = false;
+};
+
+// The selected track, and LOAD.
+class LoadBar : public QFrame {
+public:
+    explicit LoadBar(QWidget *parent = nullptr) : QFrame(parent) {
+        setObjectName("loadbar");
+        setFixedHeight(104);
+    }
+    void setTrack(const std::optional<DjayTrack> &t) { track_ = t; update(); }
+    QWidget *button = nullptr;
+protected:
+    void paintEvent(QPaintEvent *e) override {
+        QFrame::paintEvent(e);
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        const double x = 18, width = std::max(40.0, (button ? button->geometry().left() - 16 : this->width() / 2.0) - x);
+        if (!track_) {
+            p.setPen(QColor("#5b636d"));
+            p.setFont(arial(17));
+            p.drawText(QRectF(x, 0, width, height()), Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("Tap a track, then LOAD"));
+            return;
+        }
+        p.setPen(Qt::white);
+        p.setFont(arial(21, true));
+        p.drawText(QRectF(x, 12, width, 30), Qt::AlignLeft | Qt::AlignVCenter, p.fontMetrics().elidedText(track_->title, Qt::ElideRight, int(width)));
+        p.setPen(QColor("#9aa3ad"));
+        p.setFont(arial(17));
+        p.drawText(QRectF(x, 42, width, 24), Qt::AlignLeft | Qt::AlignVCenter, p.fontMetrics().elidedText(track_->artist, Qt::ElideRight, int(width)));
+        p.setPen(QColor("#d6dade"));
+        p.setFont(arial(15, true));
+        QStringList detail;
+        if (track_->bpm > 0) detail << QStringLiteral("%1 BPM").arg(track_->bpm, 0, 'f', 2);
+        if (track_->key >= 0) detail << keyOf(*track_);
+        detail << minutes(track_->duration);
+        if (track_->path.isEmpty()) detail << QStringLiteral("STREAMED");
+        p.drawText(QRectF(x, 68, width, 22), Qt::AlignLeft | Qt::AlignVCenter, detail.join(QStringLiteral("   ")));
+    }
+private:
+    std::optional<DjayTrack> track_;
+};
+
+// Wave's own keyboard, for the search box.
+class TouchKeyboard : public QWidget {
+public:
+    explicit TouchKeyboard(QLineEdit *target, QWidget *parent = nullptr) : QWidget(parent), target_(target) {
+        setObjectName("keyboard");
+        setAttribute(Qt::WA_StyledBackground);
+        auto *layout = new QVBoxLayout(this);
+        layout->setContentsMargins(10, 10, 10, 10);
+        layout->setSpacing(6);
+        for (const char *chars : {"1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"}) {
+            auto *row = new QHBoxLayout;
+            row->setSpacing(6);
+            for (const char *c = chars; *c; ++c) {
+                const QChar ch(*c);
+                QPushButton *k = key(QString(ch), [this, ch] { target_->insert(shift_ ? QString(ch.toUpper()) : QString(ch)); });
+                letters_.emplace_back(k, ch);
+                row->addWidget(k);
+            }
+            layout->addLayout(row);
+        }
+        auto *row = new QHBoxLayout;
+        QPushButton *shift = key(QStringLiteral("SHIFT"), [this] {
+            shift_ = !shift_;
+            for (auto &[k, c] : letters_) k->setText(shift_ ? QString(c.toUpper()) : QString(c));
+        });
+        shift->setCheckable(true);
+        row->addWidget(shift);
+        for (const char *t : {"-", "'", "/", "."}) row->addWidget(key(QString::fromLatin1(t), [this, t] { target_->insert(QString::fromLatin1(t)); }));
+        row->addWidget(key(QStringLiteral("SPACE"), [this] { target_->insert(QStringLiteral(" ")); }), 3);
+        QPushButton *del = key(QStringLiteral("DELETE"), [this] { target_->backspace(); });
+        del->setAutoRepeat(true);
+        row->addWidget(del);
+        row->addWidget(key(QStringLiteral("CLEAR"), [this] { target_->clear(); }));
+        row->addWidget(key(QStringLiteral("DONE"), [this] { hide(); }));
+        layout->addLayout(row);
+        hide();
+    }
+private:
+    QPushButton *key(const QString &text, std::function<void()> action) {
+        auto *b = new QPushButton(text);
+        b->setMinimumHeight(52);
+        b->setFocusPolicy(Qt::NoFocus);
+        connect(b, &QPushButton::clicked, this, action);
+        return b;
+    }
+    QLineEdit *target_;
+    bool shift_ = false;
+    std::vector<std::pair<QPushButton *, QChar>> letters_;
+};
+
+// --- The page ------------------------------------------------------------------------------------
+
+BrowserPage::BrowserPage(QWidget *parent)
+    : QWidget(parent), library_(std::make_shared<std::unique_ptr<DjayLibrary>>()), snapshot_(std::make_shared<LibrarySnapshot>()) {
+    setObjectName("browser");
+    setAttribute(Qt::WA_StyledBackground);
+    worker_.setMaxThreadCount(1);
+    auto *outer = new QHBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(0);
+    auto *nav = new QFrame;
+    nav->setObjectName("browserNav");
+    auto *column = new QVBoxLayout(nav);
+    column->setContentsMargins(0, 2, 0, 2);
+    column->setSpacing(2);
+    for (const char *kind : {"TRACK", "PLAYLIST", "ARTIST", "KEY", "HISTORY", "SEARCH"}) {
+        auto *tile = new NavTile(QString::fromLatin1(kind));
+        connect(tile, &QAbstractButton::clicked, this, [this, kind] { openCategory(QString::fromLatin1(kind)); });
+        tiles_[QString::fromLatin1(kind)] = tile;
+        column->addWidget(tile);
+    }
+    column->addStretch(1);
+    outer->addWidget(nav);
+
+    auto *main = new QVBoxLayout;
+    main->setContentsMargins(0, 0, 0, 0);
+    main->setSpacing(0);
+    outer->addLayout(main, 1);
+    auto *top = new QFrame;
+    top->setObjectName("browserTop");
+    auto *bar = new QHBoxLayout(top);
+    bar->setContentsMargins(14, 8, 14, 8);
+    bar->setSpacing(12);
+    back_ = button(QStringLiteral("‹"));
+    back_->setObjectName("back");
+    back_->setAccessibleName(QStringLiteral("Back"));
+    back_->setFixedSize(52, 52);
+    connect(back_, &QPushButton::clicked, this, [this] { goBack(); });
+    bar->addWidget(back_);
+    crumbs_ = new QWidget;
+    crumbs_->setObjectName("crumbs");
+    crumbRow_ = new QHBoxLayout(crumbs_);
+    crumbRow_->setContentsMargins(0, 0, 0, 0);
+    crumbRow_->setSpacing(2);
+    bar->addWidget(crumbs_, 1);
+    search_ = new QLineEdit;
+    search_->setPlaceholderText(QStringLiteral("Search title or artist"));
+    search_->setAccessibleName(QStringLiteral("Search djay's library"));
+    search_->setClearButtonEnabled(true);
+    search_->setMinimumHeight(52);
+    search_->setMinimumWidth(260);
+    bar->addWidget(search_, 1);
+    QPushButton *keys = button(QStringLiteral("ABC"));
+    keys->setObjectName("keys");
+    keys->setAccessibleName(QStringLiteral("Show the on-screen keyboard"));
+    keys->setFixedSize(60, 52);
+    bar->addWidget(keys);
+    QPushButton *refresh = button(QStringLiteral("↻"));
+    refresh->setObjectName("keys");
+    refresh->setAccessibleName(QStringLiteral("Read djay's library again"));
+    refresh->setFixedSize(60, 52);
+    connect(refresh, &QPushButton::clicked, this, &BrowserPage::reload);
+    bar->addWidget(refresh);
+    main->addWidget(top);
+
+    stack_ = new QStackedWidget;
+    main->addWidget(stack_, 1);
+    categories_ = new CategoryModel(this);
+    list_ = new QListView;
+    list_->setModel(categories_);
+    list_->setItemDelegate(new CategoryDelegate(categories_, list_));
+    list_->setUniformItemSizes(true);
+    list_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    list_->setAccessibleName(QStringLiteral("Browse list"));
+    connect(list_, &QListView::clicked, this, [this](const QModelIndex &i) { tapped(i.row()); });
+    kinetic(list_);
+    stack_->addWidget(list_);
+    model_ = new TrackModel(this);
+    table_ = new QTableView;
+    table_->setAccessibleName(QStringLiteral("Tracks; tap a heading to sort"));
+    table_->setModel(model_);
+    table_->setItemDelegate(new TrackDelegate(model_, table_));
+    table_->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table_->setSelectionMode(QAbstractItemView::SingleSelection);
+    table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    table_->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
+    table_->setShowGrid(false);
+    table_->setWordWrap(false);
+    table_->verticalHeader()->hide();
+    table_->verticalHeader()->setDefaultSectionSize(64);
+    QHeaderView *header = table_->horizontalHeader();
+    header->setMinimumHeight(40);
+    header->setSectionResizeMode(0, QHeaderView::Fixed);
+    table_->setColumnWidth(0, 72);
+    header->setSectionResizeMode(1, QHeaderView::Stretch);
+    for (auto [col, w] : {std::pair{2, 110}, {3, 100}, {4, 96}}) {
+        header->setSectionResizeMode(col, QHeaderView::Fixed);
+        table_->setColumnWidth(col, w);
+    }
+    header->setSectionsClickable(true);
+    header->setSortIndicator(1, Qt::AscendingOrder);
+    header->setSortIndicatorShown(true);
+    connect(header, &QHeaderView::sectionClicked, this, &BrowserPage::sortBy);
+    kinetic(table_);
+    connect(table_->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this] { selectionChanged(); });
+    // A double tap on a track loads it, as on a deck's browser.
+    connect(table_, &QTableView::doubleClicked, this, [this] { load(); });
+    stack_->addWidget(table_);
+
+    keyboard_ = new TouchKeyboard(search_);
+    main->addWidget(keyboard_);
+    connect(keys, &QPushButton::clicked, this, &BrowserPage::toggleKeyboard);
+    message_ = new QLabel(QStringLiteral("Reading djay's library…"));
+    message_->setObjectName("message");
+    main->addWidget(message_);
+    loadBar_ = new LoadBar;
+    auto *loads = new QHBoxLayout(loadBar_);
+    loads->setContentsMargins(14, 12, 14, 12);
+    loads->addStretch(1);
+    loadButton_ = new LoadButton;
+    loadBar_->button = loadButton_;
+    connect(loadButton_, &QAbstractButton::clicked, this, [this] { load(); });
+    loads->addWidget(loadButton_);
+    main->addWidget(loadBar_);
+
+    debounce_ = new QTimer(this);
+    debounce_->setSingleShot(true);
+    debounce_->setInterval(180);
+    connect(debounce_, &QTimer::timeout, this, &BrowserPage::refreshView);
+    connect(search_, &QLineEdit::textChanged, this, [this] { debounce_->start(); });
+    navigate({"tracks", {}}, QStringLiteral("TRACKS"), false);
+    selectionChanged();
+    reload();
+}
+
+BrowserPage::~BrowserPage() { shutdown(); }
+
+void BrowserPage::shutdown() {
+    closed_ = true;
+    worker_.clear();
+    worker_.waitForDone(3000);
+}
+
+int BrowserPage::trackCount() const { return int(snapshot_->tracks.size()); }
+
+void BrowserPage::reload() {
+    if (reading_ || closed_) return;
+    reading_ = true;
+    auto library = library_;
+    auto *watcher = new QFutureWatcher<std::shared_ptr<const LibrarySnapshot>>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher] {
+        watcher->deleteLater();
+        reading_ = false;
+        snapshot_ = watcher->result();
+        if (!snapshot_->error.isEmpty()) message_->setText(snapshot_->error);
+        else message_->setText(QStringLiteral("%1 tracks in djay's library").arg(QLocale().toString(int(snapshot_->tracks.size()))));
+        refreshView();
+    });
+    watcher->setFuture(QtConcurrent::run(&worker_, [library]() -> std::shared_ptr<const LibrarySnapshot> {
+        auto s = std::make_shared<LibrarySnapshot>();
+        QString error;
+        if (!*library) {
+            const QString file = djayLibraryFile();
+            if (file.isEmpty()) {
+                s->error = QStringLiteral("djay's library wasn't found in %1").arg(QDir::toNativeSeparators(djayLibraryFolder()));
+                return s;
+            }
+            *library = DjayLibrary::open(file, &error);
+        }
+        if (!*library || !(*library)->refresh(&error)) {
+            s->error = error.isEmpty() ? QStringLiteral("djay's library can't be read") : error;
+            library->reset();  // opened afresh next time
+            return s;
+        }
+        s->tracks = (*library)->tracks();
+        s->playlists = (*library)->playlists();
+        s->history = (*library)->history();
+        return s;
+    }));
+}
+
+void BrowserPage::setHeading() {
+    while (QLayoutItem *item = crumbRow_->takeAt(0)) {
+        if (QWidget *w = item->widget()) { w->hide(); w->deleteLater(); }
+        delete item;
+    }
+    std::vector<std::pair<QString, int>> levels;
+    for (size_t n = 0; n < trail_.size(); ++n) levels.emplace_back(trail_[n].first, int(n));
+    if (levels.size() > 3) levels = {{QStringLiteral("…"), int(trail_.size()) - 3}, levels[levels.size() - 2], levels.back()};
+    auto shortText = [](const QString &t) { return t.size() <= 22 ? t : t.left(20) + QStringLiteral("…"); };
+    for (const auto &[text, level] : levels) {
+        QPushButton *crumb = button(shortText(text));
+        crumb->setToolTip(text);
+        crumb->setObjectName("crumb");
+        crumb->setFocusPolicy(Qt::NoFocus);
+        connect(crumb, &QPushButton::clicked, this, [this, level = level] { backTo(level); });
+        crumbRow_->addWidget(crumb);
+        auto *arrow = new QLabel(QStringLiteral("›"));
+        arrow->setObjectName("crumbArrow");
+        crumbRow_->addWidget(arrow);
+    }
+    auto *here = new QLabel(shortText(title_));
+    here->setObjectName("crumbHere");
+    crumbRow_->addWidget(here);
+    crumbRow_->addStretch(1);
+    back_->setEnabled(!trail_.empty());
+    for (auto &[kind, tile] : tiles_) tile->setOn(kind == kind_);
+}
+
+void BrowserPage::navigate(const View &view, const QString &title, bool remember) {
+    if (remember) trail_.emplace_back(title_, view_);
+    view_ = view;
+    title_ = title;
+    table_->clearSelection();
+    setHeading();
+    refreshView();
+}
+
+void BrowserPage::openCategory(const QString &kind) {
+    kind_ = kind;
+    trail_.clear();
+    if (kind == "SEARCH") {
+        navigate({"tracks", {}}, QStringLiteral("SEARCH"), false);
+        focusSearch();
+        return;
+    }
+    static const std::map<QString, std::pair<const char *, const char *>> views = {
+        {"TRACK", {"tracks", "TRACKS"}}, {"PLAYLIST", {"playlists", "PLAYLISTS"}}, {"ARTIST", {"artists", "ARTISTS"}},
+        {"KEY", {"keys", "KEYS"}}, {"HISTORY", {"history", "HISTORY"}}};
+    const auto it = views.find(kind);
+    if (it == views.end()) return;
+    navigate({QString::fromLatin1(it->second.first), {}}, QString::fromLatin1(it->second.second), false);
+}
+
+void BrowserPage::refreshView() {
+    const LibrarySnapshot &s = *snapshot_;
+    const QString query = normalised(search_->text());
+    auto matches = [&](const DjayTrack &t) {
+        if (query.isEmpty()) return true;
+        const QString hay = normalised(t.title + ' ' + t.artist + ' ' + t.album + ' ' + t.genre);
+        for (const QString &word : query.split(' ', Qt::SkipEmptyParts))
+            if (!hay.contains(word)) return false;
+        return true;
+    };
+    // Lists (playlists, artists, keys, sessions) when not searching; tracks otherwise.
+    const bool listing = query.isEmpty() && view_.id.isEmpty() && view_.kind != "tracks";
+    const bool folderShown = view_.kind == "playlists" && !view_.id.isEmpty() && [&] {
+        for (const DjayPlaylist &p : s.playlists) if (p.id == view_.id) return p.folder;
+        return false;
+    }();
+    if (listing || folderShown) {
+        std::vector<Category> items;
+        if (view_.kind == "playlists") {
+            QString root;
+            for (const DjayPlaylist &p : s.playlists) if (p.id == QLatin1String("mediaItemPlaylist-root")) root = p.id;
+            const QString parent = view_.id.isEmpty() ? root : view_.id;
+            for (const DjayPlaylist &p : s.playlists) {
+                if (p.id == root) continue;
+                const bool top = p.parent.isEmpty() || p.parent == root;
+                if (parent == root ? top : p.parent == parent) items.push_back({p.id, p.name.isEmpty() ? QStringLiteral("Untitled") : p.name, int(p.tracks.size()), p.folder});
+            }
+        } else if (view_.kind == "artists") {
+            std::map<QString, std::pair<QString, int>> byArtist;
+            for (const auto &[id, t] : s.tracks) {
+                const QString a = t.artist.isEmpty() ? QStringLiteral("(no artist)") : t.artist;
+                auto &e = byArtist[normalised(a)];
+                if (e.first.isEmpty()) e.first = a;
+                ++e.second;
+            }
+            for (const auto &[key, e] : byArtist) items.push_back({e.first, e.first, e.second, false});
+        } else if (view_.kind == "keys") {
+            std::map<int, int> byKey;
+            for (const auto &[id, t] : s.tracks) if (t.key >= 0) ++byKey[t.key];
+            std::vector<int> order;
+            for (const auto &[k, n] : byKey) order.push_back(k);
+            // By the wheel: 1A, 1B, 2A...
+            std::sort(order.begin(), order.end(), [](int a, int b) {
+                const QString ca = djayKeyCamelot(a), cb = djayKeyCamelot(b);
+                const int na = ca.chopped(1).toInt(), nb = cb.chopped(1).toInt();
+                return na != nb ? na < nb : ca.back() < cb.back();
+            });
+            for (int k : order) items.push_back({QString::number(k), keyText(djayKeyName(k)), byKey[k], false});
+        } else if (view_.kind == "history") {
+            for (const DjayHistory &h : s.history)
+                items.push_back({h.id, QLocale().toString(h.start, QLocale::ShortFormat) + (h.device.isEmpty() ? QString() : QStringLiteral("  ·  ") + h.device),
+                                 int(h.tracks.size()), false});
+        }
+        categories_->replace(items);
+        stack_->setCurrentWidget(list_);
+        if (items.empty() && s.error.isEmpty()) message_->setText(QStringLiteral("Nothing here in djay's library"));
+        return;
+    }
+    // Tracks: the whole library, a playlist, an artist, a key or a session; filtered by the search.
+    std::vector<DjayTrack> rows;
+    std::vector<int> decks;
+    bool ordered = false;  // a playlist or a session keeps its own order until a heading is tapped
+    auto add = [&](const QString &id, int deck = 0) {
+        const auto it = s.tracks.find(id);
+        if (it == s.tracks.end() || !matches(it->second)) return;
+        rows.push_back(it->second);
+        decks.push_back(deck);
+    };
+    if (view_.kind == "playlists" && !view_.id.isEmpty()) {
+        for (const DjayPlaylist &p : s.playlists) if (p.id == view_.id) for (const QString &id : p.tracks) add(id);
+        ordered = true;
+    } else if (view_.kind == "history" && !view_.id.isEmpty()) {
+        for (const DjayHistory &h : s.history) if (h.id == view_.id) for (const auto &[id, deck] : h.tracks) add(id, deck);
+        ordered = true;
+    } else {
+        for (const auto &[id, t] : s.tracks) {
+            if (view_.kind == "artists" && !view_.id.isEmpty() && normalised(t.artist.isEmpty() ? QStringLiteral("(no artist)") : t.artist) != normalised(view_.id)) continue;
+            if (view_.kind == "keys" && !view_.id.isEmpty() && QString::number(t.key) != view_.id) continue;
+            add(id);
+        }
+    }
+    if (!ordered || sort_.first != 1 || sort_.second) {
+        QCollator collator;
+        collator.setCaseSensitivity(Qt::CaseInsensitive);
+        collator.setNumericMode(true);
+        std::vector<size_t> idx(rows.size());
+        for (size_t i = 0; i < idx.size(); ++i) idx[i] = i;
+        const int col = sort_.first;
+        auto less = [&](size_t a, size_t b) {
+            const DjayTrack &x = rows[a], &y = rows[b];
+            switch (col) {
+            case 2: return x.bpm < y.bpm;
+            case 3: return djayKeyCamelot(x.key) < djayKeyCamelot(y.key);
+            case 4: return x.duration < y.duration;
+            default: {
+                const int c = collator.compare(x.title, y.title);
+                return c ? c < 0 : collator.compare(x.artist, y.artist) < 0;
+            }
+            }
+        };
+        if (!(ordered && col == 1 && !sort_.second)) {
+            std::stable_sort(idx.begin(), idx.end(), [&](size_t a, size_t b) { return sort_.second ? less(b, a) : less(a, b); });
+            std::vector<DjayTrack> r2;
+            std::vector<int> d2;
+            for (size_t i : idx) { r2.push_back(rows[i]); d2.push_back(decks[i]); }
+            rows.swap(r2);
+            decks.swap(d2);
+        }
+    }
+    const auto selected = selectedTrack();
+    model_->replace(rows, decks);
+    stack_->setCurrentWidget(table_);
+    if (selected)
+        for (size_t i = 0; i < model_->tracks.size(); ++i)
+            if (model_->tracks[i].id == selected->id) { table_->selectRow(int(i)); break; }
+    if (s.error.isEmpty())
+        message_->setText(rows.empty() ? (query.isEmpty() ? QStringLiteral("No tracks here") : QStringLiteral("Nothing matches “%1”").arg(search_->text()))
+                                       : QStringLiteral("%1 tracks").arg(QLocale().toString(int(rows.size()))));
+    selectionChanged();
+}
+
+void BrowserPage::sortBy(int column) {
+    if (column == 0) return;
+    sort_ = {column, sort_.first == column ? !sort_.second : false};
+    table_->horizontalHeader()->setSortIndicator(column, sort_.second ? Qt::DescendingOrder : Qt::AscendingOrder);
+    refreshView();
+}
+
+void BrowserPage::tapped(int row) {
+    // A playlist opens with a double tap (or one, as set), so a scroll that starts on one never opens it.
+    const double t = now();
+    const bool second = lastTap_ && lastTap_->first == row && t - lastTap_->second < kDoubleTap;
+    lastTap_ = {row, t};
+    if (openOn_ == "single" || second) {
+        lastTap_.reset();
+        openItem(row);
+    }
+}
+
+void BrowserPage::openItem(int row) {
+    if (row < 0 || row >= int(categories_->items.size())) return;
+    const Category item = categories_->items[size_t(row)];
+    navigate({view_.kind, item.id}, item.name.toUpper());
+}
+
+void BrowserPage::backTo(int level) {
+    if (level < 0 || level >= int(trail_.size())) return;
+    const auto [title, view] = trail_[size_t(level)];
+    trail_.resize(size_t(level));
+    view_ = view;
+    title_ = title;
+    table_->clearSelection();
+    setHeading();
+    refreshView();
+}
+
+bool BrowserPage::goBack() {
+    if (!search_->text().isEmpty()) { search_->clear(); return true; }
+    if (trail_.empty()) return false;
+    backTo(int(trail_.size()) - 1);
+    return true;
+}
+
+int BrowserPage::step(int delta) {
+    QWidget *shown = stack_->currentWidget();
+    int count = 0, current = -1;
+    if (shown == table_) {
+        count = model_->rowCount();
+        const auto rows = table_->selectionModel()->selectedRows();
+        current = rows.isEmpty() ? -1 : rows[0].row();
+    } else {
+        count = categories_->rowCount();
+        current = list_->currentIndex().isValid() ? list_->currentIndex().row() : -1;
+    }
+    if (!count) return -1;
+    const int target = std::clamp((current >= 0 ? current : (delta > 0 ? -1 : count)) + delta, 0, count - 1);
+    if (shown == table_) {
+        table_->selectRow(target);
+        table_->scrollTo(model_->index(target, 1), QAbstractItemView::EnsureVisible);
+    } else {
+        list_->setCurrentIndex(categories_->index(target));
+        list_->scrollTo(categories_->index(target), QAbstractItemView::EnsureVisible);
+    }
+    return target;
+}
+
+bool BrowserPage::enter() {
+    if (stack_->currentWidget() == list_ && list_->currentIndex().isValid()) {
+        openItem(list_->currentIndex().row());
+        return true;
+    }
+    return false;
+}
+
+bool BrowserPage::showsList() const { return stack_->currentWidget() == list_; }
+
+void BrowserPage::focusForKnob() { (stack_->currentWidget() == list_ ? static_cast<QWidget *>(list_) : table_)->setFocus(); }
+
+void BrowserPage::focusSearch() {
+    search_->setFocus();
+    if (keyboardMode_ == "windows") touch::showWindowsKeyboard();
+    else keyboard_->show();
+}
+
+bool BrowserPage::keyboardShown() const { return keyboard_->isVisible(); }
+void BrowserPage::hideKeyboard() { keyboard_->hide(); }
+
+void BrowserPage::toggleKeyboard() {
+    if (keyboardMode_ == "windows") {
+        search_->setFocus();
+        touch::showWindowsKeyboard();
+        return;
+    }
+    keyboard_->setVisible(!keyboard_->isVisible());
+}
+
+std::optional<DjayTrack> BrowserPage::selectedTrack() const {
+    if (stack_->currentWidget() != table_) return std::nullopt;
+    const auto rows = table_->selectionModel()->selectedRows();
+    if (rows.isEmpty() || rows[0].row() >= int(model_->tracks.size())) return std::nullopt;
+    return model_->tracks[size_t(rows[0].row())];
+}
+
+void BrowserPage::selectionChanged() {
+    const auto t = selectedTrack();
+    loadBar_->setTrack(t);
+    loadButton_->setEnabled(t.has_value());
+    loadButton_->setLocked(!unavailable_.isEmpty() || (t && t->path.isEmpty()));
+    loadButton_->setToolTip(unavailable_);
+}
+
+void BrowserPage::load() {
+    const auto track = selectedTrack();
+    if (!track) message_->setText(QStringLiteral("Tap a track first."));
+    else if (!unavailable_.isEmpty()) message_->setText(unavailable_);
+    else emit loadRequested(*track);
+}
+
+void BrowserPage::setDecks(const std::map<int, QString> &loaded, const QString &unavailable) {
+    std::map<QString, std::vector<int>> index;
+    for (const auto &[deck, id] : loaded) if (!id.isEmpty()) index[id].push_back(deck + 1);
+    if (index != model_->loaded) {
+        model_->loaded = index;
+        table_->viewport()->update();
+    }
+    if (unavailable != unavailable_) {
+        unavailable_ = unavailable;
+        selectionChanged();
+    }
+}
+
+void BrowserPage::showLoadStatus(const QString &text) { message_->setText(text); }
+
+}  // namespace wave
