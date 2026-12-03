@@ -75,9 +75,32 @@ QImage renderBands(const float *low, const float *mid, const float *high, int n,
     return image;
 }
 
+QImage renderColours(const float *heights, const QRgb *colours, int n, int width, int height, int margin, float gain) {
+    // djay's look: each column a bar mirrored about the centre, its height the level, in djay's own colour for it.
+    QImage image(width, height, QImage::Format_RGB32);
+    image.fill(Qt::black);
+    if (n <= 0 || width <= 0) return image;
+    const int halfH = (height - 2 * margin) / 2, centre = height / 2;
+    for (int x = 0; x < width; ++x) {
+        const int from = std::clamp(int(std::floor(double(x) * n / width)), 0, n - 1);
+        const int to = std::clamp(int(std::floor(double(x + 1) * n / width)), from + 1, n);
+        int best = from;  // the loudest column this pixel covers, with its colour
+        for (int j = from + 1; j < to; ++j) if (heights[j] > heights[best]) best = j;
+        const int h = std::max(1, int(std::clamp(heights[best] * gain, 0.f, 1.f) * float(halfH)));
+        const QRgb c = colours[best];
+        for (int y = centre - h; y <= centre + h; ++y) reinterpret_cast<QRgb *>(image.scanLine(y))[x] = c;
+    }
+    return image;
+}
+
 QImage renderTile(const Analysis &analysis, int tile, const Palette &palette, const Levels &levels, int reduction) {
     const int start = tile * kTileColumns, end = std::min((tile + 1) * kTileColumns, analysis.columns());
     if (end <= start) return {};
+    if (!analysis.colours.empty() && int(analysis.colours.size()) >= end) {
+        const int width = (end - start + reduction - 1) / std::max(1, reduction);
+        return renderColours(analysis.low.data() + start, analysis.colours.data() + start, end - start, width, kTileHeight, 3,
+                             std::max({levels.low, levels.mid, levels.high}));
+    }
     auto band = [&](const std::vector<float> &values, float gain) {
         std::vector<float> out(values.begin() + start, values.begin() + end);
         for (float &v : out) v *= gain;

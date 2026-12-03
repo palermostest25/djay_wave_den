@@ -433,7 +433,23 @@ const QPixmap &Canvas::overview(const DeckView &deck, const QSize &size) {
         const int n = std::max(1, std::min(to, a.columns()) - from);
         low[i] = float(l / n) * g[0]; mid[i] = float(m / n) * g[1]; high[i] = float(h / n) * g[2];
     }
-    const QImage image = renderBands(low.data(), mid.data(), high.data(), width, width, 96, 1, palette());
+    QImage image;
+    if (!a.colours.empty()) {  // djay's colours: each pixel the loudest column it covers, as the lanes draw it
+        std::vector<float> heights(static_cast<size_t>(width));
+        std::vector<QRgb> colours(static_cast<size_t>(width));
+        for (int i = 0; i < width; ++i) {
+            const int from = int(std::floor(double(i) * a.columns() / width));
+            const int to = std::max(from + 1, int(std::floor(double(i + 1) * a.columns() / width)));
+            int best = from;
+            double sum = 0;
+            for (int j = from; j < to && j < a.columns(); ++j) { sum += a.low[size_t(j)]; if (a.low[size_t(j)] > a.low[size_t(best)]) best = j; }
+            heights[size_t(i)] = float(sum / std::max(1, std::min(to, a.columns()) - from));
+            colours[size_t(i)] = a.colours[size_t(std::min(best, a.columns() - 1))];
+        }
+        image = renderColours(heights.data(), colours.data(), width, width, 96, 1);
+    } else {
+        image = renderBands(low.data(), mid.data(), high.data(), width, width, 96, 1, palette());
+    }
     entry = {size, QPixmap::fromImage(image.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation))};
     while (overviews_.size() > 8) overviews_.erase(overviews_.begin());
     return entry.second;

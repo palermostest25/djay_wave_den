@@ -59,12 +59,23 @@ QString bookmarkPath(const QByteArray &bookmark) {
     Boolean stale = false;
     CFURLRef url = CFURLCreateByResolvingBookmarkData(nullptr, data, kCFURLBookmarkResolutionWithoutUIMask |
                                                       kCFURLBookmarkResolutionWithoutMountingMask, nullptr, nullptr, &stale, nullptr);
-    CFRelease(data);
-    if (!url) return {};
-    char buf[4096];
     QString path;
-    if (CFURLGetFileSystemRepresentation(url, true, reinterpret_cast<UInt8 *>(buf), sizeof buf)) path = QString::fromUtf8(buf);
-    CFRelease(url);
+    if (url) {
+        char buf[4096];
+        if (CFURLGetFileSystemRepresentation(url, true, reinterpret_cast<UInt8 *>(buf), sizeof buf)) path = QString::fromUtf8(buf);
+        CFRelease(url);
+    } else {
+        // Not resolvable now (a drive not plugged in): the path the bookmark recorded, so the deck can say which file
+        // it wants, and finds it once the drive is back.
+        const void *keys[] = {kCFURLPathKey};
+        CFArrayRef wanted = CFArrayCreate(nullptr, keys, 1, &kCFTypeArrayCallBacks);
+        if (CFDictionaryRef props = CFURLCreateResourcePropertiesForKeysFromBookmarkData(nullptr, wanted, data)) {
+            if (auto p = static_cast<CFStringRef>(CFDictionaryGetValue(props, kCFURLPathKey))) path = QString::fromCFString(p);
+            CFRelease(props);
+        }
+        CFRelease(wanted);
+    }
+    CFRelease(data);
     return path;
 #else
     Q_UNUSED(bookmark);

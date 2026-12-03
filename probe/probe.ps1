@@ -320,6 +320,15 @@ $lib = Join-Path $env:USERPROFILE 'Music\djay\djay Media Library'
 New-Item -ItemType Directory -Force (Join-Path $out 'library') | Out-Null
 Get-ChildItem $lib -ErrorAction SilentlyContinue | Where-Object { -not $_.PSIsContainer -and $_.Length -lt 8MB } |
     ForEach-Object { Copy-Item $_.FullName (Join-Path $out 'library') ; Note "library file: $($_.Name) $($_.Length)" }
+# djay's per-track analysis (.djayMetadata: beat grid, waveform), wherever Windows' djay keeps it
+New-Item -ItemType Directory -Force (Join-Path $out 'metadata') | Out-Null
+foreach ($root in @($env:LOCALAPPDATA, $env:APPDATA, "$env:USERPROFILE\Music", "$env:USERPROFILE\Documents")) {
+    Get-ChildItem $root -Recurse -Force -Filter '*.djayMetadata' -ErrorAction SilentlyContinue | Select-Object -First 6 |
+        ForEach-Object { Note "metadata: $($_.FullName) $($_.Length)"; Copy-Item $_.FullName (Join-Path $out 'metadata') }
+}
+Get-ChildItem (Join-Path $env:LOCALAPPDATA "Packages\$($appx.PackageFamilyName)") -Recurse -Force -ErrorAction SilentlyContinue |
+    Where-Object { -not $_.PSIsContainer -and $_.FullName -notmatch 'Sentry|remote_config' } |
+    ForEach-Object { '{0,12} {1}' -f $_.Length, $_.FullName } | Set-Content (Join-Path $out 'package-state-after.txt')
 Get-ChildItem (Split-Path $lib) -Recurse -Depth 2 -ErrorAction SilentlyContinue | ForEach-Object { Note "djay folder: $($_.FullName) $($_.Length)" }
 
 # 9. What it wrote and what it sent
