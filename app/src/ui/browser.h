@@ -90,7 +90,7 @@ private:
     View view_{"tracks", {}};
     std::vector<std::pair<QString, View>> trail_;
     std::pair<int, bool> sort_{1, false};  // column, descending
-    std::optional<std::pair<int, double>> lastTap_;
+    std::optional<std::pair<int, double>> lastTap_, lastTrackTap_;
 
     std::map<QString, NavTile *> tiles_;
     QPushButton *back_;

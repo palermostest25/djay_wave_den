@@ -3,6 +3,7 @@
 #include "core/analyse.h"
 #include "core/audio.h"
 #include "core/djaylib.h"
+#include "core/djaymeta.h"
 #include "core/keys.h"
 #include "core/osc.h"
 #include "core/settings.h"
@@ -151,6 +152,38 @@ private slots:
         for (const Cue &c : d.cues) if (!c.memory) { ++hot; numbers.insert(c.number); QVERIFY(!c.endSec); QVERIFY(std::abs(c.timeSec - 13.205) < .01); }
         QCOMPARE(hot, 3);
         QCOMPARE(numbers, (std::set<int>{1, 2, 3}));
+    }
+
+    void djaysOwnAnalysis() {
+        // djay's title ID, as its files and records are named (checked against real ones from djay 6 on a Mac and Windows).
+        QCOMPARE(djayTitleId(QStringLiteral("(It Goes Like) Nanana"), QStringLiteral("Peggy Gou"), 367.61), QStringLiteral("738e3cb841800f8c4027deab8f894658"));
+        QCOMPARE(djayTitleId(QStringLiteral("Wave Probe 124"), {}, 180), QStringLiteral("461755c89a3aa40889935f63a024970b"));
+        QString error;
+        const auto meta = loadDjayMetadata(data("synthetic.djayMetadata"), &error);
+        QVERIFY2(meta, qPrintable(error));
+        const Analysis &a = *meta->analysis;
+        QVERIFY(std::abs(a.duration - 20.0) < .01);
+        QCOMPARE(int(a.colours.size()), a.columns());
+        QCOMPARE(meta->key, 23);
+        QCOMPARE(meta->title, QStringLiteral("Synthetic"));
+        // Silence: djay's grey, low. A kick: red, full height.
+        QVERIFY(a.low[10] < .25);
+        QVERIFY(std::abs(qRed(a.colours[10]) - qGreen(a.colours[10])) < 12 && std::abs(qBlue(a.colours[10]) - qGreen(a.colours[10])) < 12);  // grey
+        const int kick = int(2.0 * 44100 / 256) + 1;  // 2.0 s: on a beat
+        QVERIFY(qRed(a.colours[size_t(kick)]) > 200 && a.low[size_t(kick)] > .9);
+        // Every beat djay found, numbered from its first downbeat (index 1, at 1.0 s).
+        QCOMPARE(int(a.grid.size()), 38);
+        QCOMPARE(a.grid[1].timeMs, 1000.0);
+        QCOMPARE(a.grid[1].number, 1);
+        QCOMPARE(a.grid[0].number, 4);
+        QCOMPARE(a.originalBpm, 120.0);
+        // Windows' djay keeps them encrypted: said so, never a crash.
+        QVERIFY(!readDjayMetadata(QByteArray("DJMD\1\1PZ") + QByteArray(200, 'x'), &error));
+        QVERIFY(error.contains(QLatin1String("encrypted")));
+        QVERIFY(!readDjayMetadata(QByteArray("bplist00") + QByteArray(50, '\0'), &error));
+        // The lanes draw it in its colours.
+        const QImage img = renderTile(a, 0, Palette{}, Levels{});
+        QVERIFY(!img.isNull());
     }
 
     void uris() {

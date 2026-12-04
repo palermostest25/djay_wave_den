@@ -2,6 +2,7 @@
 
 #include "core/analyse.h"
 #include "core/clock.h"
+#include "core/djaymeta.h"
 #include "host/djay.h"
 
 #include <QDir>
@@ -345,6 +346,10 @@ void Session::clearDeck(int idx, bool keepSong) {
 void Session::updateGrid(int idx) {
     DeckView &d = decks_[size_t(idx)];
     const osc::Deck &o = osc_.deck(idx);
+    if (d.analysis && !d.analysis->grid.empty()) {  // djay's own grid, every beat as it found them: exact
+        d.grid.clear();
+        return;
+    }
     const double bpm = o.songBpm > 0 ? o.songBpm : d.originalBpm;
     const double duration = d.analysis ? d.analysis->duration : o.duration;
     if (!(bpm > 0) || !(duration > 0) || o.bar == 0) return;
@@ -500,6 +505,31 @@ void Session::resolve(int idx) {
             r.analysis = analysis;
             return r;
         };
+        // djay's own analysis of this track first: its RGB waveform and beat grid, for every track djay has analysed
+        // (its library's, Rekordbox's, a USB stick's, streamed), found by djay's title ID for what OSC reported.
+        const QString id = djayTitleId(title, artist, duration);
+        if (const QString metaFile = djayMetadataFile(id); !metaFile.isEmpty()) {
+            QString why;
+            if (auto meta = loadDjayMetadata(metaFile, &why)) {
+                r.meta.id = id;
+                r.meta.key = djayKeyName(meta->key);
+                r.bpm = meta->analysis->originalBpm;
+                if (*library) {
+                    (*library)->refresh();
+                    const DjayTrackData data = (*library)->trackData(id);
+                    r.cues = data.cues;
+                    if (auto track = (*library)->match(title, artist, duration)) r.meta.path = track->path;
+                }
+                meta->analysis->cues = r.cues;
+                r.analysis = meta->analysis;
+                qCInfo(lcSession) << "Deck" << idx + 1 << ": djay's own waveform for" << title << "(" << id << ")," << meta->analysis->columns()
+                                  << "columns," << meta->analysis->grid.size() << "beats," << r.cues.size() << "cues";
+                return r;
+            }
+            qCInfo(lcSession) << "Deck" << idx + 1 << ": djay's analysis of" << title << "not read:" << why;
+        } else {
+            qCInfo(lcSession) << "Deck" << idx + 1 << ": no analysis of" << title << "by djay (" << id << ")";
+        }
         std::optional<DjayTrack> track;
         if (*library) {
             (*library)->refresh(&error);

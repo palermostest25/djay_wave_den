@@ -28,6 +28,7 @@ struct Cue {
 // One track's analysis, as Wave draws it: three bands of 0..1 heights at 150 columns a second.
 struct Analysis {
     std::vector<float> low, mid, high;
+    std::vector<QRgb> colours;     // djay's RGB waveform: a colour per column, its height in ``low`` (empty: three bands)
     double duration = 0;           // seconds
     bool threeBand = true;         // false: one level (a streamed track's live meter) shown in all three bands
     QString songPath;              // the audio file analysed
