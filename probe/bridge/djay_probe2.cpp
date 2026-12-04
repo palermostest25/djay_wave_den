@@ -13,6 +13,7 @@ namespace {
 
 using Id = void *;
 using Sel = void *;
+struct Ex { };
 FILE *g_log = nullptr;
 void *g_msgSend = nullptr;
 Id (*g_getClass)(const char *) = nullptr;
@@ -39,163 +40,33 @@ const char *nameOf(Id o) { return o && g_objectGetClass && g_className ? g_class
 
 Id g_turntable[4] = {};
 Id g_midi[4] = {};
+Id g_model = nullptr;
+HWND g_main = nullptr;
+WNDPROC g_oldProc = nullptr;
+DWORD g_mainThread = 0;
+constexpr UINT kRun = WM_APP + 0x234;
 
 bool can(Id o, const char *sel) { return o && send<int>(o, "respondsToSelector:", g_selRegister(sel)); }
 
-bool guarded(const char *what, void (*fn)(void *), void *ctx);
-
-void audioObjects(void *) {
-    Id controller = send<Id>(cls("ARAudioController"), "sharedInstance");
-    const char *getters[4] = {"turntable1", "turntable2", "turntable3", "turntable4"};
-    for (int i = 0; i < 4; ++i) {
-        Id audio = send<Id>(controller, getters[i]);
-        g_turntable[i] = audio ? send<Id>(audio, "turntable") : nullptr;
-        say("deck %d: Turntable %p (%s)", i + 1, g_turntable[i], nameOf(g_turntable[i]));
-    }
-}
-
-Id g_model = nullptr;
-
-void midiViaBinder(void *) {
-    Id binder = send<Id>(cls("ARMidiModelBinder"), "defaultBinder");
-    say("defaultBinder %p (%s) responds midiModel: %d", binder, nameOf(binder), can(binder, "midiModel"));
-    g_model = can(binder, "midiModel") ? send<Id>(binder, "midiModel") : nullptr;
-    say("binder.midiModel %p (%s)", g_model, nameOf(g_model));
-}
-
-void midiViaApplication(void *) {
-    Id c = cls("ARMidiModelComponent");
-    say("applicationMidiModel: class responds %d", can(c, "applicationMidiModel"));
-    if (can(c, "applicationMidiModel")) {
-        g_model = send<Id>(c, "applicationMidiModel");
-        say("applicationMidiModel %p (%s)", g_model, nameOf(g_model));
-    }
-}
-
-void midiTurntables(void *) {
-    const char *getters[4] = {"turntable1", "turntable2", "turntable3", "turntable4"};
-    for (int i = 0; i < 4; ++i) {
-        say("model responds %s: %d", getters[i], can(g_model, getters[i]));
-        g_midi[i] = can(g_model, getters[i]) ? send<Id>(g_model, getters[i]) : nullptr;
-        say("deck %d: ARMidiTurntable %p (%s) its Turntable %p (same %d)", i + 1, g_midi[i], nameOf(g_midi[i]),
-            can(g_midi[i], "turntable") ? send<Id>(g_midi[i], "turntable") : nullptr,
-            can(g_midi[i], "turntable") && send<Id>(g_midi[i], "turntable") == g_turntable[i]);
-    }
-}
-
-void objects(void *) {
-    guarded("audioObjects", audioObjects, nullptr);
-    guarded("midiViaBinder", midiViaBinder, nullptr);
-    if (!g_model) guarded("midiViaApplication", midiViaApplication, nullptr);
-    if (g_model) guarded("midiTurntables", midiTurntables, nullptr);
-}
-
-void describe(const char *label, Id t) {
-    Id song = send<Id>(t, "songTrack");
-    say("%s: songTrack %p (%s) name '%s' artist '%s' album '%s' url '%s' duration %.2f titleID '%s'", label, song, nameOf(song), song ? utf8(send<Id>(song, "name")) : "",
-        song ? utf8(send<Id>(song, "artist")) : "", song ? utf8(send<Id>(song, "album")) : "", song ? utf8(send<Id>(send<Id>(song, "URL"), "absoluteString")) : "",
-        song ? double(send<float>(song, "duration")) : 0.0, song ? utf8(send<Id>(song, "titleID")) : "");
-}
-
-void step(const char *what) { say("-- %s", what); }
-
-void state(const char *label, Id t) {
-    say("%s: playing %d time %.3f cont %.3f rate %.3f phase %.3f barbeat %lld seg %llu start %.3f dur %.2f bpm %.2f display %.2f key %lld loop %d [%.3f..%.3f] sync %d master %d",
-        label, send<int>(t, "isPlaying"), double(send<float>(t, "currentAudioTime")), double(send<float>(t, "currentContinuousAudioTime")),
-        double(send<float>(t, "currentAudioRate")), double(send<float>(t, "currentAudioPhase")), send<long long>(t, "currentBarBeatCount"),
-        send<unsigned long long>(t, "currentSegmentType"), double(send<float>(t, "startPosition")), double(send<float>(t, "songDuration")),
-        double(send<float>(t, "bpm")), double(send<float>(t, "displayBPM")), send<long long>(t, "displayKeyIndex"), send<int>(t, "looping"),
-        double(send<float>(t, "loopStart")), double(send<float>(t, "loopEnd")), send<int>(t, "syncMode"), send<int>(t, "isSyncMaster"));
-}
-
-void dictionary(Id data, int depth) {
-    Id keys = send<Id>(data, "allKeys");
-    const unsigned long long n = send<unsigned long long>(keys, "count");
-    for (unsigned long long i = 0; i < n; ++i) {
-        Id k = send<Id>(keys, "objectAtIndex:", i);
-        Id v = send<Id>(data, "objectForKey:", k);
-        if (std::strstr(nameOf(v), "Data")) say("%*s%s -> %s %llu bytes", depth * 2, "", utf8(k), nameOf(v), send<unsigned long long>(v, "length"));
-        else say("%*s%s -> %s", depth * 2, "", utf8(k), nameOf(v));
-        if (depth < 2 && std::strstr(nameOf(v), "Dictionary")) dictionary(v, depth + 1);
-    }
-}
-
-void analysis(void *) {
-    Id t = g_turntable[1];
-    describe("preloaded deck 2", t);
-    Id track = send<Id>(t, "songTrack");
-    Id data = track ? send<Id>(track, "mediaObjectAnalysisData") : nullptr;
-    say("analysis: %p (%s)", data, nameOf(data));
-    if (data) dictionary(data, 1);
-    Id beats = send<Id>(t, "beatsArray");
-    say("beatsArray %p (%s) count %llu", beats, nameOf(beats), beats ? send<unsigned long long>(beats, "count") : 0ull);
-    if (beats && send<unsigned long long>(beats, "count") > 3)
-        for (unsigned long long i = 0; i < 3; ++i) {
-            Id e = send<Id>(beats, "objectAtIndex:", i);
-            say("  beat %llu: %s %.4f", i, nameOf(e), double(send<float>(e, "floatValue")));
+// What an Objective-C exception says: libobjc2 throws through MSVC's C++ machinery; the thrown object is behind
+// ExceptionInformation[1].
+void explain(void *record) {
+    auto *r = static_cast<EXCEPTION_RECORD *>(record);
+    __try {
+        say("   exception params: n=%lu [0]=%p [1]=%p [2]=%p [3]=%p", r->NumberParameters, reinterpret_cast<void *>(r->ExceptionInformation[0]),
+            reinterpret_cast<void *>(r->ExceptionInformation[1]), reinterpret_cast<void *>(r->ExceptionInformation[2]), reinterpret_cast<void *>(r->ExceptionInformation[3]));
+        for (int level = 0; level < 2; ++level) {
+            void *p = reinterpret_cast<void *>(r->ExceptionInformation[1]);
+            Id obj = level == 0 ? *static_cast<Id *>(p) : static_cast<Id>(p);
+            const char *cn = nameOf(obj);
+            if (can(obj, "reason")) say("   exception (level %d) %s: name '%s' reason '%s'", level, cn, utf8(send<Id>(obj, "name")), utf8(send<Id>(obj, "reason")));
         }
-    for (long long pad = 1; pad <= 4; ++pad) {
-        Id cue = send<Id>(t, "cuePointForPad:", pad);
-        say("cue pad %lld: set %d (%s) time %.3f", pad, send<int>(t, "cuePointPadIsSet:", pad), nameOf(cue), cue ? double(send<float>(cue, "time")) : -1.0);
-    }
-    state("deck 2 now", t);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { say("   (could not read the exception object)"); }
 }
 
-void position(void *) {
-    Id t = g_turntable[1];
-    for (int i = 0; i < 100; ++i) {
-        if (i < 5 || i % 20 == 0)
-            say("t+%3d ms: currentAudioTime %.4f rate %.3f phase %.3f", i * 20, double(send<float>(t, "currentAudioTime")),
-                double(send<float>(t, "currentAudioRate")), double(send<float>(t, "currentAudioPhase")));
-        Sleep(20);
-    }
-}
-
-void press(Id m, const char *sel) {
-    send<void>(m, sel, 1);
-    Sleep(150);
-    send<void>(m, sel, 0);
-}
-
-void control(void *) {
-    Id t = g_turntable[1], m = g_midi[1];
-    if (!m) { say("control: no midi turntable"); return; }
-    state("before", t);
-    press(m, "setPlayPause:"); Sleep(900); state("after PLAY/PAUSE press", t);
-    press(m, "setPlayPause:"); Sleep(900); state("after PLAY/PAUSE press 2", t);
-    press(m, "setCueOrJumpIfAlreadySet1:"); Sleep(900); state("after HOT CUE 1", t);
-    press(m, "setStartPoint:"); Sleep(900); state("after START POINT", t);
-    press(m, "setAutoLoopOnOff:"); Sleep(1500); state("after AUTO LOOP", t);
-    press(m, "setAutoLoopOnOff:"); Sleep(900); state("after AUTO LOOP again", t);
-    press(m, "setBpmSync:"); Sleep(900); state("after SYNC", t);
-    send<void>(m, "setSpeed:", 1.05f); Sleep(600); state("after SPEED 1.05", t);
-    press(m, "setSkipForward8Beats:"); Sleep(900); state("after SKIP FORWARD 8 BEATS", t);
-    send<void>(t, "setStartPosition:", 100.0f); Sleep(600); state("after Turntable setStartPosition 100", t);
-}
-
-void loadByLibrary(void *path) {
-    Id library = send<Id>(cls("ALCMediaLibrary"), "sharedLibrary");
-    say("ALCMediaLibrary %p (%s)", library, nameOf(library));
-    std::string uri = "file:///C:%5CUsers%5Crunneradmin%5CMusic%5CWave%20Probe%20128.wav";
-    Id media = send<Id>(library, "mediaObjectForURI:", str(uri.c_str()));
-    say("mediaObjectForURI(%s) -> %p (%s)", uri.c_str(), media, nameOf(media));
-    if (!media) {
-        uri = std::string("file:///") + static_cast<const char *>(path);
-        for (char &c : uri) if (c == '\\') c = '/';
-        media = send<Id>(library, "mediaObjectForURI:", str(uri.c_str()));
-        say("mediaObjectForURI(%s) -> %p (%s)", uri.c_str(), media, nameOf(media));
-    }
-    if (!media) return;
-    Id t = g_turntable[2];  // deck 3
-    Id loader = send<Id>(cls("ARSongLoader"), "sharedInstance");
-    const int ok = send<int>(loader, "loadMediaObject:onTurntable:showingErrors:", media, t, 1);
-    say("loadMediaObject returned %d", ok);
-    for (int i = 0; i < 40; ++i) { Sleep(500); if (!send<int>(t, "loading") && send<float>(t, "songDuration") > 1) break; }
-    describe("deck 3 after library load", t);
-    state("deck 3", t);
-    Id track = send<Id>(t, "songTrack");
-    Id data = track ? send<Id>(track, "mediaObjectAnalysisData") : nullptr;
-    say("deck 3 analysis data %p (%s)", data, nameOf(data));
+int filter(EXCEPTION_POINTERS *ep) {
+    if (ep->ExceptionRecord->ExceptionCode == 0xE06D7363) explain(ep->ExceptionRecord);
+    return EXCEPTION_EXECUTE_HANDLER;
 }
 
 bool guarded(const char *what, void (*fn)(void *), void *ctx) {
@@ -203,10 +74,152 @@ bool guarded(const char *what, void (*fn)(void *), void *ctx) {
         fn(ctx);
         say("step %s ok", what);
         return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        say("step %s: exception %08lx", what, GetExceptionCode());
+    } __except (filter(GetExceptionInformation())) {
+        say("step %s: exception", what);
         return false;
     }
+}
+
+LRESULT CALLBACK subclass(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (m == kRun) {
+        auto fn = reinterpret_cast<void (*)(void *)>(w);
+        guarded("on main thread", fn, reinterpret_cast<void *>(l));
+        return 1;
+    }
+    return CallWindowProcW(g_oldProc, h, m, w, l);
+}
+
+BOOL CALLBACK pick(HWND h, LPARAM) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(h, &pid);
+    if (pid != GetCurrentProcessId() || !IsWindowVisible(h) || GetWindow(h, GW_OWNER)) return TRUE;
+    wchar_t title[200] = L"", klass[100] = L"";
+    GetWindowTextW(h, title, 200);
+    GetClassNameW(h, klass, 100);
+    RECT r{};
+    GetWindowRect(h, &r);
+    say("window %p class '%ls' title '%ls' %ldx%ld", static_cast<void *>(h), klass, title, r.right - r.left, r.bottom - r.top);
+    if (!g_main && r.right - r.left > 300) g_main = h;
+    return TRUE;
+}
+
+// Runs fn on djay's own main thread (the thread of its main window) and waits.
+bool onMain(void (*fn)(void *), void *ctx = nullptr) {
+    if (!g_main) return false;
+    return SendMessageTimeoutW(g_main, kRun, reinterpret_cast<WPARAM>(fn), reinterpret_cast<LPARAM>(ctx), SMTO_ABORTIFHUNG, 15000, nullptr) != 0;
+}
+
+void audioObjects(void *) {
+    Id controller = send<Id>(cls("ARAudioController"), "sharedInstance");
+    const char *getters[4] = {"turntable1", "turntable2", "turntable3", "turntable4"};
+    for (int i = 0; i < 4; ++i) {
+        Id audio = send<Id>(controller, getters[i]);
+        g_turntable[i] = audio ? send<Id>(audio, "turntable") : nullptr;
+    }
+    Id binder = send<Id>(cls("ARMidiModelBinder"), "defaultBinder");
+    g_model = send<Id>(binder, "midiModel");
+    for (int i = 0; i < 4; ++i) g_midi[i] = send<Id>(g_model, getters[i]);
+    say("decks: %p %p %p %p; midi model %p (%s)", g_turntable[0], g_turntable[1], g_turntable[2], g_turntable[3], g_model, nameOf(g_model));
+}
+
+void state(const char *label, Id t) {
+    say("%s: playing %d time %.3f rate %.3f start %.3f dur %.2f display %.2f loop %d [%.3f..%.3f] sync %d master %d", label, send<int>(t, "isPlaying"),
+        double(send<float>(t, "currentAudioTime")), double(send<float>(t, "currentAudioRate")), double(send<float>(t, "startPosition")),
+        double(send<float>(t, "songDuration")), double(send<float>(t, "displayBPM")), send<int>(t, "looping"), double(send<float>(t, "loopStart")),
+        double(send<float>(t, "loopEnd")), send<int>(t, "syncMode"), send<int>(t, "isSyncMaster"));
+}
+
+void dumpClass(const char *name, const char *filter) {
+    Id c = cls(name);
+    if (!c) { say("class %s: not found", name); return; }
+    using Fn = void *(*)(void *, unsigned *);
+    HMODULE objc = GetModuleHandleW(L"objc.dll");
+    auto copyMethods = reinterpret_cast<void **(*)(void *, unsigned *)>(GetProcAddress(objc, "class_copyMethodList"));
+    auto methodName = reinterpret_cast<Sel (*)(void *)>(GetProcAddress(objc, "method_getName"));
+    auto selName = reinterpret_cast<const char *(*)(Sel)>(GetProcAddress(objc, "sel_getName"));
+    auto types = reinterpret_cast<const char *(*)(void *)>(GetProcAddress(objc, "method_getTypeEncoding"));
+    for (int meta = 0; meta < 2; ++meta) {
+        unsigned n = 0;
+        void **list = copyMethods(meta ? g_objectGetClass(c) : c, &n);
+        say("class %s%s: %u methods", name, meta ? " (class methods)" : "", n);
+        for (unsigned i = 0; list && i < n; ++i) {
+            const char *sel = selName(methodName(list[i]));
+            if (!filter || !*filter || std::strstr(sel, filter)) say("    %s%s  %s", meta ? "+" : "-", sel, types(list[i]));
+        }
+    }
+}
+
+void dumps(void *) {
+    dumpClass("TimeMarker", "");
+    dumpClass("CMWMediaLibrary", "ediaObject");
+    dumpClass("ALCMediaLibrary", "ediaObject");
+    dumpClass("DJMediaObjectTrack", "");
+}
+
+void cues(void *) {
+    Id t = g_turntable[1];
+    for (long long pad = 1; pad <= 3; ++pad) {
+        Id cue = send<Id>(t, "cuePointForPad:", pad);
+        say("cue pad %lld: (%s)", pad, nameOf(cue));
+        for (const char *p : {"time", "startTime", "position", "startPosition", "timeValue", "endTime", "number", "name", "color", "colorIndex"})
+            if (can(cue, p)) say("    responds %s", p);
+    }
+    Id beats = send<Id>(t, "beatsArray");
+    say("beatsArray count %llu", send<unsigned long long>(beats, "count"));
+}
+
+void press(Id m, const char *sel) {
+    send<void>(m, sel, 1);
+    Sleep(120);
+    send<void>(m, sel, 0);
+}
+
+// The button actions, where djay calls them (its main thread).
+void buttons(void *) {
+    Id t = g_turntable[1], m = g_midi[1];
+    say("buttons run on thread %lu (main thread %lu)", GetCurrentThreadId(), g_mainThread);
+    state("start", t);
+    press(m, "setPlayPause:"); Sleep(700); state("after PLAY/PAUSE (main)", t);
+    press(m, "setPlayPause:"); Sleep(700); state("after PLAY/PAUSE again (main)", t);
+    press(m, "setCueOrJumpIfAlreadySet1:"); Sleep(700); state("after HOT CUE 1 (main)", t);
+    press(m, "setStartPoint:"); Sleep(700); state("after START POINT (main)", t);
+    press(m, "setAutoLoopOnOff:"); Sleep(1200); state("after AUTO LOOP (main)", t);
+    press(m, "setAutoLoopOnOff:"); Sleep(700); state("after AUTO LOOP off (main)", t);
+    press(m, "setBpmSync:"); Sleep(700); state("after SYNC (main)", t);
+    press(m, "setSkipForward8Beats:"); Sleep(700); state("after SKIP 8 BEATS (main)", t);
+}
+
+void library(void *) {
+    Id lib = send<Id>(cls("ALCMediaLibrary"), "sharedLibrary");
+    say("library %p (%s) on thread %lu", lib, nameOf(lib), GetCurrentThreadId());
+    const char *uris[] = {"file:///C:%5CUsers%5Crunneradmin%5CMusic%5CWave%20Probe%20128.wav", "file:///C:%5CUsers%5Crunneradmin%5CMusic%5CWave%20Probe%20124.wav"};
+    for (const char *u : uris) {
+        Id media = send<Id>(lib, "mediaObjectForURI:", str(u));
+        say("mediaObjectForURI(string %s) -> %p (%s)", u, media, nameOf(media));
+        if (media) {
+            say("    title '%s' artist '%s' class %s", can(media, "title") ? utf8(send<Id>(media, "title")) : "?", can(media, "artist") ? utf8(send<Id>(media, "artist")) : "?", nameOf(media));
+            Id t = g_turntable[2];
+            Id loader = send<Id>(cls("ARSongLoader"), "sharedInstance");
+            say("    loadMediaObject -> %d", send<int>(loader, "loadMediaObject:onTurntable:showingErrors:", media, t, 1));
+            for (int i = 0; i < 30; ++i) { Sleep(500); if (!send<int>(t, "loading") && send<float>(t, "songDuration") > 1) break; }
+            Id track = send<Id>(t, "songTrack");
+            say("    deck 3 now: %s name '%s' artist '%s' dur %.2f", nameOf(track), track ? utf8(send<Id>(track, "name")) : "", track ? utf8(send<Id>(track, "artist")) : "",
+                double(send<float>(t, "songDuration")));
+            break;
+        }
+    }
+}
+
+void tryFileTrack(void *) {
+    // The other way: a track from a file, with the library asked to describe it afterwards.
+    Id t = g_turntable[3];
+    Id url = send<Id>(cls("NSURL"), "fileURLWithPath:", str("C:\\Users\\runneradmin\\Music\\Wave Probe 128.wav"));
+    Id track = send<Id>(send<Id>(cls("ARFileTrack"), "alloc"), "initWithURL:", url);
+    Id loader = send<Id>(cls("ARSongLoader"), "sharedInstance");
+    say("ARFileTrack load (main thread) -> %d", send<int>(loader, "loadTrack:onTurntable:undoable:userInfo:", track, t, 0, static_cast<Id>(nullptr)));
+    for (int i = 0; i < 30; ++i) { Sleep(500); if (!send<int>(t, "loading") && send<float>(t, "songDuration") > 1) break; }
+    Id st = send<Id>(t, "songTrack");
+    say("    deck 4 now: %s name '%s' artist '%s' dur %.2f", nameOf(st), st ? utf8(send<Id>(st, "name")) : "", st ? utf8(send<Id>(st, "artist")) : "", double(send<float>(t, "songDuration")));
 }
 
 DWORD WINAPI worker(void *) {
@@ -222,18 +235,31 @@ DWORD WINAPI worker(void *) {
     g_selRegister = reinterpret_cast<Sel (*)(const char *)>(GetProcAddress(objc, "sel_registerName"));
     g_className = reinterpret_cast<const char *(*)(void *)>(GetProcAddress(objc, "class_getName"));
     g_objectGetClass = reinterpret_cast<void *(*)(Id)>(GetProcAddress(objc, "object_getClass"));
-    say("pid %lu msgSend %p getClass %p sel %p", GetCurrentProcessId(), g_msgSend, reinterpret_cast<void *>(g_getClass), reinterpret_cast<void *>(g_selRegister));
+    say("pid %lu worker thread %lu", GetCurrentProcessId(), GetCurrentThreadId());
     if (!g_msgSend || !g_getClass || !g_selRegister) return 3;
     Sleep(3000);
-    objects(nullptr);
+    guarded("audioObjects", audioObjects, nullptr);
     if (!g_turntable[1]) { say("done"); return 4; }
-    char path[MAX_PATH];
-    GetEnvironmentVariableA("DJW_TRACK", path, MAX_PATH);
-    guarded("analysis", analysis, nullptr);
-    guarded("position", position, nullptr);
+    // djay's main window: subclassed, so work can be handed to its own thread
+    EnumWindows(pick, 0);
+    if (g_main) {
+        g_mainThread = GetWindowThreadProcessId(g_main, nullptr);
+        g_oldProc = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(g_main, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(subclass)));
+        say("main window %p thread %lu subclassed (old proc %p, error %lu)", static_cast<void *>(g_main), g_mainThread, reinterpret_cast<void *>(g_oldProc), GetLastError());
+    }
+    guarded("dumps", dumps, nullptr);
+    guarded("cues", cues, nullptr);
     say("PLAYING-NOW");
-    guarded("control", control, nullptr);
-    guarded("loadByLibrary", loadByLibrary, path);
+    say("-- buttons from the worker thread");
+    guarded("buttons (worker)", buttons, nullptr);
+    say("-- buttons on the main thread");
+    say("posted: %d", onMain(buttons));
+    say("-- the media library on the main thread");
+    say("posted: %d", onMain(library));
+    say("-- the media library on the worker thread");
+    guarded("library (worker)", library, nullptr);
+    say("-- a file track on the main thread");
+    say("posted: %d", onMain(tryFileTrack));
     Sleep(2000);
     say("done");
     std::fclose(g_log);
