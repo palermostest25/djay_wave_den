@@ -10,4 +10,4 @@
 - Test data: `app/tests/data/djay-library.db` is the probe's real djay library (hot cues 1-3 on "Wave Probe 124");
   `osc-capture-mac.jsonl` is a real OSC capture from djay 6.0.1 on the owner's Mac.
 - Don't change palermostest25/rkbx_wave_den (Rekordbox Wave): it's the reference this app was ported from.
-- Start with HANDOVER.md: what is known about djay and the plan (a bridge inside djay on Windows).
+- Start with START_HERE.md (the current task and state), then HANDOVER.md (what is known about djay).
