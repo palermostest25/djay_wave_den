@@ -5,6 +5,7 @@
 //   \\.\pipe\djay_wave_cmd     <- play N | pause N | seek N SECONDS | sync N 0|1 | load N PATH | loop N A B | loopoff N
 #include <windows.h>
 
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -146,6 +147,85 @@ bool deckJson(int i, char *out, size_t size) {
     }
 }
 
+
+// ---- what djay knows about the song loaded on a deck: its structure, vocals and kick drums, tempo and key over time
+size_t arrayCount(Id a) { return a ? static_cast<size_t>(send<unsigned long long>(a, "count")) : 0; }
+
+// A region-like object (a song segment, a vocal or kick region) as [start,end,type,energy,"name"] into out. djay names a
+// segment in its description ("<SongSegment 0x..: Drop @ 23.71>"): that is where the name comes from.
+int regionJson(Id r, char *out, size_t size) {
+    if (!r) return 0;
+    float a = 0, b = 0, energy = 0;
+    unsigned long long type = 0;
+    if (can(r, "startTime")) a = send<float>(r, "startTime");
+    if (can(r, "endTime")) b = send<float>(r, "endTime");
+    if (can(r, "type")) type = send<unsigned long long>(r, "type");
+    if (can(r, "energy")) energy = send<float>(r, "energy");
+    char name[64] = "";
+    if (can(r, "description")) {
+        const char *d = utf8(send<Id>(r, "description"));
+        const char *colon = d ? std::strstr(d, ": ") : nullptr;
+        const char *at = colon ? std::strstr(colon, " @") : nullptr;
+        if (colon && at && at > colon + 2 && at - colon - 2 < 40) { std::memcpy(name, colon + 2, size_t(at - colon - 2)); name[at - colon - 2] = 0; }
+    }
+    return std::snprintf(out, size, "[%.3f,%.3f,%llu,%.3f,\"%s\"]", double(a), double(b), type, double(energy), name);
+}
+
+size_t regionsJson(Id array, char *out, size_t size, const char *name, int deck, bool describe) {
+    size_t n = static_cast<size_t>(std::snprintf(out, size, "\"%s\":[", name));
+    const size_t count = arrayCount(array);
+    for (size_t i = 0; i < count && i < 400 && n + 80 < size; ++i) {
+        Id r = send<Id>(array, "objectAtIndex:", static_cast<unsigned long long>(i));
+        if (describe && i < 3 && r && can(r, "description")) say("deck %d %s[%zu] %s", deck + 1, name, i, utf8(send<Id>(r, "description")));
+        if (i) out[n++] = ',';
+        n += static_cast<size_t>(regionJson(r, out + n, size - n));
+    }
+    n += static_cast<size_t>(std::snprintf(out + n, size - n, "]"));
+    return n;
+}
+
+// Returns true once the structure is known (or it never will be); false to try again soon.
+bool analysisJson(int i, int tries, char *out, size_t size) {
+    __try {
+        Id t = g_turntable[i];
+        Id song = can(t, "song") ? send<Id>(t, "song") : nullptr;
+        if (!song) return false;
+        const bool hasSeg = can(song, "hasSongSegments") && send<int>(song, "hasSongSegments");
+        if (!hasSeg && tries < 25) return false;
+        size_t n = static_cast<size_t>(std::snprintf(out, size, "{\"v\":1,\"analysis\":{\"n\":%d,\"hasSeg\":%s,", i + 1, hasSeg ? "true" : "false"));
+        Id structure = can(song, "songStructure") ? send<Id>(song, "songStructure") : nullptr;
+        Id segments = structure && can(structure, "songSegments") ? send<Id>(structure, "songSegments") : nullptr;
+        n += regionsJson(segments, out + n, size - n, "seg", i, true);
+        out[n++] = ',';
+        n += regionsJson(can(song, "songVocalSegments") ? send<Id>(song, "songVocalSegments") : nullptr, out + n, size - n, "vocal", i, true);
+        out[n++] = ',';
+        n += regionsJson(can(song, "songKickDrumSegments") ? send<Id>(song, "songKickDrumSegments") : nullptr, out + n, size - n, "kick", i, true);
+        // tempo and key over the track: only where they change
+        const float duration = send<float>(t, "songDuration");
+        n += static_cast<size_t>(std::snprintf(out + n, size - n, ",\"bpm\":["));
+        float lastBpm = -1;
+        bool first = true;
+        if (can(song, "currentBpmAtPosition:"))
+            for (float at = 0; at < duration && n + 40 < size; at += 0.5f) {
+                const float bpm = send<float>(song, "currentBpmAtPosition:", at);
+                if (std::fabs(bpm - lastBpm) > 0.02f) { n += static_cast<size_t>(std::snprintf(out + n, size - n, "%s[%.1f,%.3f]", first ? "" : ",", double(at), double(bpm))); first = false; lastBpm = bpm; }
+            }
+        n += static_cast<size_t>(std::snprintf(out + n, size - n, "],\"keyc\":["));
+        long long lastKey = -99;
+        first = true;
+        if (can(song, "currentKeyIndexAtPosition:"))
+            for (float at = 0; at < duration && n + 40 < size; at += 1.0f) {
+                const long long key = send<long long>(song, "currentKeyIndexAtPosition:", at);
+                if (key != lastKey) { n += static_cast<size_t>(std::snprintf(out + n, size - n, "%s[%.1f,%lld]", first ? "" : ",", double(at), key)); first = false; lastKey = key; }
+            }
+        n += static_cast<size_t>(std::snprintf(out + n, size - n, "]}}\n"));
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        std::snprintf(out, size, "{\"v\":1,\"analysis\":{\"n\":%d,\"hasSeg\":false,\"error\":true}}\n", i + 1);
+        return true;
+    }
+}
+
 void checkLoops() {
     for (int i = 0; i < 4; ++i) {
         if (!g_loop[i].active) continue;
@@ -158,6 +238,19 @@ void checkLoops() {
 }
 
 HANDLE g_statePipe = INVALID_HANDLE_VALUE;
+bool g_connected = false;
+bool writeLine(const char *line, size_t n) {
+    DWORD written = 0;
+    OVERLAPPED wov{};
+    wov.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    BOOL ok = WriteFile(g_statePipe, line, static_cast<DWORD>(n), &written, &wov);
+    if (!ok && GetLastError() == ERROR_IO_PENDING) ok = GetOverlappedResultEx(g_statePipe, &wov, &written, 1000, FALSE);
+    CloseHandle(wov.hEvent);
+    return ok != 0;
+}
+Id g_seenTrack[4] = {};
+int g_anaTries[4] = {};
+bool g_anaDone[4] = {};
 
 DWORD WINAPI stateThread(void *) {
     int tick = 0;
@@ -192,16 +285,25 @@ DWORD WINAPI stateThread(void *) {
             n += static_cast<size_t>(std::snprintf(line + n, sizeof line - n, "%s%s", i ? "," : "", d));
         }
         n += static_cast<size_t>(std::snprintf(line + n, sizeof line - n, "]}\n"));
-        DWORD written = 0;
-        OVERLAPPED wov{};
-        wov.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-        BOOL ok = WriteFile(g_statePipe, line, static_cast<DWORD>(n), &written, &wov);
-        if (!ok && GetLastError() == ERROR_IO_PENDING) ok = GetOverlappedResultEx(g_statePipe, &wov, &written, 1000, FALSE);
-        CloseHandle(wov.hEvent);
+        BOOL ok = writeLine(line, n);
+        // each deck's song analysis, once its structure is in (a new song starts it over)
+        for (int i = 0; ok && i < 4; ++i) {
+            Id track = nullptr;
+            __try { track = send<Id>(g_turntable[i], "songTrack"); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+            if (track != g_seenTrack[i]) { g_seenTrack[i] = track; g_anaTries[i] = 0; g_anaDone[i] = !track; }
+            if (g_anaDone[i] || tick % 90) continue;   // about once a second
+            char ana[24000];
+            if (analysisJson(i, ++g_anaTries[i], ana, sizeof ana)) {
+                g_anaDone[i] = true;
+                ok = writeLine(ana, std::strlen(ana));
+                say("analysis sent for deck %d (%zu bytes, after %d tries)", i + 1, std::strlen(ana), g_anaTries[i]);
+            }
+        }
         if (!ok) {
             say("state pipe closed");
             DisconnectNamedPipe(g_statePipe);
             connected = false;
+            for (int i = 0; i < 4; ++i) { g_seenTrack[i] = nullptr; g_anaDone[i] = false; }
             CloseHandle(ov.hEvent);
         }
     }

@@ -26,6 +26,7 @@ static DWORD WINAPI reader(void *) {
     for (;;) {
         std::string l = readLine();
         if (l.empty()) return 0;
+        if (l.find("\"analysis\"") != std::string::npos) { std::printf("ANALYSIS %s\n", l.c_str()); std::fflush(stdout); continue; }
         EnterCriticalSection(&g_lock);
         g_latest = l;
         LeaveCriticalSection(&g_lock);
@@ -93,5 +94,6 @@ int main(int argc, char **argv) {
     send(cmd); Sleep(4000); show("after load deck 3", 3);
     send("play 3"); show("deck 3 playing", 3);
     send("play 4"); show("deck 4 (empty)", 4);
+    Sleep(30000);   // analyses arrive as djay finishes them
     return 0;
 }
