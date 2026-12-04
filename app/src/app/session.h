@@ -38,6 +38,17 @@ struct DeckStatus {
     double meterDb = -300;
 };
 
+// What djay knows of a loaded song beyond its waveform (the bridge reads it from djay): the sections (Intro, Buildup,
+// Drop...), the vocal and kick-drum regions, and where the tempo and the key change.
+struct SongSection { double start = 0, end = 0, energy = 0; QString name; };
+struct SongStructure {
+    std::vector<SongSection> sections;
+    std::vector<std::pair<double, double>> vocal, kick;
+    std::vector<std::pair<double, double>> tempo;   // (seconds, BPM) where the tempo changes; the first is the start
+    std::vector<std::pair<double, int>> key;        // (seconds, djay key index) where the key changes
+    bool known = false;
+};
+
 struct DeckView {
     std::shared_ptr<const Analysis> analysis;
     std::vector<Cue> cues;
@@ -102,6 +113,8 @@ public:
     host::Bridge *bridge() const { return bridge_; }
     bool bridgeConnected() const { return bridge_ && bridge_->connected(); }
     void bridgeState(const QJsonArray &decks);
+    const SongStructure &structure(int deck) const { return structure_[size_t(deck)]; }
+    void bridgeAnalysis(const QJsonObject &analysis);
     // Where the deck's file is, as djay's bridge reports it ("" otherwise).
     QString bridgePath(int deck) const { return pathHint_[size_t(deck)]; }
 
@@ -139,6 +152,7 @@ private:
     QString captureProblem_;
     host::Bridge *bridge_ = nullptr;
     std::array<QString, 4> pathHint_;
+    std::array<SongStructure, 4> structure_;
     struct BridgeSong { QString name, artist, path; double duration = 0; bool loaded = false; double songBpm = 0; };
     std::array<BridgeSong, 4> bridgeSong_;
     std::array<DeckView, 4> decks_;

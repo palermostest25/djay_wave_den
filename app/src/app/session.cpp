@@ -103,6 +103,7 @@ Session::Session(const QString &path, bool demo, QObject *parent)
     if (host::Bridge::supported()) {
         bridge_ = new host::Bridge(this);
         connect(bridge_, &host::Bridge::state, this, &Session::bridgeState);
+        connect(bridge_, &host::Bridge::analysis, this, &Session::bridgeAnalysis);
         connect(bridge_, &host::Bridge::connectionChanged, this, [this](bool on) {
             setStatus(on ? QStringLiteral("djay connected · direct link") : bridge_->problem());
             emit changed();
@@ -225,6 +226,29 @@ std::vector<int> Session::decksWithoutSong() const {
 
 void Session::feed(const QByteArray &packet, double when) { receive(packet, when); }
 
+void Session::bridgeAnalysis(const QJsonObject &a) {
+    const int n = a.value(QStringLiteral("n")).toInt();
+    if (n < 1 || n > 4) return;
+    SongStructure s;
+    auto regions = [](const QJsonArray &list) {
+        std::vector<std::pair<double, double>> out;
+        for (const QJsonValue &v : list) { const QJsonArray r = v.toArray(); if (r.size() >= 2) out.emplace_back(r[0].toDouble(), r[1].toDouble()); }
+        return out;
+    };
+    for (const QJsonValue &v : a.value(QStringLiteral("seg")).toArray()) {
+        const QJsonArray r = v.toArray();
+        if (r.size() >= 5) s.sections.push_back({r[0].toDouble(), r[1].toDouble(), r[3].toDouble(), r[4].toString()});
+    }
+    s.vocal = regions(a.value(QStringLiteral("vocal")).toArray());
+    s.kick = regions(a.value(QStringLiteral("kick")).toArray());
+    for (const QJsonValue &v : a.value(QStringLiteral("bpm")).toArray()) { const QJsonArray r = v.toArray(); if (r.size() == 2) s.tempo.emplace_back(r[0].toDouble(), r[1].toDouble()); }
+    for (const QJsonValue &v : a.value(QStringLiteral("keyc")).toArray()) { const QJsonArray r = v.toArray(); if (r.size() == 2) s.key.emplace_back(r[0].toDouble(), r[1].toInt()); }
+    s.known = a.value(QStringLiteral("hasSeg")).toBool() || !s.tempo.empty();
+    structure_[size_t(n - 1)] = s;
+    qCInfo(lcSession) << "Deck" << n << ": djay's structure:" << s.sections.size() << "sections," << s.tempo.size() << "tempo points," << s.key.size() << "key points";
+    emit changed();
+}
+
 const QImage *Session::captured(int deck) const {
     if (!settings.flag("capture_waveform")) return nullptr;
     const QImage &image = captured_[size_t(deck)];
@@ -293,6 +317,7 @@ void Session::bridgeState(const QJsonArray &decks) {
         const double rate = o.value(QStringLiteral("rate")).toDouble();
         const bool songChanged = loaded && (name != prev.name || path != prev.path || artist != prev.artist || std::abs(duration - prev.duration) > .01);
         if (loaded != prev.loaded || songChanged) {
+            structure_[size_t(n - 1)] = {};
             if (prev.loaded) add(n, QStringLiteral("song/loaded"), 0.0);
             if (loaded) {
                 pathHint_[size_t(n - 1)] = path;

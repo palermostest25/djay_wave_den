@@ -61,6 +61,16 @@ void marquee(QPainter &p, const QRectF &rect, const QString &s, double size, con
     p.restore();
 }
 
+QColor sectionColour(const QString &name) {
+    // djay's sections, one colour each (the same on the lane and in the overview)
+    static const std::map<QString, QColor> colours = {
+        {"Intro", QColor("#3b82f6")}, {"Buildup", QColor("#f59e0b")}, {"Drop", QColor("#ef4444")}, {"Breakdown", QColor("#a855f7")},
+        {"Outro", QColor("#64748b")}, {"Groove", QColor("#22c55e")}, {"Instrumental", QColor("#14b8a6")}, {"Vocal", QColor("#ec4899")},
+        {"Verse", QColor("#06b6d4")}, {"Chorus", QColor("#f97316")}, {"Bridge", QColor("#8b5cf6")}};
+    const auto it = colours.find(name);
+    return it == colours.end() ? QColor("#6b7280") : it->second;
+}
+
 double chipWidth(QPainter &p, double h, const QString &s) {
     p.setFont(arial(h * .62, true));
     return p.fontMetrics().horizontalAdvance(s) + h * .7;
@@ -292,6 +302,43 @@ void Canvas::drawDeck(QPainter &p, int idx, const QRectF &bounds) {
             const int w = columns == kTileColumns ? fullW : int(std::ceil(columns / binRate * pps));
             const QPixmap &pixmap = scaledTile(deck, tile, reduction, std::max(1, w), std::max(1, tileH));
             if (!pixmap.isNull()) p.drawPixmap(QPointF(std::round(xAt(tile * kTileColumns / binRate)), std::round(signal.top())), pixmap);
+        }
+    }
+    // djay's own song structure (Windows bridge): each section tinted along the lane, named in a band at its top, and
+    // markers where the tempo or the key changes.
+    if (const SongStructure &st = session_->structure(idx); st.known && s.flag("segments")) {
+        const double bandH = std::max(14.0, fontSize * .95);
+        for (const SongSection &sec : st.sections) {
+            if (sec.end < start || sec.start > end || sec.name.isEmpty() || sec.name == QLatin1String("Trim")) continue;
+            const QColor c = sectionColour(sec.name);
+            const double x0 = std::max(signal.left(), xAt(sec.start)), x1 = std::min(signal.right(), xAt(sec.end));
+            if (x1 <= x0) continue;
+            QColor wash = c;
+            wash.setAlpha(34);
+            p.fillRect(QRectF(x0, signal.top(), x1 - x0, signal.height()), wash);
+            p.fillRect(QRectF(x0, signal.top(), x1 - x0, bandH), c);
+            p.setPen(c.lightness() > 150 ? Qt::black : Qt::white);
+            p.setFont(arial(bandH * .72, true));
+            p.drawText(QRectF(std::max(x0, signal.left()) + 6, signal.top(), x1 - x0 - 8, bandH), Qt::AlignLeft | Qt::AlignVCenter, sec.name.toUpper());
+            p.setPen(QPen(c, 2));
+            if (xAt(sec.start) >= signal.left()) p.drawLine(QPointF(xAt(sec.start), signal.top()), QPointF(xAt(sec.start), signal.bottom()));
+        }
+        p.setFont(arial(bandH * .72, true));
+        for (size_t i = 1; i < st.tempo.size(); ++i) {
+            const double at = st.tempo[i].first;
+            if (at < start || at > end) continue;
+            p.setPen(QPen(QColor("#ffd54a"), 2, Qt::DashLine));
+            p.drawLine(QPointF(xAt(at), signal.top() + bandH), QPointF(xAt(at), signal.bottom()));
+            p.setPen(QColor("#ffd54a"));
+            p.drawText(QPointF(xAt(at) + 5, signal.bottom() - 6), QStringLiteral("%1 BPM").arg(st.tempo[i].second, 0, 'f', 1));
+        }
+        for (size_t i = 1; i < st.key.size(); ++i) {
+            const double at = st.key[i].first;
+            if (at < start || at > end) continue;
+            p.setPen(QPen(QColor("#7ee2a8"), 2, Qt::DashLine));
+            p.drawLine(QPointF(xAt(at), signal.top() + bandH), QPointF(xAt(at), signal.bottom()));
+            p.setPen(QColor("#7ee2a8"));
+            p.drawText(QPointF(xAt(at) + 5, signal.bottom() - 6 - bandH), QStringLiteral("KEY %1").arg(djayKeyName(st.key[i].second)));
         }
     }
     const auto &timeline = deck.timeline;
@@ -645,6 +692,14 @@ void Canvas::drawPanel(QPainter &p, int idx, const QRectF &r) {
             }
         if (const auto loop = deck.timeline.activeLoop())
             p.fillRect(QRectF(xAt(loop->first), ov.top(), std::max(2.0, xAt(loop->second) - xAt(loop->first)), ov.height()), QColor(255, 143, 0, 110));
+        if (const SongStructure &st = session_->structure(idx); st.known && s.flag("segments")) {
+            const double bandH = std::max(3.0, ov.height() * .13);
+            for (const SongSection &sec : st.sections)
+                if (!sec.name.isEmpty() && sec.name != QLatin1String("Trim"))
+                    p.fillRect(QRectF(xAt(sec.start), ov.top(), std::max(1.0, xAt(sec.end) - xAt(sec.start) - 1), bandH), sectionColour(sec.name));
+            for (size_t i = 1; i < st.tempo.size(); ++i) { p.setPen(QPen(QColor("#ffd54a"), 1)); p.drawLine(QPointF(xAt(st.tempo[i].first), ov.top()), QPointF(xAt(st.tempo[i].first), ov.bottom())); }
+            for (size_t i = 1; i < st.key.size(); ++i) { p.setPen(QPen(QColor("#7ee2a8"), 1)); p.drawLine(QPointF(xAt(st.key[i].first), ov.top()), QPointF(xAt(st.key[i].first), ov.bottom())); }
+        }
         p.setPen(QPen(QColor("#4a5058"), 1));  // minute ticks along the bottom edge
         for (int minute = 1; minute <= int(duration / 60); ++minute) {
             const double x = xAt(minute * 60);

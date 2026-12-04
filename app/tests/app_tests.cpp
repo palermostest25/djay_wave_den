@@ -91,6 +91,44 @@ private slots:
         QVERIFY(!session.osc().deck(1).loaded);
     }
 
+    void djaysStructureAndTempoAndKeyChangesAreKept() {
+        QTemporaryDir dir;
+        Session session(dir.filePath("settings.json"), false);
+        QJsonObject deck{{"n", 1}, {"loaded", true}, {"playing", true}, {"time", 100.0}, {"dur", 213.33}, {"bpm", 135.0}, {"rate", 1.0},
+                         {"sync", 0}, {"loop", false}, {"name", "Cadence (Extended Mix)"}, {"artist", "MPH"}, {"path", ""}};
+        session.bridgeState(QJsonArray{deck});
+        QJsonObject analysis = QJsonDocument::fromJson(
+            R"({"n":1,"hasSeg":true,"seg":[[0,0.5,13,0,"Trim"],[0.5,60,0,0.4,"Intro"],[60,100,6,0.8,"Buildup"],[100,150,7,0.95,"Drop"],[150,213.3,9,0.3,"Outro"]],
+                "vocal":[[70,80,0,0,""]],"kick":[],"bpm":[[0,135],[120,140]],"keyc":[[0,7],[150,8]]})").object();
+        session.bridgeAnalysis(analysis);
+        const SongStructure &st = session.structure(0);
+        QVERIFY(st.known);
+        QCOMPARE(int(st.sections.size()), 5);
+        QCOMPARE(st.sections[3].name, QString("Drop"));
+        QCOMPARE(st.tempo.size(), size_t(2));
+        QCOMPARE(st.tempo[1].second, 140.0);
+        QCOMPARE(st.key[1].second, 8);
+        // a new song on the deck starts its structure over
+        deck["name"] = "Another";
+        session.bridgeState(QJsonArray{deck});
+        QVERIFY(!session.structure(0).known);
+        // drawn: a screenshot for looking at when WAVE_TEST_SHOT is set
+        deck["name"] = "Cadence (Extended Mix)";
+        session.bridgeState(QJsonArray{deck});
+        session.bridgeAnalysis(analysis);
+        MainWindow window(&session);
+        window.resize(1280, 800);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        for (int i = 0; i < 40; ++i) {  // the waveform is found on a worker
+            deck["time"] = 100.0 + i * .1;
+            session.bridgeState(QJsonArray{deck});
+            QTest::qWait(100);
+        }
+        const QByteArray shot = qgetenv("WAVE_TEST_SHOT");
+        if (!shot.isEmpty()) window.grab().save(QString::fromLocal8Bit(shot));
+    }
+
     void anUpdateKeepsApplianceMode() {
         // Wave as the computer's only screen restarts after an update as it started: --appliance again.
         QVERIFY(relaunchArguments().isEmpty());

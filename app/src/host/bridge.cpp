@@ -179,15 +179,18 @@ void Bridge::readLoop() {
     while (!stop_ && ReadFile(pipe, chunk, sizeof chunk, &got, nullptr) && got) {
         buffer.append(chunk, int(got));
         int nl;
-        QByteArray last;
+        QJsonArray lastDecks;
         while ((nl = buffer.indexOf('\n')) >= 0) {
-            last = buffer.left(nl);
+            const QJsonObject o = QJsonDocument::fromJson(buffer.left(nl)).object();
             buffer.remove(0, nl + 1);
+            if (o.contains(QStringLiteral("analysis"))) {   // one per song, whenever djay has finished it: never skipped
+                const QJsonObject a = o.value(QStringLiteral("analysis")).toObject();
+                QMetaObject::invokeMethod(this, [this, a] { emit analysis(a); }, Qt::QueuedConnection);
+            } else if (o.contains(QStringLiteral("decks"))) {
+                lastDecks = o.value(QStringLiteral("decks")).toArray();
+            }
         }
-        if (last.isEmpty()) continue;
-        const QJsonObject o = QJsonDocument::fromJson(last).object();
-        const QJsonArray decks = o.value(QStringLiteral("decks")).toArray();
-        if (!decks.isEmpty()) QMetaObject::invokeMethod(this, [this, decks] { emit this->state(decks); }, Qt::QueuedConnection);
+        if (!lastDecks.isEmpty()) QMetaObject::invokeMethod(this, [this, lastDecks] { emit this->state(lastDecks); }, Qt::QueuedConnection);
     }
     CloseHandle(pipe);
     if (commandPipe_) { CloseHandle(static_cast<HANDLE>(commandPipe_)); commandPipe_ = nullptr; }

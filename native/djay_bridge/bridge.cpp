@@ -151,7 +151,8 @@ bool deckJson(int i, char *out, size_t size) {
 // ---- what djay knows about the song loaded on a deck: its structure, vocals and kick drums, tempo and key over time
 size_t arrayCount(Id a) { return a ? static_cast<size_t>(send<unsigned long long>(a, "count")) : 0; }
 
-// A region-like object (a song segment, a vocal or kick region) as [start,end,type,energy] into out.
+// A region-like object (a song segment, a vocal or kick region) as [start,end,type,energy,"name"] into out. djay names a
+// segment in its description ("<SongSegment 0x..: Drop @ 23.71>"): that is where the name comes from.
 int regionJson(Id r, char *out, size_t size) {
     if (!r) return 0;
     float a = 0, b = 0, energy = 0;
@@ -160,7 +161,14 @@ int regionJson(Id r, char *out, size_t size) {
     if (can(r, "endTime")) b = send<float>(r, "endTime");
     if (can(r, "type")) type = send<unsigned long long>(r, "type");
     if (can(r, "energy")) energy = send<float>(r, "energy");
-    return std::snprintf(out, size, "[%.3f,%.3f,%llu,%.3f]", double(a), double(b), type, double(energy));
+    char name[64] = "";
+    if (can(r, "description")) {
+        const char *d = utf8(send<Id>(r, "description"));
+        const char *colon = d ? std::strstr(d, ": ") : nullptr;
+        const char *at = colon ? std::strstr(colon, " @") : nullptr;
+        if (colon && at && at > colon + 2 && at - colon - 2 < 40) { std::memcpy(name, colon + 2, size_t(at - colon - 2)); name[at - colon - 2] = 0; }
+    }
+    return std::snprintf(out, size, "[%.3f,%.3f,%llu,%.3f,\"%s\"]", double(a), double(b), type, double(energy), name);
 }
 
 size_t regionsJson(Id array, char *out, size_t size, const char *name, int deck, bool describe) {

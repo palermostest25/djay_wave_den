@@ -3,6 +3,7 @@
 #pragma once
 
 #include <QJsonArray>
+#include <QJsonObject>
 #include <QObject>
 #include <QString>
 #include <QTimer>
@@ -27,6 +28,7 @@ public:
 
 signals:
     void state(const QJsonArray &decks);            // one entry per deck, ~30 times a second
+    void analysis(const QJsonObject &analysis);     // a deck's song structure, tempo and key over time, from djay
     void connectionChanged(bool connected);
 
 private:
