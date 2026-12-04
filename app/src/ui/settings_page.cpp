@@ -248,6 +248,18 @@ void SettingsPage::build() {
 
     // WAVEFORM -----------------------------------------------------------------------------------------
     p = page(QStringLiteral("WAVEFORM"), QStringLiteral("Waveform"));
+    p->card(QStringLiteral("Source"));
+    p->row(QStringLiteral("Waveform from"),
+           seg("waveform_source", {{QStringLiteral("DJAY"), QStringLiteral("djay")},
+                                   {QStringLiteral("WAVE"), QStringLiteral("wave")},
+                                   {QStringLiteral("SCREEN COPY"), QStringLiteral("screen")}}),
+           QStringLiteral("DJAY: djay's own waveform and beat grid, read from inside djay. WAVE: Wave analyses the audio file "
+                          "itself. SCREEN COPY: a picture of djay's waveform strips (line them up under DJAY)."));
+    p->row(QStringLiteral("Waveform colours"),
+           seg("waveform_colours", {{QStringLiteral("BY SECTION"), QStringLiteral("sections")},
+                                    {QStringLiteral("BY SOUND"), QStringLiteral("rgb")}}),
+           QStringLiteral("BY SECTION: as djay, a colour for each Intro, Buildup, Drop... BY SOUND: colours that follow the frequencies. "
+                          "The Colours and Band colours below are for WAVE with BY SOUND."));
     p->card(QStringLiteral("View"));
     std::vector<std::pair<QString, QVariant>> zooms;
     for (int b : {4, 8, 16, 32, 64, 128, 256, 512})
@@ -325,6 +337,11 @@ void SettingsPage::build() {
                                                     action(QStringLiteral("VIEW"), [this] { window_->learn(midi::Kind::View); }),
                                                     action(QStringLiteral("LOAD"), [this] { window_->learn(midi::Kind::Load); })}),
                     QStringLiteral(" "));
+    p->row(QStringLiteral("Learn each deck's LOAD"), buttons({action(QStringLiteral("LOAD 1"), [this] { window_->learn(midi::Kind::Load, 0); }),
+                                                           action(QStringLiteral("LOAD 2"), [this] { window_->learn(midi::Kind::Load, 1); }),
+                                                           action(QStringLiteral("LOAD 3"), [this] { window_->learn(midi::Kind::Load, 2); }),
+                                                           action(QStringLiteral("LOAD 4"), [this] { window_->learn(midi::Kind::Load, 3); })}),
+           QStringLiteral("Each loads onto its own deck. The plain LOAD above picks an empty deck, else a stopped one."));
     p->row(QStringLiteral("Forget what Wave learned"), buttons({action(QStringLiteral("CLEAR"), [this] { window_->clearLearned(); })}));
     p->row(QStringLiteral("Open the controller even if Windows doesn't share it"), sw("midi_force", [this](bool on) { window_->setView("midi_force", on); }),
            QStringLiteral("Only if djay isn't using it: with classic Windows MIDI, whichever app opens a controller first keeps it."));
@@ -356,10 +373,7 @@ void SettingsPage::build() {
     connect(offset, &QSpinBox::valueChanged, this, [this](int v) { window_->setView("osc_offset_ms", v); });
     p->row(QStringLiteral("Waveform timing"), offset,
            QStringLiteral("If the beats you hear land before or after the playhead, move the waveforms by this much (+ moves them ahead)."));
-    p->card(QStringLiteral("djay's own waveform"));
-    p->row(QStringLiteral("Show djay's waveform"), sw("capture_waveform", [this](bool on) { window_->setView("capture_waveform", on); }),
-           QStringLiteral("Wave copies the waveform strips from djay's own window, so they look exactly like djay's. djay has to stay open "
-                          "(it can be behind Wave, but not minimised). Off: Wave draws its own waveforms."));
+    p->card(QStringLiteral("Screen copy"));
     auto *rects = new QLineEdit(s.text("capture_rects"));
     rects->setMinimumHeight(44);
     rects->setMinimumWidth(200);
@@ -377,7 +391,7 @@ void SettingsPage::build() {
         const Session *session = window_->session();
         const QImage &full = session->capturedWindow();
         if (full.isNull()) {
-            shot->setText(session->settings.flag("capture_waveform") ? session->captureProblem() : QStringLiteral("Switch the waveform on to see djay's window here"));
+            shot->setText(session->settings.text("waveform_source") == QLatin1String("screen") ? session->captureProblem() : QStringLiteral("Choose SCREEN COPY under WAVEFORM to see djay's window here"));
             return;
         }
         QImage preview = full.scaledToWidth(std::min(620, shot->width() - 8), Qt::SmoothTransformation);
@@ -400,7 +414,7 @@ void SettingsPage::build() {
     p->row(QStringLiteral("djay"), buttons({action(QStringLiteral("SHOW DJAY"), [this] { window_->showDjay(); })}),
            QStringLiteral("djay in front, for anything only it can do. Tap Wave to come back."));
     p->row(QStringLiteral("Loading"), nullptr,
-           QStringLiteral("LOAD in Wave's browser hands the track to djay, which puts it on a deck that isn't playing (djay chooses which)."));
+           QStringLiteral("LOAD 1-4 in Wave's browser puts the track on that deck. A playing deck is never loaded onto."));
 
     // SYSTEM -------------------------------------------------------------------------------------------
     p = page(QStringLiteral("SYSTEM"), QStringLiteral("System"));

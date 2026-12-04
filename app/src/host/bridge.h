@@ -29,6 +29,8 @@ public:
 signals:
     void state(const QJsonArray &decks);            // one entry per deck, ~30 times a second
     void analysis(const QJsonObject &analysis);     // a deck's song structure, tempo and key over time, from djay
+    void wave(const QJsonObject &wave);             // djay's own waveform of a deck's song, once per song
+    void keyFormat(int format);                     // how djay writes keys (its own setting)
     void connectionChanged(bool connected);
 
 private:
@@ -45,6 +47,7 @@ private:
     void *commandPipe_ = nullptr;     // HANDLE
     unsigned injectedPid_ = 0;
     double injectedAt_ = 0;
+    int keyFormat_ = -1;
 };
 
 }  // namespace wave::host

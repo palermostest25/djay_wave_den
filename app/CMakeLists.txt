@@ -1,7 +1,7 @@
 # djay Wave, in C++ with Qt 6: Rekordbox Wave's deck screen and browser, fed by djay Pro's OSC and library.
 # See app/README.md.
 cmake_minimum_required(VERSION 3.21)
-project(DjayWave VERSION 1.2.1 LANGUAGES CXX)
+project(DjayWave VERSION 1.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -26,6 +26,7 @@ add_library(wavecore STATIC
   src/core/audio.cpp
   src/core/djaylib.cpp
   src/core/djaymeta.cpp
+  src/core/djaywave.cpp
   src/core/rekordbox.cpp
   src/core/osc.cpp
   src/core/tsaf.cpp

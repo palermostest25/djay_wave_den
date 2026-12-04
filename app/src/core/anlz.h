@@ -29,6 +29,7 @@ struct Cue {
 struct Analysis {
     std::vector<float> low, mid, high;
     std::vector<QRgb> colours;     // djay's RGB waveform: a colour per column, its height in ``low`` (empty: three bands)
+    std::vector<float> core;       // with ``colours``: the average level, drawn brighter inside the peak (may be empty)
     double duration = 0;           // seconds
     bool threeBand = true;         // false: one level (a streamed track's live meter) shown in all three bands
     QString songPath;              // the audio file analysed

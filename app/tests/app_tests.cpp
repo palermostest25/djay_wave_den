@@ -15,6 +15,11 @@
 #include <QApplication>
 #include <QFile>
 #include <QJsonArray>
+#include <QAbstractButton>
+#include <QLocalSocket>
+#include <QScopeGuard>
+
+#include <sqlite3.h>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMainWindow>
@@ -67,6 +72,26 @@ private slots:
     void initTestCase() {
         qputenv("DJAY_WAVE_CONFIG_DIR", QDir::tempPath().toUtf8() + "/djay-wave-app-tests");
         qputenv("DJAY_WAVE_LIBRARY", data("djay-library.db").toUtf8());
+        qputenv("DJAY_WAVE_NO_STICKS", "1");
+        qputenv("DJAY_WAVE_NO_DJAY", "1");  // a djay running on this PC stays out of the tests
+        qputenv("RKBX_WAVE_MASTER_DB", data("no-rekordbox-here.db").toUtf8());
+    }
+
+    void oscBesideTheBridgeAddsOnlyWhatTheBridgeLacks() {
+        osc::Decks decks;
+        std::vector<osc::Message> in;
+        for (const char *address : {"/djay/turntable2/playback/time", "/djay/turntable2/playback/playing", "/djay/turntable2/loop/active",
+                                    "/djay/turntable2/song/title", "/djay/turntable2/playback/segment", "/djay/turntable2/playback/beat",
+                                    "/djay/mixer/turntable2/meter"}) {
+            osc::Message m;
+            m.address = QString::fromLatin1(address);
+            m.args.push_back(12.5);
+            in.push_back(m);
+        }
+        const auto out = Session::besideBridge(in, decks);
+        QCOMPARE(int(out.size()), 3);
+        QCOMPARE(out[0].address, QStringLiteral("/djay/turntable2/playback/segment"));
+        QCOMPARE(decks.deck(1).gridTime, 12.5);
     }
 
     void theBridgeStateBecomesDecks() {
@@ -127,6 +152,57 @@ private slots:
         }
         const QByteArray shot = qgetenv("WAVE_TEST_SHOT");
         if (!shot.isEmpty()) window.grab().save(QString::fromLocal8Bit(shot));
+    }
+
+    void djaysOwnWaveformIsDrawnForItsSong() {
+        QTemporaryDir dir;
+        Session session(dir.filePath("settings.json"), false);
+        QJsonObject deck{{"n", 1}, {"loaded", true}, {"playing", false}, {"time", 2.0}, {"dur", 8.0}, {"bpm", 120.0}, {"rate", 1.0},
+                         {"sync", 0}, {"loop", false}, {"name", "Own"}, {"artist", ""}, {"path", "C:/x/own.wav"}};
+        session.bridgeState(QJsonArray{deck});
+        // 8 s: 80 colour columns (a dull one, then white ones), 160 level columns, a beat every half second
+        QByteArray colours, peak, rms;
+        for (int i = 0; i < 80; ++i) colours.append(i < 40 ? QByteArray("\x28\x42", 2) : QByteArray("\xff\xff", 2));
+        for (int i = 0; i < 160; ++i) { peak.append(char(i % 2 ? 255 : 51)); rms.append(char(102)); }
+        QJsonArray beats, bars;
+        for (int i = 0; i < 16; ++i) { beats.append(i * .5); bars.append(i % 4 + 1); }
+        const QJsonObject wave{{"n", 1}, {"name", "Own"}, {"path", "C:/x/own.wav"}, {"dur", 8.0}, {"rate", 10.0}, {"levelRate", 20.0},
+                               {"colors", QString::fromLatin1(colours.toBase64())}, {"peak", QString::fromLatin1(peak.toBase64())},
+                               {"rms", QString::fromLatin1(rms.toBase64())}, {"beats", beats}, {"bars", bars}};
+        session.bridgeWave(wave);
+        QTRY_VERIFY(session.deck(0).analysis != nullptr);
+        const auto drawn = [&] { return session.deck(0).analysis; };
+        QCOMPARE(drawn()->columns(), 80);
+        QCOMPARE(drawn()->duration, 8.0);
+        QCOMPARE(drawn()->low[3], 1.0f);                    // the louder of its two level columns
+        QVERIFY(std::abs(drawn()->core[3] - std::pow(.4f, 1.5f)) < 1e-4f);
+        QCOMPARE(int(drawn()->grid.size()), 16);
+        QCOMPARE(drawn()->grid[5].number, 2);
+        QCOMPARE(drawn()->originalBpm, 120.0);
+        // by section: the Drop's colour where djay's is dull, near white where it is bright
+        session.bridgeAnalysis(QJsonObject{{"n", 1}, {"hasSeg", true}, {"seg", QJsonArray{QJsonValue(QJsonArray{0.0, 8.0, 3, .5, "Drop"})}}});
+        QCOMPARE(drawn()->colours[3], sectionColour("Drop").darker(118).rgb());
+        QVERIFY(qRed(drawn()->colours[60]) > 200 && qGreen(drawn()->colours[60]) > 200);
+        // by frequency: djay's own colour
+        session.settings.setView("waveform_colours", "rgb");
+        session.refreshWaveforms();
+        QCOMPARE(qRed(drawn()->colours[3]), 66);
+        // Wave's own asked for: djay's is not drawn
+        session.settings.setView("waveform_source", "wave");
+        session.refreshWaveforms();
+        QVERIFY(!drawn() || drawn()->columns() != 80);
+        // bars are counted from their section's start
+        const std::vector<SongSection> sections{{0, 4, 0, "Intro"}, {4, 8, 0, "Drop"}};
+        session.settings.setView("waveform_source", "djay");
+        session.refreshWaveforms();
+        QCOMPARE(sectionBar(drawn()->grid, 4, sections), 2);
+        QCOMPARE(sectionBar(drawn()->grid, 12, sections), 2);
+        // another song on the deck doesn't get this one's waveform
+        deck["name"] = "Next";
+        deck["path"] = "C:/x/next.wav";
+        session.bridgeState(QJsonArray{deck});
+        QTest::qWait(900);
+        QVERIFY(!drawn() || drawn()->columns() != 80);
     }
 
     void anUpdateKeepsApplianceMode() {
@@ -197,7 +273,9 @@ private slots:
         QVERIFY(!shot.isNull());
         // A waveform is drawn in the first lane: its colours, not just black.
         int coloured = 0;
-        for (int x = 100; x < shot.width() - 20; x += 7) if (qRed(shot.pixel(x, std::min(120, shot.height() / 6))) > 150) ++coloured;
+        for (int x = 100; x < shot.width() - 20; x += 7)
+            for (int y = shot.height() / 10; y < shot.height() * 3 / 10; y += 2)  // anywhere in the top lane
+                if (const QRgb c = shot.pixel(x, y); qRed(c) > 150 && qBlue(c) < 100) { ++coloured; break; }
         QVERIFY2(coloured > 20, qPrintable(QString::number(coloured)));
     }
 
@@ -262,6 +340,31 @@ private slots:
         listener.receive(1, QByteArray::fromHex("b64001"));
         QCOMPARE(heard.count(), 1);
         QCOMPARE(spy.count(), 2);
+    }
+
+    void eachDecksLoadButtonNamesItsDeck() {
+        // Rekordbox's own DDJ-FLX10 rows, sent to the virtual controller as a real one sends them.
+        QTemporaryDir dir;
+        QFile map(dir.filePath("DDJ-FLX10.midi.csv"));
+        QVERIFY(map.open(QIODevice::WriteOnly));
+        map.write(kFlx10Real);
+        map.close();
+        midi::Listener listener;
+        QVERIFY(listener.listenVirtual(map.fileName()));
+        QSignalSpy spy(&listener, &midi::Listener::controller);
+        QLocalSocket socket;
+        socket.connectToServer(QStringLiteral("djay_wave_virtual_midi"));
+        QVERIFY(socket.waitForConnected(2000));
+        socket.write(QByteArray::fromHex("96467f" "964600" "96477f" "96487f" "96497f"));
+        socket.flush();
+        QTRY_COMPARE(spy.count(), 4);
+        for (int deck = 0; deck < 4; ++deck) QCOMPARE(spy[deck][2].toInt(), deck);
+        // A LOAD taught for one deck keeps that deck.
+        listener.setLearned(QJsonArray{midi::learnedEntry(midi::Kind::Load, 0x90, 0x21, 3)});
+        listener.receive(7, QByteArray::fromHex("90217f"));
+        QCOMPARE(spy.count(), 5);
+        QCOMPARE(spy[4][0].value<midi::Kind>(), midi::Kind::Load);
+        QCOMPARE(spy[4][2].toInt(), 3);
     }
 
     void onlyANewerChecksummedGitHubReleaseIsOffered() {
@@ -332,7 +435,7 @@ private slots:
                                   message("/djay/turntable2/playback/beat", 1.0), message("/djay/turntable2/playback/phase", 0.0)}), t);
         QTRY_VERIFY_WITH_TIMEOUT(session.deck(1).error.contains(QLatin1String("isn't there")), 8000);
         QVERIFY(session.deck(1).error.contains(QLatin1String("Wave Probe 124.wav")));
-        QCOMPARE(session.deck(1).meta.key, QStringLiteral("Bbm"));
+        QCOMPARE(session.deck(1).meta.key, QStringLiteral("Am"));
         QVERIFY(!session.deck(1).cues.empty());
         QVERIFY(!session.deck(1).meta.id.isEmpty());
         // The grid from djay's bar and beat: bar 3 beat 1 at 4.0 s is a downbeat.
@@ -344,6 +447,68 @@ private slots:
         // Emptied: nothing of it stays.
         session.feed(osc::bundle({message("/djay/turntable2/song/loaded", 0.0)}), now());
         QVERIFY(session.deck(1).meta.title.isEmpty());
+    }
+
+    void cuesChangedInDjayShowWithoutLoadingAgain() {
+        // A copy of the probe's library, written to while the track is on a deck, as djay does when a cue is deleted.
+        QTemporaryDir dir;
+        const QString copy = dir.filePath("MediaLibrary.db");
+        QVERIFY(QFile::copy(data("djay-library.db"), copy));
+        QVERIFY(QFile::setPermissions(copy, QFile::ReadOwner | QFile::WriteOwner));
+        qputenv("DJAY_WAVE_LIBRARY", copy.toUtf8());
+        const auto restore = qScopeGuard([] { qputenv("DJAY_WAVE_LIBRARY", data("djay-library.db").toUtf8()); });
+        Session session(dir.filePath("settings.json"));
+        const double t = now();
+        session.feed(osc::bundle({message("/djay/turntable2/song/loaded", 0.0)}), t);
+        session.feed(osc::bundle({message("/djay/turntable2/song/title", QStringLiteral("Wave Probe 124")),
+                                  message("/djay/turntable2/song/duration", 180.0), message("/djay/turntable2/song/bpm", 124.0),
+                                  message("/djay/turntable2/song/loaded", 1.0)}), t);
+        QTRY_VERIFY_WITH_TIMEOUT(session.deck(1).cues.size() > 1, 8000);
+        sqlite3 *db = nullptr;
+        QCOMPARE(sqlite3_open(copy.toUtf8().constData(), &db), SQLITE_OK);
+        const int done = sqlite3_exec(db, "DELETE FROM database2 WHERE collection = 'mediaItemUserData'", nullptr, nullptr, nullptr);
+        sqlite3_close(db);
+        QCOMPARE(done, SQLITE_OK);
+        auto hot = [&] {
+            int n = 0;
+            for (const Cue &c : session.deck(1).cues) n += !c.memory;
+            return n;
+        };
+        QTRY_COMPARE_WITH_TIMEOUT(hot(), 0, 8000);
+    }
+
+    void hotCuesOnDjaysPadsShowAtOnce() {
+        // What the bridge sends: a cue set on a pad, then taken off again. The library knows nothing of either yet.
+        QTemporaryDir dir;
+        Session session(dir.filePath("settings.json"));
+        auto send = [&](const QJsonArray &cues) {
+            QJsonObject deck{{"n", 1}, {"loaded", true}, {"name", "Wave Probe 124"}, {"dur", 180.0}, {"songBpm", 124.0},
+                             {"bpm", 124.0}, {"rate", 1.0}, {"time", 4.0}, {"at", now()}, {"cues", cues}};
+            session.bridgeState(QJsonArray{deck});
+        };
+        auto find = [&](int number) -> const Cue * {
+            for (const Cue &c : session.deck(0).cues) if (!c.memory && c.number == number) return &c;
+            return nullptr;
+        };
+        QJsonArray drop;  // appended, not braced: QJsonArray{QJsonArray{...}} would only copy the inner one
+        drop.append(QJsonArray{3, 30.5, -1.0, "Drop"});
+        send(drop);
+        QVERIFY(find(3));
+        QCOMPARE(find(3)->timeSec, 30.5);
+        QCOMPARE(find(3)->comment, QStringLiteral("Drop"));
+        QCOMPARE(find(3)->color, QColor(0xF27900));  // no colour sent: pad 3's usual one in djay
+        QJsonArray green;
+        green.append(QJsonArray{3, 30.5, -1.0, "Drop", 4});
+        send(green);
+        QCOMPARE(find(3)->color, QColor(0x22C715));
+
+        // still the pad's once the library has been read
+        QTRY_VERIFY_WITH_TIMEOUT(!session.deck(0).meta.id.isEmpty(), 8000);
+        send(drop);
+        QVERIFY(find(3));
+        QVERIFY(!find(1));
+        send(QJsonArray{});
+        QVERIFY(!find(3));
     }
 
     void theBrowserListsDjaysLibrary() {
@@ -366,8 +531,24 @@ private slots:
         browser.loadHighlighted();
         QCOMPARE(spy.count(), 1);
         QCOMPARE(spy[0][0].value<DjayTrack>().title, browser.selectedTrack()->title);
+        QCOMPARE(spy.takeFirst()[1].toInt(), -1);
+        // Each deck's own button loads that deck; a playing deck's says why and loads nothing.
+        browser.setDecks({}, {}, {2, 0, 1, 3}, {1});
+        auto *two = browser.findChild<QAbstractButton *>(QStringLiteral("load2"));
+        auto *three = browser.findChild<QAbstractButton *>(QStringLiteral("load3"));
+        QVERIFY(two && three && three->x() < two->x());
+        QTest::mouseClick(three, Qt::LeftButton);
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(spy[0][1].toInt(), 2);
+        QTest::mouseClick(two, Qt::LeftButton);
+        browser.loadHighlighted(1);   // the controller's LOAD of a playing deck
+        QCOMPARE(spy.count(), 1);
+        browser.setDecks({}, {}, {0, 1}, {});
+        QVERIFY(!three->isVisible() && two->isVisible());
         browser.setDecks({}, QStringLiteral("Demo decks don't load tracks"));
         browser.loadHighlighted();
+        QCOMPARE(spy.count(), 1);
+        browser.loadHighlighted(0);
         QCOMPARE(spy.count(), 1);
         browser.shutdown();
     }

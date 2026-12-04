@@ -5,6 +5,7 @@
 
 #include "app/receiver.h"
 #include "core/anlz.h"
+#include "core/djaywave.h"
 #include "core/djaylib.h"
 #include "core/osc.h"
 #include "core/settings.h"
@@ -40,7 +41,6 @@ struct DeckStatus {
 
 // What djay knows of a loaded song beyond its waveform (the bridge reads it from djay): the sections (Intro, Buildup,
 // Drop...), the vocal and kick-drum regions, and where the tempo and the key change.
-struct SongSection { double start = 0, end = 0, energy = 0; QString name; };
 struct SongStructure {
     std::vector<SongSection> sections;
     std::vector<std::pair<double, double>> vocal, kick;
@@ -50,8 +50,10 @@ struct SongStructure {
 };
 
 struct DeckView {
-    std::shared_ptr<const Analysis> analysis;
-    std::vector<Cue> cues;
+    std::shared_ptr<const Analysis> analysis;   // what is drawn
+    std::shared_ptr<const Analysis> own;        // Wave's analysis of the song, where djay's waveform isn't used
+    std::vector<Cue> cues;         // what is drawn: the library's, with the hot cues djay has on its pads now
+    std::vector<Cue> filed;        // as djay's library has them
     std::vector<Beat> grid;        // djay's beat grid, from its bar and beat as the deck plays (else the track's BPM)
     TrackInfo meta;
     QString error;                 // why there is nothing to show, if so
@@ -115,16 +117,24 @@ public:
     void bridgeState(const QJsonArray &decks);
     const SongStructure &structure(int deck) const { return structure_[size_t(deck)]; }
     void bridgeAnalysis(const QJsonObject &analysis);
+    void bridgeWave(const QJsonObject &wave);   // djay's own waveform of a deck's song
+    void refreshWaveforms();                    // after the waveform choice changed in Settings
+    // What Rekordbox's collection and the sticks call each file: djay knows a file it was handed only by its name.
+    void setKnownTracks(const std::vector<DjayTrack> &files);
     // Where the deck's file is, as djay's bridge reports it ("" otherwise).
     QString bridgePath(int deck) const { return pathHint_[size_t(deck)]; }
 
-    // djay's own waveform, copied from its window (Settings › DJAY): null when off or not yet pictured.
+    // djay's waveform strip, copied from its window (the "screen" waveform): null otherwise or not yet pictured.
     const QImage *captured(int deck) const;
     const QImage &capturedWindow() const { return captureFull_; }
     QString captureProblem() const { return captureProblem_; }
 
     // Feeds a packet as if djay sent it (tests, the demo feed).
     void feed(const QByteArray &packet, double when);
+
+    // What of an OSC packet still counts while the bridge is connected: only what the bridge doesn't send. Two
+    // sources for one position, song or loop would overwrite each other.
+    static std::vector<osc::Message> besideBridge(const std::vector<osc::Message> &messages, osc::Decks &decks);
 
 signals:
     void changed();
@@ -136,11 +146,22 @@ signals:
 
 private:
     void receive(const QByteArray &packet, double when);
+    void receiveOsc(const QByteArray &packet, double when);
+    void apply(const std::vector<osc::Message> &messages, double when);
     void resolve(int idx);
+    void showWaveform(int idx);   // the deck's waveform as Settings asks: djay's own or Wave's, in which colours
+    bool nameFromFile(int idx);   // the title and artist of the deck's file, where they are known
     void clearDeck(int idx, bool keepSong = false);
     void updateGrid(int idx);
     void recordLevel(int idx);
     void poll();
+    void refreshCues();           // hot cues set or deleted in djay while the track is on a deck
+    bool showCues(int idx);       // puts a deck's cues together; true when they changed
+    std::array<std::optional<std::vector<Cue>>, 4> padCues_;  // djay's hot cues, from the bridge
+    double cuesAt_ = 0;
+    bool cuesBusy_ = false;
+    std::shared_ptr<std::pair<qint64, QStringList>> cuesSeen_ =  // (djay's data version, decks' title IDs)
+        std::make_shared<std::pair<qint64, QStringList>>(-1, QStringList());
     void setStatus(const QString &s);
 
     bool demo_ = false;
@@ -152,7 +173,9 @@ private:
     QString captureProblem_;
     host::Bridge *bridge_ = nullptr;
     std::array<QString, 4> pathHint_;
+    std::map<QString, std::pair<QString, QString>> knownFiles_;  // lower-case path -> title, artist
     std::array<SongStructure, 4> structure_;
+    std::array<std::shared_ptr<const DjayWave>, 4> djayWave_;  // the last the bridge read; matched to the song by path
     struct BridgeSong { QString name, artist, path; double duration = 0; bool loaded = false; double songBpm = 0; };
     std::array<BridgeSong, 4> bridgeSong_;
     std::array<DeckView, 4> decks_;

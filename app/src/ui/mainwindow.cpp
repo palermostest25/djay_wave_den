@@ -231,10 +231,11 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
     browser_ = new BrowserPage;
     browser_->setOpenOn(session_->settings.text("tap_to_open"));
     browser_->setKeyboard(session_->settings.text("keyboard"));
-    connect(browser_, &BrowserPage::loadRequested, this, [this](const DjayTrack &t) {
-        if (session_->loadTrack(t)) reclaimUntil_ = now() + 4;  // djay comes forward to load it: Wave takes the screen back
+    connect(browser_, &BrowserPage::loadRequested, this, [this](const DjayTrack &t, int deck) {
+        if (session_->loadTrack(t, deck)) reclaimUntil_ = now() + 4;  // djay comes forward to load it: Wave takes the screen back
     });
     connect(session_, &Session::loadStatus, browser_, &BrowserPage::showLoadStatus);
+    connect(browser_, &BrowserPage::tracksRead, session_, &Session::setKnownTracks);
     connect(session_, &Session::notice, this, [this](const QString &message) { showBanner(message, "warn", {}, {}, 8000, "notice"); });
     connect(session_, &Session::trackLoaded, this, [this] { syncLoadTargets(); });
     pages_->addWidget(browser_);
@@ -305,6 +306,9 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
         midi_->setLearned(session_->settings.view("midi_learned").toJsonArray());
         midi_->setForce(session_->settings.flag("midi_force"));
         midi_->start();
+        // A virtual controller for trying the controller's buttons without one (see Listener::listenVirtual).
+        const QString virtualMap = qEnvironmentVariable("DJAY_WAVE_VIRTUAL_MIDI");
+        if (!virtualMap.isEmpty()) midi_->listenVirtual(virtualMap);
         keepAwake(session_->settings.flag("keep_awake"));
         touch_.apply();
     }
@@ -495,16 +499,52 @@ void MainWindow::escape() {
 
 void MainWindow::showDjay() {
     // djay in front, for anything only it can do (its settings, its streaming services). A tap on Wave brings Wave back.
-    const QString why = host::openInDjay();
-    if (!why.isEmpty()) { showBanner(why, "warn", {}, {}, 8000); return; }
+    // Off the top first: dropping it afterwards would put Wave back above djay.
     djayShown_ = true;
     setOnTop(false);
+    const QString why = host::openInDjay();
+    if (!why.isEmpty()) {
+        djayShown_ = false;
+        setOnTop(session_->settings.flag("always_on_top"));
+        showBanner(why, "warn", {}, {}, 8000);
+        return;
+    }
     syncNav();
+    showBackButton(true);
     qCInfo(lcWindow) << "djay shown";
 }
 
+void MainWindow::showBackButton(bool on) {
+    // djay fills the screen, so Wave leaves one button of itself on top: in the place of DJAY, which djay's top bar
+    // leaves empty. A touch screen needs no taskbar or keys to get back.
+    if (!on) {
+        if (backButton_) backButton_->hide();
+        return;
+    }
+    if (!backButton_) {
+        backButton_ = new QPushButton(QStringLiteral("WAVE"));   // no parent: showing it must not bring Wave up too
+        connect(this, &QObject::destroyed, backButton_, &QObject::deleteLater);
+        backButton_->setAttribute(Qt::WA_ShowWithoutActivating);
+        backButton_->setAttribute(Qt::WA_QuitOnClose, false);
+        backButton_->setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+        backButton_->setFocusPolicy(Qt::NoFocus);
+        backButton_->setStyleSheet(QStringLiteral("QPushButton { background: #1a78e8; color: white; border: 2px solid white; "
+                                                  "border-radius: 8px; padding: 0; font-weight: bold; font-size: 14px; }"));
+        connect(backButton_, &QPushButton::clicked, this, [this] {
+            qCInfo(lcWindow) << "WAVE : back from djay";
+            djayShown_ = false;
+            showBackButton(false);
+            comeBack();
+            syncNav();
+        });
+    }
+    backButton_->setGeometry(QRect(djayButton_->mapToGlobal(QPoint(0, 0)), djayButton_->size()));
+    backButton_->show();
+    backButton_->raise();
+}
+
 void MainWindow::comeBack() {
-    showNormal();
+    if (isMinimized()) showNormal();
     if (session_->settings.fillDisplay()) ensureDisplay();
     raise();
     activateWindow();
@@ -527,22 +567,24 @@ void MainWindow::useController(midi::Listener *listener) {
             const QJsonObject o = learned[i].toObject();
             if (o.value("status").toInt() == status && o.value("data1").toInt() == data1) learned.removeAt(i);
         }
-        learned.append(midi::learnedEntry(kind, status, data1, -1));
+        learned.append(midi::learnedEntry(kind, status, data1, learningDeck_));
         session_->settings.setView("midi_learned", learned.toVariantList());
         persist();
         midi_->setLearned(learned);
         qCInfo(lcWindow) << "Learned" << midi::kindName(kind) << "as" << Qt::hex << status << data1 << "(value" << value << ")";
-        showBanner(QStringLiteral("Learned: %1").arg(midi::kindName(kind).toUpper()), "info", {}, {}, 4000, "learn");
+        showBanner(QStringLiteral("Learned: %1").arg(midi::kindName(kind).toUpper() + (learningDeck_ < 0 ? QString() : QStringLiteral(" %1").arg(learningDeck_ + 1))),
+                   "info", {}, {}, 4000, "learn");
         if (settings_) settings_->refresh();
     }, Qt::QueuedConnection);
 }
 
-void MainWindow::learn(midi::Kind kind) {
+void MainWindow::learn(midi::Kind kind, int deck) {
     if (!midi_) return;
     learning_ = kind;
+    learningDeck_ = deck;
     midi_->setLearning(true);
     showBanner(QStringLiteral("%1 the controller's %2 now").arg(kind == midi::Kind::Browse ? QStringLiteral("Turn") : QStringLiteral("Press"),
-                                                                 midi::kindName(kind).toUpper()),
+                                                                 midi::kindName(kind).toUpper() + (deck < 0 ? QString() : QStringLiteral(" %1").arg(deck + 1))),
                "info", QStringLiteral("CANCEL"), [this] {
                    learning_.reset();
                    if (midi_) midi_->setLearning(false);
@@ -566,7 +608,6 @@ QString MainWindow::learnedSummary() const {
 }
 
 void MainWindow::onController(midi::Kind kind, int value, int deck) {
-    Q_UNUSED(deck);
     const Settings &s = session_->settings;
     if (kind == midi::Kind::SamplerZoom) {
         if (s.flag("sampler_zoom")) {
@@ -596,9 +637,9 @@ void MainWindow::onController(midi::Kind kind, int value, int deck) {
         browser_->step(value);
     } else if (kind == midi::Kind::Press) {
         if (browser_->showsList()) browser_->enter();
-        else browser_->loadHighlighted();
+        else browser_->loadHighlighted(deck);
     } else if (kind == midi::Kind::Load) {
-        browser_->loadHighlighted();
+        browser_->loadHighlighted(deck);
     } else if (kind == midi::Kind::Back && !browser_->goBack()) {
         toggleBrowser();
     }
@@ -607,7 +648,9 @@ void MainWindow::onController(midi::Kind kind, int value, int deck) {
 void MainWindow::syncLoadTargets() {
     std::map<int, QString> loaded;
     for (int i = 0; i < 4; ++i) loaded[i] = session_->deck(i).meta.id;
-    browser_->setDecks(loaded, session_->loadUnavailable());
+    std::set<int> playing;
+    for (int i = 0; i < 4; ++i) if (session_->playing(i)) playing.insert(i);
+    browser_->setDecks(loaded, session_->loadUnavailable(), session_->order(), playing);
 }
 
 QString MainWindow::controllerSummary() const {
@@ -631,6 +674,12 @@ void MainWindow::watch() {
     // Back in front after djay took the screen to load a track.
     if (t < reclaimUntil_ && !isActiveWindow() && !djayShown_) comeBack();
     const uint32_t pid = host::djayPid();
+    if (!pid && djayShown_) {   // djay was closed from its own window: nothing to stand in front of
+        djayShown_ = false;
+        showBackButton(false);
+        comeBack();
+        syncNav();
+    }
     // djay started with Wave, once, a moment after Wave is up.
     if (!pid && session_->settings.flag("start_djay") && djayStartedAt_ == 0 && t - startedAt_ > 2 && host::djayInstalled()) {
         djayStartedAt_ = t;
@@ -677,6 +726,7 @@ void MainWindow::setView(const QString &key, const QVariant &value) {
     if (key == "dim") static_cast<Dimmer *>(dimmer_)->refresh();
     if (key == "always_on_top") setOnTop(value.toBool());
     if (key == "midi_force" && midi_) midi_->setForce(value.toBool());
+    if (key == "waveform_source" || key == "waveform_colours") session_->refreshWaveforms();
     if (key == "key_notation") {
         setKeyNotation(value.toString());
         for (QWidget *w : browser_->findChildren<QWidget *>()) w->update();
@@ -858,6 +908,7 @@ void MainWindow::changeEvent(QEvent *e) {
     if (e->type() == QEvent::ActivationChange && isActiveWindow()) {
         steppedBack_ = false;
         if (djayShown_) { djayShown_ = false; syncNav(); }
+        showBackButton(false);
         setOnTop(session_->settings.flag("always_on_top"));
     }
     if (e->type() == QEvent::WindowStateChange) {

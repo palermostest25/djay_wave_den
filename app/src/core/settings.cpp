@@ -30,8 +30,9 @@ const std::map<QString, QVariant> &viewDefaults() {
         {"osc_offset_ms", 0},         // the waveforms ahead (+) or behind (-) djay's reported playhead, for audio latency
         {"start_djay", true},         // Wave starts djay when it isn't running
         {"segments", true},           // djay's song structure (Intro, Drop...) on each deck
-        {"capture_waveform", false},  // draw djay's own waveform, copied from its window, instead of Wave's
-        {"capture_rects", "0,0.12,0.5,0.1;0.5,0.12,0.5,0.1;;"},  // per deck: left,top,width,height as fractions of djay's window
+        {"waveform_source", "djay"},  // djay: its own waveform, read from inside it; wave: Wave's analysis; screen: copied
+        {"waveform_colours", "sections"},  // sections: djay's colour for each part of the song; rgb: by frequency
+        {"capture_rects", "0,0.203,0.362,0.094;0.58,0.203,0.362,0.094;0,0.497,0.362,0.094;0.58,0.497,0.362,0.094"},  // djay's four-deck strips: left,top,width,height of its window, per deck
         {"live_level", true},         // streamed tracks: the level heard, drawn as they play
         {"midi_force", false},        // open the controller even where Windows doesn't share it (takes it from djay)
     };

@@ -52,6 +52,9 @@ public:
     void setLearned(const QJsonArray &learned);
     void setLearning(bool on) { learning_ = on; }  // every message reported (heard), none acted on
     void setForce(bool on) { force_ = on; }        // open the controller even where Windows doesn't share it
+    // For trying controller buttons with no controller: raw MIDI sent to the local socket "djay_wave_virtual_midi" is
+    // decoded with ``mapFile`` (a Rekordbox .midi.csv) as a controller's would be. Only on when asked for.
+    bool listenVirtual(const QString &mapFile);
 
 signals:
     // Browse/Zoom: ``value`` steps (+ clockwise); SamplerZoom: the knob 0-127; others: a press.
@@ -73,6 +76,8 @@ private:
     mutable std::mutex lock_;
     std::map<quintptr, std::pair<QString, Table>> devices_;
     Table learned_;
+    Table virtual_;   // the virtual controller's map
+    static constexpr quintptr kVirtualPort = ~quintptr(0);
     QStringList inputs_;
     QString status_;
     QThread *thread_ = nullptr;

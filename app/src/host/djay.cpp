@@ -57,6 +57,26 @@ QString djayVersion() {
 #endif
 }
 
+#ifdef Q_OS_WIN
+namespace {
+// djay's own window. Windows' app activation starts a stopped djay but does not bring a running one forward.
+void bringForward(uint32_t pid) {
+    struct Find { DWORD pid; HWND window; } find{pid, nullptr};
+    EnumWindows([](HWND h, LPARAM p) -> BOOL {
+        auto *f = reinterpret_cast<Find *>(p);
+        DWORD owner = 0;
+        GetWindowThreadProcessId(h, &owner);
+        if (owner != f->pid || !IsWindowVisible(h) || GetWindow(h, GW_OWNER) || !GetWindowTextLengthW(h)) return TRUE;
+        f->window = h;
+        return FALSE;
+    }, reinterpret_cast<LPARAM>(&find));
+    if (!find.window) return;
+    if (IsIconic(find.window)) ShowWindowAsync(find.window, SW_RESTORE);
+    reclaimForeground(quintptr(find.window));
+}
+}  // namespace
+#endif
+
 QString openInDjay(const QString &file) {
     if (!file.isEmpty() && !QFileInfo(file).isFile()) return QStringLiteral("The file isn't there: %1").arg(QDir::toNativeSeparators(file));
 #ifdef Q_OS_WIN
@@ -77,6 +97,8 @@ QString openInDjay(const QString &file) {
         error = QStringLiteral("Windows' app activation isn't available (0x%1)").arg(quint32(hr), 8, 16, QChar('0'));
     }
     if (SUCCEEDED(co)) CoUninitialize();
+    if (file.isEmpty())
+        if (const uint32_t pid = djayPid()) bringForward(pid);
     return error;
 #elif defined(Q_OS_MACOS)
     QStringList args{QStringLiteral("-a"), QStringLiteral("djay Pro")};

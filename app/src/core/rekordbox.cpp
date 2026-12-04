@@ -2,6 +2,7 @@
 
 #include "core/djaymeta.h"
 
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -112,21 +113,37 @@ QString joinedPath(const QString &root, QString relative) {
     return QDir(root).filePath(relative);
 }
 
-QStringList stickLibraries() {
+QStringList driveRoots() {
+    QStringList roots;
+#ifdef Q_OS_WIN
+    // The drive letters themselves: asking Qt for every mounted volume took 21 seconds on the owner's PC.
+    const DWORD letters = GetLogicalDrives();
+    for (int i = 0; i < 26; ++i) {
+        if (!(letters & (1u << i))) continue;
+        const wchar_t root[] = {wchar_t(L'A' + i), L':', L'\\', 0};
+        const UINT type = GetDriveTypeW(root);
+        if (type == DRIVE_REMOVABLE || type == DRIVE_FIXED) roots << QDir::fromNativeSeparators(QString::fromWCharArray(root));
+    }
+#else
     // Local drives only: a network share can take seconds to answer, or never.
     static const std::set<QString> network = {"smbfs", "nfs", "afpfs", "webdav", "cifs", "ftp", "macfuse", "osxfuse", "fuse"};
-    QStringList found;
     for (const QStorageInfo &volume : QStorageInfo::mountedVolumes()) {
         if (!volume.isValid() || !volume.isReady()) continue;
         const QString root = volume.rootPath();
-#ifdef Q_OS_WIN
-        if (GetDriveTypeW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(root).utf16())) == DRIVE_REMOTE) continue;
-#else
         if (network.count(QString::fromUtf8(volume.fileSystemType()).toLower()) || root == "/" || root.startsWith("/System/")) continue;
 #ifdef Q_OS_MACOS
         if (QFileInfo(root).absolutePath() != QLatin1String("/Volumes")) continue;
 #endif
+        roots << root;
+    }
 #endif
+    return roots;
+}
+
+QStringList stickLibraries() {
+    QStringList found;
+    if (qEnvironmentVariableIsSet("DJAY_WAVE_NO_STICKS")) return found;  // tests: not this computer's own USB sticks
+    for (const QString &root : driveRoots()) {
         const QString path = QDir(root).filePath("PIONEER/rekordbox/exportLibrary.db");
         if (QFileInfo(path).isFile()) found << path;
     }
@@ -144,6 +161,7 @@ QString volumeName(const QString &root) {
 void readOne(sqlite3 *db, bool device, const QString &root, const QString &prefix, const QString &title, RekordboxContent *out) {
     std::map<QString, QString> idOf;   // this source's content id -> the track's id in the browser
     std::vector<QString> everyTrack;
+    std::set<QString> listed;   // the same song twice on a source (same title, artist and length) is one row
     const QString sql = device
         ? QStringLiteral("SELECT c.content_id,c.title,coalesce(a.name,''),coalesce(c.bpmx100,0)/100.0,coalesce(%1,''),"
                          "CASE WHEN coalesce(c.length,0)>36000 THEN c.length/1000.0 ELSE coalesce(c.length,0) END,c.path "
@@ -154,6 +172,7 @@ void readOne(sqlite3 *db, bool device, const QString &root, const QString &prefi
                          "FROM djmdContent c LEFT JOIN djmdArtist a ON a.ID=c.ArtistID LEFT JOIN djmdKey k ON k.ID=c.KeyID "
                          "WHERE coalesce(c.rb_local_deleted,0)=0");
     Query q(db, sql);
+    std::set<QString> unread;  // key names Wave couldn't make sense of, for the log
     while (q.next()) {
         const QString title = q.text(1);
         if (title.isEmpty() || title.startsWith(QLatin1String("$A"))) continue;   // streamed: its metadata is encrypted, and it has no file
@@ -162,15 +181,19 @@ void readOne(sqlite3 *db, bool device, const QString &root, const QString &prefi
         t.artist = q.text(2);
         t.bpm = q.real(3);
         t.key = keyIndexFromName(q.text(4));
+        if (t.key < 0 && unread.size() < 6) unread.insert(q.text(4));
         t.duration = q.real(5);
         t.path = device ? joinedPath(root, q.text(6)) : QDir::fromNativeSeparators(q.text(6));
         if (t.path.isEmpty()) continue;
         t.id = djayTitleId(t.title, t.artist, t.duration);
         t.uri = QUrl::fromLocalFile(t.path).toString();
         idOf[q.text(0)] = t.id;
-        everyTrack.push_back(t.id);
+        if (listed.insert(t.id).second) everyTrack.push_back(t.id);
         out->tracks.emplace(t.id, t);
     }
+    unread.erase(QString());
+    unread.erase(QString());
+    if (!unread.empty()) qInfo().noquote() << title << ": keys not read, for example" << QStringList(unread.begin(), unread.end()).join(" | ");
     const QString folder = prefix + QStringLiteral("root");
     out->playlists.push_back({folder, title, {}, true, {}});
     out->playlists.push_back({prefix + QStringLiteral("all"), QStringLiteral("All tracks"), folder, false, everyTrack});
@@ -221,6 +244,9 @@ namespace {
 bool parseKey(QString n, int *pitchClass, bool *minor) {
     n = n.trimmed();
     if (n.isEmpty()) return false;
+    // "Amin" and "Fmaj" too, as some tag editors write them into a collection
+    if (n.endsWith(QLatin1String("maj"))) n.chop(3);
+    else if (n.endsWith(QLatin1String("min"))) n.chop(2);
     *minor = n.endsWith('m');
     if (*minor) n.chop(1);
     static const std::map<QString, int> pitch = {{"C", 0}, {"C#", 1}, {"Db", 1}, {"D", 2}, {"D#", 3}, {"Eb", 3}, {"E", 4}, {"F", 5}, {"F#", 6}, {"Gb", 6},
@@ -233,6 +259,9 @@ bool parseKey(QString n, int *pitchClass, bool *minor) {
 }  // namespace
 
 int keyIndexFromName(const QString &name) {
+    // Rekordbox can write keys the Camelot way (8A, 11B), as this DJ's stick does.
+    for (int i = 0; i < 24; ++i)
+        if (name.trimmed().compare(djayKeyCamelot(i), Qt::CaseInsensitive) == 0) return i;
     int wanted = 0;
     bool wantMinor = false;
     if (!parseKey(name, &wanted, &wantMinor)) return -1;

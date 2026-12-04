@@ -8,6 +8,7 @@ namespace {
 
 QMutex lock;
 QString chosen = QStringLiteral("djay");
+int djays = 1;  // djay's own way of writing keys
 
 // The wheel: number n, minor (A) and major (B), as Rekordbox spells them in Classic.
 const char *const kMinor[12] = {"Abm", "Ebm", "Bbm", "Fm", "Cm", "Gm", "Dm", "Am", "Em", "Bm", "F#m", "Dbm"};
@@ -34,6 +35,11 @@ void setKeyNotation(const QString &notation) {
     chosen = notation.isEmpty() ? QStringLiteral("djay") : notation;
 }
 
+void setDjayKeyFormat(int format) {
+    QMutexLocker l(&lock);
+    djays = format;
+}
+
 QString keyNotation() {
     QMutexLocker l(&lock);
     return chosen;
@@ -42,7 +48,12 @@ QString keyNotation() {
 QString keyText(const QString &key) { return keyText(key, keyNotation()); }
 
 QString keyText(const QString &key, const QString &notation) {
-    if (notation != QLatin1String("alphanumeric") && notation != QLatin1String("classic")) return key;
+    int format = -1;  // as djay writes it
+    if (notation != QLatin1String("alphanumeric") && notation != QLatin1String("classic")) {
+        QMutexLocker l(&lock);
+        format = djays;
+        if (format != 0 && format != 2 && format != 3) return key;
+    }
     const QString k = key.trimmed();
     int number = 0;
     bool minor = false;
@@ -59,7 +70,12 @@ QString keyText(const QString &key, const QString &notation) {
     } else {
         return key;
     }
-    if (notation == QLatin1String("alphanumeric")) return QStringLiteral("%1%2").arg(number).arg(minor ? 'A' : 'B');
+    if (format == 0) {  // the wheel's major name, spelt as djay spells it
+        const QString name = QString::fromLatin1(kMajor[number - 1]);
+        return name == QLatin1String("F#") ? QStringLiteral("Gb") : name;
+    }
+    if (format == 2) return QStringLiteral("%1%2").arg((number + 4) % 12 + 1).arg(minor ? 'm' : 'd');
+    if (format == 3 || notation == QLatin1String("alphanumeric")) return QStringLiteral("%1%2").arg(number).arg(minor ? 'A' : 'B');
     return QString::fromLatin1(minor ? kMinor[number - 1] : kMajor[number - 1]);
 }
 
