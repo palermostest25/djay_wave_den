@@ -19,11 +19,23 @@ static std::string readLine() {
     }
 }
 
-// the freshest state: drain what is queued, return the last full line
+// a reader thread keeps the newest line, as Wave's own client will
+static std::string g_latest;
+static CRITICAL_SECTION g_lock;
+static DWORD WINAPI reader(void *) {
+    for (;;) {
+        std::string l = readLine();
+        if (l.empty()) return 0;
+        EnterCriticalSection(&g_lock);
+        g_latest = l;
+        LeaveCriticalSection(&g_lock);
+    }
+}
 static std::string latest() {
-    std::string last;
-    for (int i = 0; i < 3; ++i) last = readLine();
-    return last;
+    EnterCriticalSection(&g_lock);
+    std::string l = g_latest;
+    LeaveCriticalSection(&g_lock);
+    return l;
 }
 
 static std::string deckOf(const std::string &line, int n) {
@@ -63,6 +75,9 @@ int main(int argc, char **argv) {
     }
     std::printf("pipes: state %p cmd %p (error %lu)\n", g_state, g_cmd, GetLastError());
     if (g_state == INVALID_HANDLE_VALUE || g_cmd == INVALID_HANDLE_VALUE) return 1;
+    InitializeCriticalSection(&g_lock);
+    CreateThread(nullptr, 0, reader, nullptr, 0, nullptr);
+    Sleep(500);
     show("initial deck 2", 2);
     show("initial deck 3", 3);
     send("pause 2"); show("paused", 2);
