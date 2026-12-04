@@ -263,8 +263,18 @@ void direct(void *) {
     send<void>(t, "setStartPosition:tripsMuteUntilCue:", 5.0f, 0); Sleep(700); pads("   setStartPosition 5.0", t);
     send<void>(t, "setSyncMode:", 1); Sleep(700); pads("   setSyncMode:1", t);
     send<void>(t, "setSyncMode:", 0); Sleep(700); pads("   setSyncMode:0", t);
-    send<void>(t, "setLooping:", 1); Sleep(700); pads("   setLooping:1", t);
-    send<void>(t, "setLooping:", 0); Sleep(700); pads("   setLooping:0", t);
+    for (float beats : {4.0f, 1.0f}) {
+        Id bi = send<Id>(cls("BeatInterval"), "withFloat:", beats);
+        say("   BeatInterval %p (%s)", bi, nameOf(bi));
+        send<void>(t, "setAutoLoopBeatInterval:", bi); Sleep(900); pads("   setAutoLoopBeatInterval", t);
+        send<void>(t, "setLooping:", 1); Sleep(900); pads("   setLooping:1", t);
+        send<void>(t, "setLooping:", 0); Sleep(900); pads("   setLooping:0", t);
+        send<void>(t, "setAutoLoopBeatInterval:", send<Id>(cls("BeatInterval"), "none")); Sleep(500);
+    }
+    for (long long b = 1; b <= 2; ++b) {
+        send<void>(t, "setPitchPlayButton:pressed:", b, 1); Sleep(300); pads("   pitchPlay down", t);
+        send<void>(t, "setPitchPlayButton:pressed:", b, 0); Sleep(500); pads("   pitchPlay up", t);
+    }
     send<void>(t, "setIsPlaying:", 1);
     Id track = send<Id>(t, "songTrack");
     say("   deck 2 track %p (%s) name '%s'", track, nameOf(track), track ? utf8(send<Id>(track, "name")) : "");
