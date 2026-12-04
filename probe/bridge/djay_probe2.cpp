@@ -253,6 +253,80 @@ void libraryResult(void *) {
     say("    analysis data %p (%s)", data, nameOf(data));
 }
 
+
+void direct(void *) {
+    Id t = g_turntable[1];
+    say("-- direct Turntable calls on thread %lu", GetCurrentThreadId());
+    pads("   start", t);
+    send<void>(t, "setIsPlaying:", 0); Sleep(700); pads("   setIsPlaying:0", t);
+    send<void>(t, "setIsPlaying:", 1); Sleep(700); pads("   setIsPlaying:1", t);
+    send<void>(t, "setStartPosition:tripsMuteUntilCue:", 5.0f, 0); Sleep(700); pads("   setStartPosition 5.0", t);
+    send<void>(t, "setSyncMode:", 1); Sleep(700); pads("   setSyncMode:1", t);
+    send<void>(t, "setSyncMode:", 0); Sleep(700); pads("   setSyncMode:0", t);
+    send<void>(t, "setLooping:", 1); Sleep(700); pads("   setLooping:1", t);
+    send<void>(t, "setLooping:", 0); Sleep(700); pads("   setLooping:0", t);
+    send<void>(t, "setIsPlaying:", 1);
+    Id track = send<Id>(t, "songTrack");
+    say("   deck 2 track %p (%s) name '%s'", track, nameOf(track), track ? utf8(send<Id>(track, "name")) : "");
+    for (const char *p : {"URL", "fileURL", "path", "mediaObjectAnalysisDataURL", "mediaObjectAnalysisData", "analysisURL"}) {
+        say("   track responds %s: %d", p, can(track, p));
+        if (can(track, p)) { Id v = send<Id>(track, p); say("      -> %p (%s) %s", v, nameOf(v), v && can(v, "description") ? utf8(send<Id>(v, "description")) : ""); }
+    }
+}
+
+void promise(void *) {
+    Id lib = send<Id>(cls("ALCMediaLibrary"), "sharedLibrary");
+    Id url = send<Id>(cls("NSURL"), "URLWithString:", str("file:///C:%5CUsers%5Crunneradmin%5CMusic%5CWave%20Probe%20128.wav"));
+    Id p = send<Id>(lib, "mediaObjectForURI:", url);
+    say("promise %p (%s)", p, nameOf(p));
+    dumpClass("PMKPromise", "");
+    for (const char *s : {"value", "result", "isFulfilled", "isPending", "isResolved", "isRejected", "error"}) say("   promise responds %s: %d", s, can(p, s));
+    Sleep(1500);
+    Id v = can(p, "value") ? send<Id>(p, "value") : nullptr;
+    say("   value %p (%s)", v, nameOf(v));
+    Id r = can(p, "result") ? send<Id>(p, "result") : nullptr;
+    say("   result %p (%s)", r, nameOf(r));
+}
+
+void trackForUrl(void *) {
+    Id url = send<Id>(cls("NSURL"), "fileURLWithPath:", str("C:\\Users\\runneradmin\\Music\\Wave Probe 128.wav"));
+    say("file url %p %s", url, utf8(send<Id>(url, "absoluteString")));
+    for (const char *k : {"ARTrack", "ARFileTrack"}) {
+        Id c = cls(k);
+        say("%s class %p responds trackForURL: %d", k, c, can(c, "trackForURL:"));
+        if (!can(c, "trackForURL:")) continue;
+        Id track = send<Id>(c, "trackForURL:", url);
+        say("   track %p (%s) name '%s'", track, nameOf(track), track ? utf8(send<Id>(track, "name")) : "");
+        if (!track) continue;
+        Id loader = send<Id>(cls("ARSongLoader"), "sharedInstance");
+        say("   loadTrack -> %d", send<int>(loader, "loadTrack:onTurntable:undoable:userInfo:", track, g_turntable[2], 0, static_cast<Id>(nullptr)));
+        break;
+    }
+}
+
+void analysisFiles(void *) {
+    Id t = g_turntable[1];
+    Id track = send<Id>(t, "songTrack");
+    Id url = track && can(track, "URL") ? send<Id>(track, "URL") : nullptr;
+    Id path = url ? send<Id>(url, "path") : nullptr;
+    say("analysis for path '%s'", utf8(path));
+    Id mgr = nullptr;
+    for (const char *s : {"sharedInstance", "sharedManager", "defaultManager", "shared"}) {
+        Id c = cls("ATCAnalysisFileManager");
+        say("   ATCAnalysisFileManager responds %s: %d", s, can(c, s));
+        if (can(c, s)) { mgr = send<Id>(c, s); break; }
+    }
+    if (!mgr) { mgr = send<Id>(send<Id>(cls("ATCAnalysisFileManager"), "alloc"), "init"); say("   alloc/init %p", mgr); }
+    say("   manager %p base dir '%s'", mgr, utf8(send<Id>(mgr, "baseAnalysisDirectory")));
+    if (!path) return;
+    Id err = nullptr;
+    Id folder = send<Id>(mgr, "analysisFolderPathForTrackPath:error:", path, &err);
+    say("   folder '%s'", utf8(folder));
+    Id a = send<Id>(mgr, "loadAnalysisForTrackPath:error:", path, &err);
+    say("   loaded %p (%s)", a, nameOf(a));
+    if (a) dumpClass(nameOf(a), "");
+}
+
 DWORD WINAPI worker(void *) {
     wchar_t buf[MAX_PATH];
     const DWORD n = GetEnvironmentVariableW(L"DJW_OUT", buf, MAX_PATH);
@@ -279,15 +353,15 @@ DWORD WINAPI worker(void *) {
         say("main window %p thread %lu subclassed (old proc %p, error %lu)", static_cast<void *>(g_main), g_mainThread, reinterpret_cast<void *>(g_oldProc), GetLastError());
     }
     say("PLAYING-NOW");
-    say("== button actions from the worker thread");
-    guarded("buttons (worker)", buttons, nullptr);
-    say("== button actions on the main thread");
-    onMain(buttons);
-    guarded("turntable buttons (worker)", buttonsViaTurntable, nullptr);
-    say("== the media library on the main thread (not waiting there)");
-    onMain(library);
-    Sleep(8000);
+    guarded("direct (worker)", direct, nullptr);
+    onMain(direct);
+    Sleep(3000);
+    onMain(promise);
+    Sleep(2000);
+    onMain(trackForUrl);
+    Sleep(6000);
     guarded("library result", libraryResult, nullptr);
+    guarded("analysis files", analysisFiles, nullptr);
     Sleep(2000);
     say("done");
     std::fclose(g_log);
