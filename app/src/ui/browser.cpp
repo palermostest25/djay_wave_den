@@ -1,5 +1,7 @@
 #include "ui/browser.h"
 
+#include "core/rekordbox.h"
+
 #include "app/gig.h"
 #include "core/clock.h"
 #include "core/keys.h"
@@ -647,7 +649,7 @@ void BrowserPage::reload() {
         reading_ = false;
         snapshot_ = watcher->result();
         if (!snapshot_->error.isEmpty()) message_->setText(snapshot_->error);
-        else message_->setText(QStringLiteral("%1 tracks in djay's library").arg(QLocale().toString(int(snapshot_->tracks.size()))));
+        else message_->setText(QStringLiteral("%1 tracks in djay, Rekordbox and on USB").arg(QLocale().toString(int(snapshot_->tracks.size()))));
         refreshView();
     });
     watcher->setFuture(QtConcurrent::run(&worker_, [library]() -> std::shared_ptr<const LibrarySnapshot> {
@@ -655,20 +657,22 @@ void BrowserPage::reload() {
         QString error;
         if (!*library) {
             const QString file = djayLibraryFile();
-            if (file.isEmpty()) {
-                s->error = QStringLiteral("djay's library wasn't found in %1").arg(QDir::toNativeSeparators(djayLibraryFolder()));
-                return s;
-            }
-            *library = DjayLibrary::open(file, &error);
+            if (!file.isEmpty()) *library = DjayLibrary::open(file, &error);
         }
-        if (!*library || !(*library)->refresh(&error)) {
-            s->error = error.isEmpty() ? QStringLiteral("djay's library can't be read") : error;
-            library->reset();  // opened afresh next time
-            return s;
+        if (*library && !(*library)->refresh(&error)) library->reset();  // opened afresh next time
+        if (*library) {
+            s->tracks = (*library)->tracks();
+            s->playlists = (*library)->playlists();
+            s->history = (*library)->history();
         }
-        s->tracks = (*library)->tracks();
-        s->playlists = (*library)->playlists();
-        s->history = (*library)->history();
+        // Rekordbox's collection and any USB stick, beside djay's own.
+        RekordboxContent rb = readRekordbox();
+        for (auto &[id, t] : rb.tracks) s->tracks.emplace(id, t);
+        s->playlists.insert(s->playlists.end(), rb.playlists.begin(), rb.playlists.end());
+        if (s->tracks.empty()) {
+            s->error = !rb.error.isEmpty() ? rb.error
+                       : error.isEmpty() ? QStringLiteral("No library found: djay's is in %1").arg(QDir::toNativeSeparators(djayLibraryFolder())) : error;
+        }
         return s;
     }));
 }

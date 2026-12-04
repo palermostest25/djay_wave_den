@@ -1,4 +1,5 @@
 #include "app/session.h"
+#include "host/capture.h"
 
 #include "core/analyse.h"
 #include "core/clock.h"
@@ -108,6 +109,9 @@ Session::Session(const QString &path, bool demo, QObject *parent)
         });
         bridge_->start();
     }
+    captureTimer_.setInterval(40);
+    connect(&captureTimer_, &QTimer::timeout, this, &Session::capture);
+    captureTimer_.start();
     pollTimer_.setInterval(100);
     connect(&pollTimer_, &QTimer::timeout, this, &Session::poll);
     pollTimer_.start();
@@ -220,6 +224,47 @@ std::vector<int> Session::decksWithoutSong() const {
 }
 
 void Session::feed(const QByteArray &packet, double when) { receive(packet, when); }
+
+const QImage *Session::captured(int deck) const {
+    if (!settings.flag("capture_waveform")) return nullptr;
+    const QImage &image = captured_[size_t(deck)];
+    return image.isNull() ? nullptr : &image;
+}
+
+// A picture of djay's window, cut into each deck's waveform strip. Taken off the interface's thread: asking Windows
+// to draw another app's window can take a moment.
+void Session::capture() {
+    if (!settings.flag("capture_waveform")) {
+        if (!captureFull_.isNull()) { captureFull_ = QImage(); captured_ = {}; }
+        return;
+    }
+    if (grabbing_.exchange(true)) return;
+    auto *watcher = new QFutureWatcher<std::pair<QImage, QString>>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher] {
+        watcher->deleteLater();
+        auto [image, why] = watcher->result();
+        grabbing_ = false;
+        captureProblem_ = why;
+        captureFull_ = image;
+        const QStringList rects = settings.text("capture_rects").split(';');
+        for (int i = 0; i < 4; ++i) {
+            captured_[size_t(i)] = QImage();
+            if (image.isNull() || i >= rects.size()) continue;
+            const QStringList v = rects[i].split(',');
+            if (v.size() != 4) continue;
+            const QRect r(int(v[0].toDouble() * image.width()), int(v[1].toDouble() * image.height()),
+                          int(v[2].toDouble() * image.width()), int(v[3].toDouble() * image.height()));
+            const QRect clipped = r.intersected(image.rect());
+            if (clipped.width() > 4 && clipped.height() > 4) captured_[size_t(i)] = image.copy(clipped);
+        }
+        emit changed();
+    });
+    watcher->setFuture(QtConcurrent::run([] {
+        QString why;
+        QImage image = host::grabDjayWindow(&why);
+        return std::pair<QImage, QString>(image, why);
+    }));
+}
 
 // djay's decks as the bridge reports them, turned into the messages djay's OSC would have sent: the rest of Wave
 // does not care which of the two it is listening to.

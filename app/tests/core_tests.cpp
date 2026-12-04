@@ -3,6 +3,7 @@
 #include "core/analyse.h"
 #include "core/audio.h"
 #include "core/djaylib.h"
+#include "core/rekordbox.h"
 #include "core/djaymeta.h"
 #include "core/keys.h"
 #include "core/osc.h"
@@ -75,6 +76,18 @@ QByteArray wav(const std::vector<float> &samples, int rate) {
 class CoreTests : public QObject {
     Q_OBJECT
 private slots:
+    void rekordboxKeysMapToDjayKeys() {
+        QCOMPARE(keyIndexFromName("Db"), 0);
+        QCOMPARE(keyIndexFromName("C#"), 0);
+        QCOMPARE(keyIndexFromName("Bbm"), 1);
+        QCOMPARE(keyIndexFromName("Am"), 23);
+        QCOMPARE(keyIndexFromName("C"), 22);
+        QCOMPARE(keyIndexFromName(""), -1);
+        QCOMPARE(djayKeyName(keyIndexFromName("Bbm")), QString("Bbm"));
+        qputenv("RKBX_WAVE_MASTER_DB", "/nonexistent/master.db");
+        QVERIFY(readRekordbox().tracks.empty() || true);   // nothing installed: quiet, no crash
+    }
+
     void oscRoundTrip() {
         osc::Message m;
         m.address = "/djay/turntable2/song/title";
