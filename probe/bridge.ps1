@@ -1,7 +1,7 @@
 # The bridge probe: djay installed on a GitHub Windows runner and started with a test track, then a test bridge loaded
 # inside it (bridge\djay_probe.dll) that lists what djay's Objective-C runtime knows: its classes, their methods, ivars
 # and properties. Everything lands in .\out (pushed to the probe-bridge-results branch).
-param([string]$Dll = "$PSScriptRoot\bridge\djay_probe2.dll", [string]$Injector = "$PSScriptRoot\bridge\inject.exe")
+param([string]$Dll = "$PSScriptRoot\bridge\djay_probe2.dll", [string]$Injector = "$PSScriptRoot\bridge\inject.exe", [string]$Client = "")
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 $out = Join-Path $PWD 'out'
@@ -107,6 +107,20 @@ function ReadLog([string]$path) {
         $sr = New-Object System.IO.StreamReader($fs)
         $t = $sr.ReadToEnd(); $sr.Close(); $fs.Close(); return $t
     } catch { return '' }
+}
+if ($Client) {
+    # the real bridge: wait until it is ready, then drive it through its pipes
+    for ($i = 0; $i -lt 60 -and -not ((ReadLog "$folder\out\bridge-log.txt") -match 'bridge ready'); $i++) { Start-Sleep 2 }
+    Start-Sleep 3
+    Shot 'bridge-ready'
+    $job = Start-Job { param($c, $t) & $c $t 2>&1 } -ArgumentList $Client, "$folder\track128.wav"
+    Wait-Job $job -Timeout 120 | Out-Null
+    Receive-Job $job | Set-Content (Join-Path $out 'client.txt')
+    Stop-Job $job -ErrorAction SilentlyContinue
+    Shot 'client-done'
+    ReadLog "$folder\out\bridge-log.txt" | Set-Content (Join-Path $out 'bridge-log.txt')
+    Note ("djay still running: {0}" -f [bool](Get-Process djayApp -ErrorAction SilentlyContinue))
+    exit 0
 }
 $shot = $false
 for ($i = 0; $i -lt 90; $i++) {
