@@ -1,7 +1,7 @@
 # The bridge probe: djay installed on a GitHub Windows runner and started with a test track, then a test bridge loaded
 # inside it (bridge\djay_probe.dll) that lists what djay's Objective-C runtime knows: its classes, their methods, ivars
 # and properties. Everything lands in .\out (pushed to the probe-bridge-results branch).
-param([string]$Dll = "$PSScriptRoot\bridge\djay_probe.dll", [string]$Injector = "$PSScriptRoot\bridge\inject.exe")
+param([string]$Dll = "$PSScriptRoot\bridge\djay_probe2.dll", [string]$Injector = "$PSScriptRoot\bridge\inject.exe")
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 $out = Join-Path $PWD 'out'
@@ -83,13 +83,29 @@ Shot 'started'
 # 3. The bridge: its folder and the output folder readable (and writable) by an app package, then loaded inside djay
 $folder = 'C:\djw'
 New-Item -ItemType Directory -Force "$folder\out" | Out-Null
-Copy-Item $Dll "$folder\djay_probe.dll"
+Copy-Item $Dll "$folder\djay_probe2.dll"
+Copy-Item (Join-Path $env:USERPROFILE 'Music\Wave Probe 128.wav') "$folder\track128.wav"
+[Environment]::SetEnvironmentVariable('DJW_OUT', "$folder\out", 'Machine')
+[Environment]::SetEnvironmentVariable('DJW_TRACK', "$folder\track128.wav", 'Machine')
 & icacls $folder /grant '*S-1-15-2-1:(OI)(CI)(F)' /T | Out-Null
 & icacls $folder /grant 'Everyone:(OI)(CI)(F)' /T | Out-Null
-$r = & $Injector $p.Id "$folder\djay_probe.dll" 2>&1
+# the bridge reads these from djay's own environment: djay is restarted with them set
+Get-Process djayApp -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Sleep 3
+$env:DJW_OUT = "$folder\out"; $env:DJW_TRACK = "$folder\track128.wav"
+Note ([Input]::Launch($aumid, "`"$track`""))
+for ($i = 0; $i -lt 40 -and -not (Djay); $i++) { Start-Sleep 2 }
+Start-Sleep 15
+$p = Djay
+[Input]::ShowWindow($p.MainWindowHandle, 3) | Out-Null
+Start-Sleep 3
+$r = & $Injector $p.Id "$folder\djay_probe2.dll" 2>&1
 $r | ForEach-Object { Note "inject: $_" }
-for ($i = 0; $i -lt 60; $i++) {
-    if ((Test-Path "$folder\out\bridge-log.txt") -and (Select-String -Path "$folder\out\bridge-log.txt" -Pattern '^done|^classes' -Quiet)) { Start-Sleep 5; break }
+$shot = $false
+for ($i = 0; $i -lt 90; $i++) {
+    $log = "$folder\out\bridge-log.txt"
+    if ((Test-Path $log) -and -not $shot -and (Select-String -Path $log -Pattern 'PLAYING-NOW' -Quiet)) { Shot 'playing-deck2'; $shot = $true }
+    if ((Test-Path $log) -and (Select-String -Path $log -Pattern '^done' -Quiet)) { Start-Sleep 3; break }
     Start-Sleep 2
 }
 Note ("djay still running: {0}" -f [bool](Get-Process djayApp -ErrorAction SilentlyContinue))
