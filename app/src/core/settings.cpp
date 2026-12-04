@@ -31,7 +31,7 @@ const std::map<QString, QVariant> &viewDefaults() {
         {"start_djay", true},         // Wave starts djay when it isn't running
         {"segments", true},           // djay's song structure (Intro, Drop...) on each deck
         {"capture_waveform", false},  // draw djay's own waveform, copied from its window, instead of Wave's
-        {"capture_rects", "0,0.14,1,0.08;0,0.22,1,0.08;;"},  // per deck: left,top,width,height as fractions of djay's window
+        {"capture_rects", "0,0.12,0.5,0.1;0.5,0.12,0.5,0.1;;"},  // per deck: left,top,width,height as fractions of djay's window
         {"live_level", true},         // streamed tracks: the level heard, drawn as they play
         {"midi_force", false},        // open the controller even where Windows doesn't share it (takes it from djay)
     };
