@@ -30,6 +30,7 @@ jobs:
           cl /nologo /O2 /MT /EHsc /W3 /LD probe\bridge\djay_probe2.cpp /Fe:probe\bridge\djay_probe2.dll /link user32.lib || exit /b 1
           cl /nologo /O2 /MT /EHsc /W4 probe\bridge\inject.cpp /Fe:probe\bridge\inject.exe /link advapi32.lib || exit /b 1
           cl /nologo /O2 /MT /EHsc /W3 /LD native\djay_bridge\bridge.cpp /Fe:native\djay_bridge\djay_bridge.dll /link user32.lib || exit /b 1
+          cl /nologo /O2 /MT /EHsc /W3 native\djay_bridge\grab_test.cpp /Fe:native\djay_bridge\grab_test.exe /link user32.lib gdi32.lib || exit /b 1
           cl /nologo /O2 /MT /EHsc /W3 native\djay_bridge\test_client.cpp /Fe:native\djay_bridge\test_client.exe || exit /b 1
       - name: djay, then the bridge inside it
         shell: powershell

@@ -117,6 +117,7 @@ if ($Client) {
     Wait-Job $job -Timeout 120 | Out-Null
     Receive-Job $job | Set-Content (Join-Path $out 'client.txt')
     Stop-Job $job -ErrorAction SilentlyContinue
+    if (Test-Path "$PWD\native\djay_bridge\grab_test.exe") { & "$PWD\native\djay_bridge\grab_test.exe" (Join-Path $out 'grab') 2>&1 | Set-Content (Join-Path $out 'grab.txt') }
     Shot 'client-done'
     ReadLog "$folder\out\bridge-log.txt" | Set-Content (Join-Path $out 'bridge-log.txt')
     Note ("djay still running: {0}" -f [bool](Get-Process djayApp -ErrorAction SilentlyContinue))
