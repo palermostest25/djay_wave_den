@@ -252,6 +252,11 @@ void Canvas::drawDeck(QPainter &p, int idx, const QRectF &bounds) {
     }
     const double flagH = std::max(19.0, fontSize + 4);
     const QRectF signal(rail, bounds.top() + flagH + 3, std::max(1.0, bounds.width() - rail - 8), std::max(1.0, bounds.height() - 2 * flagH - 14));
+    if (const QImage *grab = session_->captured(idx)) {  // djay's own waveform, as djay draws it
+        p.drawImage(signal, *grab);
+        needsFrames_ = true;
+        return;
+    }
     const auto live = session_->position(idx);
     const auto preview = live ? session_->previewPosition(idx) : std::nullopt;
     const auto position = preview ? preview : live;

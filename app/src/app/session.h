@@ -12,6 +12,7 @@
 #include "host/bridge.h"
 
 #include <QFutureWatcher>
+#include <QImage>
 #include <QObject>
 #include <QThreadPool>
 #include <QTimer>
@@ -104,6 +105,11 @@ public:
     // Where the deck's file is, as djay's bridge reports it ("" otherwise).
     QString bridgePath(int deck) const { return pathHint_[size_t(deck)]; }
 
+    // djay's own waveform, copied from its window (Settings › DJAY): null when off or not yet pictured.
+    const QImage *captured(int deck) const;
+    const QImage &capturedWindow() const { return captureFull_; }
+    QString captureProblem() const { return captureProblem_; }
+
     // Feeds a packet as if djay sent it (tests, the demo feed).
     void feed(const QByteArray &packet, double when);
 
@@ -125,6 +131,12 @@ private:
     void setStatus(const QString &s);
 
     bool demo_ = false;
+    void capture();
+    QTimer captureTimer_;
+    std::atomic<bool> grabbing_{false};
+    QImage captureFull_;
+    std::array<QImage, 4> captured_;
+    QString captureProblem_;
     host::Bridge *bridge_ = nullptr;
     std::array<QString, 4> pathHint_;
     struct BridgeSong { QString name, artist, path; double duration = 0; bool loaded = false; double songBpm = 0; };
