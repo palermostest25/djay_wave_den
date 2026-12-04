@@ -223,6 +223,10 @@ int main(int argc, char **argv) {
         QTimer::singleShot(1200, &window, [&window] {
             window.firstRun();
         });
+    if (smokeTest && qEnvironmentVariableIsSet("WAVE_SMOKE_SIZE")) {  // for screenshots: "1920x1080"
+        const QStringList wh = qEnvironmentVariable("WAVE_SMOKE_SIZE").split('x');
+        if (wh.size() == 2) { window.showNormal(); window.setMinimumSize(0, 0); window.resize(wh[0].toInt(), wh[1].toInt()); }
+    }
     if (smokeTest)
         QTimer::singleShot(qEnvironmentVariableIntValue("WAVE_SMOKE_MS") > 0 ? qEnvironmentVariableIntValue("WAVE_SMOKE_MS") : 900, &window, [&window, &app, path = args.value(smoke)] {
             QDir().mkpath(QFileInfo(path).absolutePath());
