@@ -143,6 +143,7 @@ QString volumeName(const QString &root) {
 // One library's tracks and playlists, under ``prefix`` (ids are made unique per source) and a folder named ``title``.
 void readOne(sqlite3 *db, bool device, const QString &root, const QString &prefix, const QString &title, RekordboxContent *out) {
     std::map<QString, QString> idOf;   // this source's content id -> the track's id in the browser
+    std::vector<QString> everyTrack;
     const QString sql = device
         ? QStringLiteral("SELECT c.content_id,c.title,coalesce(a.name,''),coalesce(c.bpmx100,0)/100.0,coalesce(%1,''),"
                          "CASE WHEN coalesce(c.length,0)>36000 THEN c.length/1000.0 ELSE coalesce(c.length,0) END,c.path "
@@ -167,10 +168,12 @@ void readOne(sqlite3 *db, bool device, const QString &root, const QString &prefi
         t.id = djayTitleId(t.title, t.artist, t.duration);
         t.uri = QUrl::fromLocalFile(t.path).toString();
         idOf[q.text(0)] = t.id;
+        everyTrack.push_back(t.id);
         out->tracks.emplace(t.id, t);
     }
     const QString folder = prefix + QStringLiteral("root");
     out->playlists.push_back({folder, title, {}, true, {}});
+    out->playlists.push_back({prefix + QStringLiteral("all"), QStringLiteral("All tracks"), folder, false, everyTrack});
     const QString table = device ? "playlist" : "djmdPlaylist";
     const QString idC = device ? "playlist_id" : "ID", nameC = device ? "name" : "Name", parentC = device ? "playlist_id_parent" : "ParentID",
                   attrC = device ? "attribute" : "Attribute", seqC = device ? "sequenceNo" : "Seq";

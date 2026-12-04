@@ -40,7 +40,7 @@ struct LibrarySnapshot {
     std::map<QString, DjayTrack> tracks;
     std::vector<DjayPlaylist> playlists;
     std::vector<DjayHistory> history;
-    QString error;
+    QString error, summary;
 };
 
 struct Category {
@@ -305,6 +305,10 @@ protected:
             p.drawLine(QPointF(icon.left() + 13, c.y()), QPointF(icon.right(), c.y()));
             p.drawLine(QPointF(icon.right() - 4, c.y()), QPointF(icon.right() - 4, c.y() + 6));
             p.drawLine(QPointF(icon.right() - 9, c.y()), QPointF(icon.right() - 9, c.y() + 4));
+        } else if (kind_ == "REKORDBOX") {
+            p.drawEllipse(c, 11, 11);
+            p.drawEllipse(c, 3, 3);
+            p.drawLine(QPointF(c.x() + 3, c.y()), QPointF(c.x() + 11, c.y()));
         } else if (kind_ == "HISTORY") {
             p.drawEllipse(c, 11, 11);
             p.drawLine(c, QPointF(c.x(), icon.top() + 5));
@@ -319,7 +323,7 @@ protected:
                 p.drawArc(QRectF(icon.left() + 2 - rr, c.y() - rr, 2 * rr, 2 * rr), -50 * 16, 100 * 16);
             }
             p.drawPoint(QPointF(icon.left() + 2, c.y()));
-        } else if (kind_ == "__none3") {  // a USB stick: its plug and its body
+        } else if (kind_ == "USB") {  // a USB stick: its plug and its body
             p.drawRect(QRectF(c.x() - 4, icon.top() + 1, 8, 7));
             p.drawRoundedRect(QRectF(c.x() - 7, icon.top() + 8, 14, 17), 3, 3);
         } else if (kind_ == "SEARCH") {
@@ -495,7 +499,7 @@ BrowserPage::BrowserPage(QWidget *parent)
     auto *column = new QVBoxLayout(nav);
     column->setContentsMargins(0, 2, 0, 2);
     column->setSpacing(2);
-    for (const char *kind : {"TRACK", "PLAYLIST", "ARTIST", "KEY", "HISTORY", "SEARCH"}) {
+    for (const char *kind : {"TRACK", "PLAYLIST", "ARTIST", "KEY", "HISTORY", "REKORDBOX", "USB", "SEARCH"}) {
         auto *tile = new NavTile(QString::fromLatin1(kind));
         connect(tile, &QAbstractButton::clicked, this, [this, kind] { openCategory(QString::fromLatin1(kind)); });
         tiles_[QString::fromLatin1(kind)] = tile;
@@ -649,7 +653,7 @@ void BrowserPage::reload() {
         reading_ = false;
         snapshot_ = watcher->result();
         if (!snapshot_->error.isEmpty()) message_->setText(snapshot_->error);
-        else message_->setText(QStringLiteral("%1 tracks in djay, Rekordbox and on USB").arg(QLocale().toString(int(snapshot_->tracks.size()))));
+        else message_->setText(QStringLiteral("%1 tracks · %2").arg(QLocale().toString(int(snapshot_->tracks.size())), snapshot_->summary));
         refreshView();
     });
     watcher->setFuture(QtConcurrent::run(&worker_, [library]() -> std::shared_ptr<const LibrarySnapshot> {
@@ -669,6 +673,17 @@ void BrowserPage::reload() {
         RekordboxContent rb = readRekordbox();
         for (auto &[id, t] : rb.tracks) s->tracks.emplace(id, t);
         s->playlists.insert(s->playlists.end(), rb.playlists.begin(), rb.playlists.end());
+        {
+            QStringList sticks;
+            for (const DjayPlaylist &p : rb.playlists)
+                if (p.id.endsWith(QLatin1String("root")) && p.name.startsWith(QLatin1String("USB: "))) sticks << p.name.mid(5);
+            const bool collection = std::any_of(rb.playlists.begin(), rb.playlists.end(), [](const DjayPlaylist &p) { return p.id == QLatin1String("rbc:root"); });
+            const int own = *library ? int((*library)->tracks().size()) : 0;
+            s->summary = QStringLiteral("djay: %1 · Rekordbox: %2 · USB: %3")
+                             .arg(*library ? QLocale().toString(own) + QStringLiteral(" tracks") : QStringLiteral("library not found in ") + QDir::toNativeSeparators(djayLibraryFolder()))
+                             .arg(collection ? QStringLiteral("collection read") : QStringLiteral("not installed"))
+                             .arg(sticks.isEmpty() ? QStringLiteral("no stick with a Rekordbox export") : sticks.join(QStringLiteral(", ")));
+        }
         if (s->tracks.empty()) {
             s->error = !rb.error.isEmpty() ? rb.error
                        : error.isEmpty() ? QStringLiteral("No library found: djay's is in %1").arg(QDir::toNativeSeparators(djayLibraryFolder())) : error;
@@ -722,6 +737,18 @@ void BrowserPage::openCategory(const QString &kind) {
         focusSearch();
         return;
     }
+    if (kind == "REKORDBOX" || kind == "USB") {
+        // A source of its own, not a playlist: Rekordbox's collection, or a USB stick (the one, or a list of them).
+        std::vector<QString> roots;
+        for (const DjayPlaylist &p : snapshot_->playlists)
+            if (p.parent.isEmpty() && p.folder && (kind == "REKORDBOX" ? p.id == QLatin1String("rbc:root") : p.id.startsWith(QLatin1String("rbu"))) && p.id.endsWith(QLatin1String("root")))
+                roots.push_back(p.id);
+        if (roots.size() == 1) {
+            for (const DjayPlaylist &p : snapshot_->playlists) if (p.id == roots[0]) { navigate({"playlists", p.id}, p.name.toUpper(), false); return; }
+        }
+        navigate({"sources", kind}, kind == "USB" ? QStringLiteral("USB") : QStringLiteral("REKORDBOX"), false);
+        return;
+    }
     static const std::map<QString, std::pair<const char *, const char *>> views = {
         {"TRACK", {"tracks", "TRACKS"}}, {"PLAYLIST", {"playlists", "PLAYLISTS"}}, {"ARTIST", {"artists", "ARTISTS"}},
         {"KEY", {"keys", "KEYS"}}, {"HISTORY", {"history", "HISTORY"}}};
@@ -741,19 +768,25 @@ void BrowserPage::refreshView() {
         return true;
     };
     // Lists (playlists, artists, keys, sessions) when not searching; tracks otherwise.
-    const bool listing = query.isEmpty() && view_.id.isEmpty() && view_.kind != "tracks";
+    const bool sourceList = view_.kind == "sources";
+    const bool listing = sourceList || (query.isEmpty() && view_.id.isEmpty() && view_.kind != "tracks");
     const bool folderShown = view_.kind == "playlists" && !view_.id.isEmpty() && [&] {
         for (const DjayPlaylist &p : s.playlists) if (p.id == view_.id) return p.folder;
         return false;
     }();
     if (listing || folderShown) {
         std::vector<Category> items;
-        if (view_.kind == "playlists") {
+        if (sourceList) {
+            for (const DjayPlaylist &p : s.playlists)
+                if (p.parent.isEmpty() && p.folder && p.id.endsWith(QLatin1String("root")) && (view_.id == "USB" ? p.id.startsWith(QLatin1String("rbu")) : p.id == QLatin1String("rbc:root")))
+                    items.push_back({p.id, p.name.startsWith(QLatin1String("USB: ")) ? p.name.mid(5) : p.name, 0, true});
+            if (items.empty()) message_->setText(view_.id == "USB" ? QStringLiteral("No USB stick with a Rekordbox export is plugged in") : QStringLiteral("Rekordbox's collection wasn't found on this computer"));
+        } else if (view_.kind == "playlists") {
             QString root;
             for (const DjayPlaylist &p : s.playlists) if (p.id == QLatin1String("mediaItemPlaylist-root")) root = p.id;
             const QString parent = view_.id.isEmpty() ? root : view_.id;
             for (const DjayPlaylist &p : s.playlists) {
-                if (p.id == root) continue;
+                if (p.id == root || p.id.startsWith(QLatin1String("rb"))) continue;   // Rekordbox and USB have their own tiles
                 const bool top = p.parent.isEmpty() || p.parent == root;
                 if (parent == root ? top : p.parent == parent) items.push_back({p.id, p.name.isEmpty() ? QStringLiteral("Untitled") : p.name, int(p.tracks.size()), p.folder});
             }
@@ -872,7 +905,7 @@ void BrowserPage::tapped(int row) {
 void BrowserPage::openItem(int row) {
     if (row < 0 || row >= int(categories_->items.size())) return;
     const Category item = categories_->items[size_t(row)];
-    navigate({view_.kind, item.id}, item.name.toUpper());
+    navigate({view_.kind == "sources" ? QStringLiteral("playlists") : view_.kind, item.id}, item.name.toUpper());
 }
 
 void BrowserPage::backTo(int level) {

@@ -1,6 +1,7 @@
 #include "core/djaylib.h"
 
 #include <QDir>
+#include <QStandardPaths>
 #include <QFileInfo>
 #include <QLoggingCategory>
 #include <QRegularExpression>
@@ -119,15 +120,28 @@ QString djayKeyCamelot(int index) {
     return QString::number(number) + (index % 2 ? 'A' : 'B');
 }
 
+// Where Music lives on this computer: the folder Windows says (OneDrive may have moved it), then the usual places.
+static QStringList musicFolders() {
+    QStringList out;
+    for (const QString &m : QStandardPaths::standardLocations(QStandardPaths::MusicLocation)) out << m;
+    out << QDir::home().filePath(QStringLiteral("Music"));
+    for (const char *name : {"OneDrive", "OneDriveConsumer", "OneDriveCommercial"}) {
+        const QString od = qEnvironmentVariable(name);
+        if (!od.isEmpty()) out << QDir(od).filePath(QStringLiteral("Music"));
+    }
+    out.removeDuplicates();
+    return out;
+}
+
 QString djayLibraryFolder() {
-    const QString music = QDir::home().filePath(QStringLiteral("Music/djay"));
     const QString override = qEnvironmentVariable("DJAY_WAVE_LIBRARY");
     if (!override.isEmpty()) return QFileInfo(override).isDir() ? override : QFileInfo(override).absolutePath();
-    for (const QString &name : {QStringLiteral("djay Media Library.djayMediaLibrary"), QStringLiteral("djay Media Library")}) {
-        const QString folder = QDir(music).filePath(name);
-        if (QFileInfo(QDir(folder).filePath("MediaLibrary.db")).isFile()) return folder;
-    }
-    return QDir(music).filePath(QStringLiteral("djay Media Library"));
+    for (const QString &root : musicFolders())
+        for (const QString &name : {QStringLiteral("djay Media Library.djayMediaLibrary"), QStringLiteral("djay Media Library")}) {
+            const QString folder = QDir(root).filePath(QStringLiteral("djay/") + name);
+            if (QFileInfo(QDir(folder).filePath("MediaLibrary.db")).isFile()) return folder;
+        }
+    return QDir(QDir::home().filePath(QStringLiteral("Music/djay"))).filePath(QStringLiteral("djay Media Library"));
 }
 
 QString djayLibraryFile() {
