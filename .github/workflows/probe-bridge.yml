@@ -26,9 +26,9 @@ jobs:
       - name: Build the test bridge and the injector
         shell: cmd
         run: |
-          cl /nologo /O2 /MT /EHsc /W4 /LD probe\bridge\djay_probe.cpp /Fe:probe\bridge\djay_probe.dll /link psapi.lib
-          cl /nologo /O2 /MT /EHsc /W3 /LD probe\bridge\djay_probe2.cpp /Fe:probe\bridge\djay_probe2.dll
-          cl /nologo /O2 /MT /EHsc /W4 probe\bridge\inject.cpp /Fe:probe\bridge\inject.exe /link advapi32.lib
+          cl /nologo /O2 /MT /EHsc /W4 /LD probe\bridge\djay_probe.cpp /Fe:probe\bridge\djay_probe.dll /link psapi.lib || exit /b 1
+          cl /nologo /O2 /MT /EHsc /W3 /LD probe\bridge\djay_probe2.cpp /Fe:probe\bridge\djay_probe2.dll /link user32.lib || exit /b 1
+          cl /nologo /O2 /MT /EHsc /W4 probe\bridge\inject.cpp /Fe:probe\bridge\inject.exe /link advapi32.lib || exit /b 1
       - name: djay, then the bridge inside it
         shell: powershell
         run: .\probe\bridge.ps1
