@@ -164,8 +164,8 @@ void Bridge::tick() {
 
 void Bridge::readLoop() {
 #ifdef Q_OS_WIN
-    HANDLE state = CreateFileA(kStatePipe, GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (state == INVALID_HANDLE_VALUE) return;
+    HANDLE pipe = CreateFileA(kStatePipe, GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (pipe == INVALID_HANDLE_VALUE) return;
     HANDLE cmd = INVALID_HANDLE_VALUE;
     for (int i = 0; i < 20 && cmd == INVALID_HANDLE_VALUE && !stop_; ++i) {
         cmd = CreateFileA(kCommandPipe, GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
@@ -176,7 +176,7 @@ void Bridge::readLoop() {
     QByteArray buffer;
     char chunk[16384];
     DWORD got = 0;
-    while (!stop_ && ReadFile(state, chunk, sizeof chunk, &got, nullptr) && got) {
+    while (!stop_ && ReadFile(pipe, chunk, sizeof chunk, &got, nullptr) && got) {
         buffer.append(chunk, int(got));
         int nl;
         QByteArray last;
@@ -187,9 +187,9 @@ void Bridge::readLoop() {
         if (last.isEmpty()) continue;
         const QJsonObject o = QJsonDocument::fromJson(last).object();
         const QJsonArray decks = o.value(QStringLiteral("decks")).toArray();
-        if (!decks.isEmpty()) QMetaObject::invokeMethod(this, [this, decks] { emit state(decks); }, Qt::QueuedConnection);
+        if (!decks.isEmpty()) QMetaObject::invokeMethod(this, [this, decks] { emit this->state(decks); }, Qt::QueuedConnection);
     }
-    CloseHandle(state);
+    CloseHandle(pipe);
     if (commandPipe_) { CloseHandle(static_cast<HANDLE>(commandPipe_)); commandPipe_ = nullptr; }
     if (!stop_) QMetaObject::invokeMethod(this, [this] { setConnected(false, QStringLiteral("The djay bridge went quiet")); }, Qt::QueuedConnection);
 #endif
