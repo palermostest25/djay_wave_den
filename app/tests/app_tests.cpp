@@ -69,6 +69,29 @@ private slots:
         qputenv("DJAY_WAVE_LIBRARY", data("djay-library.db").toUtf8());
     }
 
+    void theBridgeStateBecomesDecks() {
+        QTemporaryDir dir;
+        Session session(dir.filePath("settings.json"), false);
+        QJsonObject deck{{"n", 2}, {"loaded", true}, {"playing", true}, {"time", 12.5}, {"dur", 180.0}, {"bpm", 124.0}, {"rate", 1.0},
+                         {"sync", 1}, {"loop", false}, {"name", "Wave Probe 124"}, {"artist", ""}, {"path", "C:\\x\\Wave Probe 124.wav"}};
+        session.bridgeState(QJsonArray{deck});
+        const auto &o = session.osc().deck(1);
+        QVERIFY(o.loaded);
+        QCOMPARE(o.title, QString("Wave Probe 124"));
+        QCOMPARE(o.duration, 180.0);
+        QCOMPARE(o.songBpm, 124.0);
+        QVERIFY(o.playing);
+        QCOMPARE(o.time, 12.5);
+        QVERIFY(session.syncOn(1));
+        QCOMPARE(session.bridgePath(1), QString("C:\\x\\Wave Probe 124.wav"));
+        QVERIFY(session.connected());
+        // emptied deck
+        deck["loaded"] = false;
+        deck["dur"] = 0.0;
+        session.bridgeState(QJsonArray{deck});
+        QVERIFY(!session.osc().deck(1).loaded);
+    }
+
     void anUpdateKeepsApplianceMode() {
         // Wave as the computer's only screen restarts after an update as it started: --appliance again.
         QVERIFY(relaunchArguments().isEmpty());

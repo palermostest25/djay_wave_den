@@ -450,6 +450,7 @@ QImage Canvas::cover(const QString &path) {
 void Canvas::drawInfo(QPainter &p, const QRectF &bounds, const std::vector<int> &order) {
     clocks_.clear();
     overviewsAt_.clear();
+    controls_.clear();
     p.fillRect(bounds, QColor("#0b0c0e"));
     p.setPen(QColor("#2a2e33"));
     p.drawLine(bounds.topLeft(), bounds.topRight());
@@ -608,7 +609,14 @@ void Canvas::drawPanel(QPainter &p, int idx, const QRectF &r) {
             if (right - w >= x) text(p, QRectF(right - w, details, w, info), label, info * .62, QColor("#d6dade"), Qt::AlignRight);
         }
     }
-    const QRectF ov(inner.left(), details + info + gap * .5, inner.width(), inner.bottom() - details - info - gap * .5);
+    QRectF ov(inner.left(), details + info + gap * .5, inner.width(), inner.bottom() - details - info - gap * .5);
+    // With the bridge in djay, the panel carries touch controls under the overview.
+    QRectF bar;
+    if (session_->bridgeConnected() && ov.height() > 70) {
+        const double bh = std::clamp(ov.height() * .4, 30.0, 64.0);
+        bar = QRectF(ov.left(), ov.bottom() - bh, ov.width(), bh);
+        ov.setBottom(bar.top() - gap * .5);
+    }
     // Whole-track overview: played part dimmed, cues above and below, the playhead white.
     p.fillRect(ov, QColor("#050506"));
     if (loaded && duration > 0 && ov.width() >= 1 && ov.height() >= 1) {
@@ -657,6 +665,28 @@ void Canvas::drawPanel(QPainter &p, int idx, const QRectF &r) {
     p.setBrush(Qt::NoBrush);
     p.setPen(QPen(blink ? kWarnRed : QColor("#2a2e33"), blink ? 2 : 1));
     p.drawRect(ov);
+    if (!bar.isEmpty()) {
+        struct Button { QString label; Action action; int arg; bool lit; QColor tint; };
+        std::vector<Button> buttons{{playing ? QStringLiteral("PAUSE") : QStringLiteral("PLAY"), Action::Play, 0, playing, QColor("#2fd16b")},
+                                    {QStringLiteral("CUE"), Action::Cue, 0, false, QColor("#e8913a")},
+                                    {QStringLiteral("SYNC"), Action::Sync, 0, session_->syncOn(idx), QColor("#3c8dff")},
+                                    {QStringLiteral("LOOP 4"), Action::Loop, 4, deck.timeline.activeLoop().has_value(), QColor("#ff8f00")}};
+        int hot = 0;
+        for (size_t i = 0; i < deck.cues.size() && hot < 8; ++i)
+            if (!deck.cues[i].memory) buttons.push_back({QString::number(++hot), Action::HotCue, int(i), false, deck.cues[i].color});
+        const double bw = (bar.width() - (buttons.size() - 1) * gap * .5) / buttons.size();
+        for (size_t i = 0; i < buttons.size(); ++i) {
+            const Button &b = buttons[i];
+            const QRectF box(bar.left() + i * (bw + gap * .5), bar.top(), bw, bar.height());
+            controls_.push_back({box, idx, b.action, b.arg});
+            p.setPen(QPen(b.lit ? b.tint : QColor("#2a2e33"), 1));
+            p.setBrush(b.lit ? b.tint.darker(250) : QColor("#17191c"));
+            rounded(p, box, 7);
+            p.setPen(b.action == Action::HotCue ? b.tint : (b.lit ? Qt::white : QColor("#c9ced4")));
+            p.setFont(arial(std::min(box.height() * .38, bw * .3), true));
+            p.drawText(box, Qt::AlignCenter, b.label);
+        }
+    }
     // A long title scrolling or the end warning blinking needs frames even while nothing plays.
     if (moving || (warn && playing)) needsFrames_ = true;
 }
@@ -676,8 +706,35 @@ bool Canvas::previewAt(const QPointF &at, std::optional<int> deck) {
     return false;
 }
 
+void Canvas::press(const Control &c) {
+    const DeckView &deck = session_->deck(c.deck);
+    const double position = session_->position(c.deck).value_or(0);
+    switch (c.action) {
+    case Action::Play: session_->setPlaying(c.deck, !session_->playing(c.deck)); break;
+    case Action::Cue: {
+        const double at = deck.cues.empty() ? 0.0 : deck.cues.front().timeSec;
+        if (session_->playing(c.deck)) session_->setPlaying(c.deck, false);
+        session_->seek(c.deck, at);
+        break;
+    }
+    case Action::Sync: session_->setSync(c.deck, !session_->syncOn(c.deck)); break;
+    case Action::Loop:
+        if (deck.timeline.activeLoop()) { session_->clearLoop(c.deck); break; }
+        if (deck.originalBpm > 0) session_->setLoop(c.deck, position, position + c.arg * 60.0 / deck.originalBpm);
+        break;
+    case Action::HotCue:
+        if (c.arg >= 0 && size_t(c.arg) < deck.cues.size()) {
+            if (deck.timeline.activeLoop()) session_->clearLoop(c.deck);
+            session_->seek(c.deck, deck.cues[size_t(c.arg)].timeSec);
+        }
+        break;
+    }
+}
+
 void Canvas::mousePressEvent(QMouseEvent *e) {
     const QPointF at = e->position();
+    for (const Control &c : controls_)
+        if (c.box.contains(at)) { press(c); return; }
     if (previewAt(at)) return;
     for (const auto &[idx, box] : clocks_)
         if (box.contains(at)) {

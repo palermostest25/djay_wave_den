@@ -1,10 +1,10 @@
-Start testing: Dec 04 03:01 UTC
+Start testing: Dec 04 03:02 UTC
 ----------------------------------------------------------
 1/2 Testing: core_tests
 1/2 Test: core_tests
 Command: "/home/user/djay_wave_den/app-build/core_tests"
 Directory: /home/user/djay_wave_den/app-build
-"core_tests" start time: Dec 04 03:01 UTC
+"core_tests" start time: Dec 04 03:02 UTC
 Output:
 ----------------------------------------------------------
 QStandardPaths: XDG_RUNTIME_DIR not set, defaulting to '/tmp/runtime-root'
@@ -23,13 +23,13 @@ PASS   : CoreTests::grid()
 PASS   : CoreTests::settings()
 PASS   : CoreTests::tiles()
 PASS   : CoreTests::cleanupTestCase()
-Totals: 12 passed, 0 failed, 0 skipped, 0 blacklisted, 208ms
+Totals: 12 passed, 0 failed, 0 skipped, 0 blacklisted, 84ms
 ********* Finished testing of CoreTests *********
 <end of output>
-Test time =   0.74 sec
+Test time =   0.10 sec
 ----------------------------------------------------------
 Test Passed.
-"core_tests" end time: Dec 04 03:01 UTC
+"core_tests" end time: Dec 04 03:02 UTC
 "core_tests" time elapsed: 00:00:00
 ----------------------------------------------------------
 
@@ -37,13 +37,15 @@ Test Passed.
 2/2 Test: app_tests
 Command: "/home/user/djay_wave_den/app-build/app_tests"
 Directory: /home/user/djay_wave_den/app-build
-"app_tests" start time: Dec 04 03:01 UTC
+"app_tests" start time: Dec 04 03:02 UTC
 Output:
 ----------------------------------------------------------
 QStandardPaths: XDG_RUNTIME_DIR not set, defaulting to '/tmp/runtime-root'
 ********* Start testing of AppTests *********
 Config: Using QtTest library 6.4.2, Qt 6.4.2 (x86_64-little_endian-lp64 shared (dynamic) release build; by GCC 13.2.0), ubuntu 24.04
 PASS   : AppTests::initTestCase()
+QINFO  : AppTests::theBridgeStateBecomesDecks() wave.osc: Listening for djay's OSC on port 10000
+PASS   : AppTests::theBridgeStateBecomesDecks()
 PASS   : AppTests::anUpdateKeepsApplianceMode()
 PASS   : AppTests::diagnosticsFitAndHideNames()
 PASS   : AppTests::theMostSpecificMapIsChosenAndTheStreamDecoded()
@@ -73,14 +75,14 @@ QINFO  : AppTests::theBrowserListsDjaysLibrary() wave.library: djay's library: 2
 PASS   : AppTests::theBrowserListsDjaysLibrary()
 PASS   : AppTests::timesAndLoopsReadAsOnTheDecks()
 PASS   : AppTests::cleanupTestCase()
-Totals: 16 passed, 0 failed, 0 skipped, 0 blacklisted, 6154ms
+Totals: 17 passed, 0 failed, 0 skipped, 0 blacklisted, 5954ms
 ********* Finished testing of AppTests *********
 <end of output>
-Test time =   6.27 sec
+Test time =   5.99 sec
 ----------------------------------------------------------
 Test Passed.
-"app_tests" end time: Dec 04 03:01 UTC
-"app_tests" time elapsed: 00:00:06
+"app_tests" end time: Dec 04 03:02 UTC
+"app_tests" time elapsed: 00:00:05
 ----------------------------------------------------------
 
-End testing: Dec 04 03:01 UTC
+End testing: Dec 04 03:02 UTC

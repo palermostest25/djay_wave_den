@@ -261,6 +261,7 @@ void Session::bridgeState(const QJsonArray &decks) {
             }
             prev.name = name; prev.artist = artist; prev.path = path; prev.duration = duration; prev.loaded = loaded;
         }
+        sync_[size_t(n - 1)] = o.value(QStringLiteral("sync")).toInt() > 0;
         if (!loaded) continue;
         add(n, QStringLiteral("playback/playing"), o.value(QStringLiteral("playing")).toBool() ? 1.0 : 0.0);
         if (bpm > 0) add(n, QStringLiteral("playback/bpm"), bpm);
