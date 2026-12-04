@@ -1,3 +1,0 @@
-core_tests 2 0.0492564
-app_tests 2 2.99316
----
