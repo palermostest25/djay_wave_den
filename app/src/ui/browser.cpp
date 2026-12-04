@@ -43,6 +43,7 @@ struct LibrarySnapshot {
     std::vector<DjayHistory> history;
     std::set<QString> repeated;   // djay's own entry of a stick's or the collection's track: listed once
     QString error, summary;
+    QString sticks;   // stickSignature() when this was read
 };
 
 struct Category {
@@ -642,6 +643,10 @@ BrowserPage::BrowserPage(QWidget *parent)
     debounce_->setInterval(180);
     connect(debounce_, &QTimer::timeout, this, &BrowserPage::refreshView);
     connect(search_, &QLineEdit::textChanged, this, [this] { debounce_->start(); });
+    sticks_ = new QTimer(this);
+    sticks_->setInterval(1500);
+    connect(sticks_, &QTimer::timeout, this, &BrowserPage::checkSticks);
+    sticks_->start();
     navigate({"tracks", {}}, QStringLiteral("TRACKS"), false);
     selectionChanged();
     reload();
@@ -653,9 +658,22 @@ void BrowserPage::shutdown() {
     closed_ = true;
     worker_.clear();
     worker_.waitForDone(3000);
+    stickPool_.waitForDone(3000);
 }
 
 int BrowserPage::trackCount() const { return int(snapshot_->tracks.size()); }
+
+void BrowserPage::checkSticks() {
+    if (reading_ || checkingSticks_ || closed_) return;
+    checkingSticks_ = true;
+    auto *watcher = new QFutureWatcher<QString>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher] {
+        watcher->deleteLater();
+        checkingSticks_ = false;
+        if (watcher->result() != snapshot_->sticks) reload();
+    });
+    watcher->setFuture(QtConcurrent::run(&stickPool_, [] { return stickSignature(); }));   // a slow drive never holds the screen
+}
 
 void BrowserPage::reload() {
     if (reading_ || closed_) return;
@@ -665,19 +683,30 @@ void BrowserPage::reload() {
     connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher] {
         watcher->deleteLater();
         reading_ = false;
+        // The stick folder being looked into, to see afterwards that it is still the same stick.
+        const QString source = view_.id.startsWith(QLatin1String("rbu")) ? view_.id.section(':', 0, 0) + QStringLiteral(":root") : QString();
+        auto sourceName = [this, &source] {
+            for (const DjayPlaylist &p : snapshot_->playlists) if (p.id == source) return p.name;
+            return QString();
+        };
+        const QString before = source.isEmpty() ? QString() : sourceName();
         snapshot_ = watcher->result();
         if (!snapshot_->error.isEmpty()) message_->setText(snapshot_->error);
         else message_->setText(QStringLiteral("%1 tracks · %2").arg(QLocale().toString(int(snapshot_->tracks.size())), snapshot_->summary));
         std::vector<DjayTrack> files;
         for (const auto &[id, t] : snapshot_->tracks)
-            if (!t.path.isEmpty() && !t.artist.isEmpty()) files.push_back(t);
+            // djay's own entry of a file it was handed is only the file's name; a library's title is more than that,
+            // with or without an artist
+            if (!t.path.isEmpty() && (!t.artist.isEmpty() || t.title != QFileInfo(t.path).completeBaseName())) files.push_back(t);
         emit tracksRead(files);
         // A source tapped before the reading was done: open it now, as the tap would have.
         if (view_.kind == "sources") openCategory(view_.id);
+        else if (!source.isEmpty() && sourceName() != before) openCategory(kind_);   // pulled, or another in its place
         else refreshView();
     });
     watcher->setFuture(QtConcurrent::run(&worker_, [library]() -> std::shared_ptr<const LibrarySnapshot> {
         auto s = std::make_shared<LibrarySnapshot>();
+        s->sticks = stickSignature();   // taken before the reading: a change during it is seen at the next check
         QString error;
         if (!*library) {
             const QString file = djayLibraryFile();

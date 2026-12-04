@@ -5,6 +5,7 @@
 #include <QDebug>
 #include <QDir>
 #include <QFile>
+#include <QDateTime>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -142,8 +143,10 @@ QStringList driveRoots() {
 
 QStringList stickLibraries() {
     QStringList found;
-    if (qEnvironmentVariableIsSet("DJAY_WAVE_NO_STICKS")) return found;  // tests: not this computer's own USB sticks
-    for (const QString &root : driveRoots()) {
+    // tests: a folder standing in for a stick, or none of this computer's own USB sticks
+    const QString standIn = qEnvironmentVariable("DJAY_WAVE_STICK_ROOT");
+    if (standIn.isEmpty() && qEnvironmentVariableIsSet("DJAY_WAVE_NO_STICKS")) return found;
+    for (const QString &root : standIn.isEmpty() ? driveRoots() : QStringList{standIn}) {
         const QString path = QDir(root).filePath("PIONEER/rekordbox/exportLibrary.db");
         if (QFileInfo(path).isFile()) found << path;
     }
@@ -271,6 +274,15 @@ int keyIndexFromName(const QString &name) {
         if (parseKey(djayKeyName(i), &pc, &minor) && pc == wanted && minor == wantMinor) return i;
     }
     return -1;
+}
+
+QString stickSignature() {
+    QStringList parts;
+    for (const QString &path : stickLibraries()) {
+        const QFileInfo info(path);
+        parts << QStringLiteral("%1|%2|%3").arg(path).arg(info.size()).arg(info.lastModified().toMSecsSinceEpoch());
+    }
+    return parts.join('\n');
 }
 
 RekordboxContent readRekordbox() {

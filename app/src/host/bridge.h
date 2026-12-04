@@ -31,6 +31,8 @@ signals:
     void analysis(const QJsonObject &analysis);     // a deck's song structure, tempo and key over time, from djay
     void wave(const QJsonObject &wave);             // djay's own waveform of a deck's song, once per song
     void keyFormat(int format);                     // how djay writes keys (its own setting)
+    void controlsReady();                           // this bridge can pass the controller's browser controls on
+    void controls(const QJsonArray &events);        // those, while grabbed: djay's actions and the raw messages
     void connectionChanged(bool connected);
 
 private:
@@ -48,6 +50,7 @@ private:
     unsigned injectedPid_ = 0;
     double injectedAt_ = 0;
     int keyFormat_ = -1;
+    bool controlsSaid_ = false;   // controlsReady sent for this connection
 };
 
 }  // namespace wave::host

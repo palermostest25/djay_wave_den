@@ -21,6 +21,8 @@ struct RekordboxContent {
 // master.db and each mounted stick's library (local drives only). Quiet and empty when there is none.
 RekordboxContent readRekordbox();
 QString rekordboxMasterDatabase();
+// The sticks with a Rekordbox export and each export's size and time: it changes when one comes, goes or is written.
+QString stickSignature();
 int keyIndexFromName(const QString &name);   // "Am", "F#m", "Db" -> djay's key index (-1 if not a key)
 
 }  // namespace wave

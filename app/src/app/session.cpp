@@ -116,9 +116,20 @@ Session::Session(const QString &path, bool demo, QObject *parent)
         });
         connect(bridge_, &host::Bridge::connectionChanged, this, [this](bool on) {
             if (!on) padCues_ = {};
+            if (!on && controls_) {
+                controls_ = false;
+                emit controlsViaDjay(false);
+            }
             setStatus(on ? QStringLiteral("djay connected · direct link") : bridge_->problem());
             emit changed();
         });
+        connect(bridge_, &host::Bridge::controlsReady, this, [this] {
+            controls_ = true;
+            grabSent_ = -1;
+            grabController(grab_);
+            emit controlsViaDjay(true);
+        });
+        connect(bridge_, &host::Bridge::controls, this, &Session::controllerEvents);
         bridge_->start();
     }
     captureTimer_.setInterval(40);
@@ -279,6 +290,7 @@ bool Session::nameFromFile(int idx) {
     if (it == knownFiles_.end() || (d.meta.title == it->second.first && d.meta.artist == it->second.second)) return false;
     d.meta.title = it->second.first;
     d.meta.artist = it->second.second;
+    qCInfo(lcSession) << "Deck" << idx + 1 << "is" << d.meta.title << "by" << d.meta.artist << "(named from its file)";
     return true;
 }
 
@@ -680,6 +692,7 @@ void Session::poll() {
                                   QDir::fromNativeSeparators(pathHint_[size_t(idx)]).compare(QDir::fromNativeSeparators(loading_->path), Qt::CaseInsensitive) == 0;
             if (o.song != loading_->songs[size_t(idx)] && o.loaded && (sameFile || normalised(o.title) == normalised(loading_->title))) {
                 emit loadStatus(QStringLiteral("Loaded %1 on deck %2").arg(loading_->title).arg(idx + 1));
+                emit loaded(idx);
                 loading_.reset();
                 break;
             }
@@ -873,6 +886,13 @@ QString Session::loadUnavailable() const {
 #else
     return {};
 #endif
+}
+
+void Session::grabController(int level) {
+    grab_ = level;
+    if (!controls_ || !bridgeConnected() || level == grabSent_) return;
+    grabSent_ = level;
+    bridge_->send(QStringLiteral("grab %1").arg(level));
 }
 
 bool Session::loadTrack(const DjayTrack &track, int deck) {

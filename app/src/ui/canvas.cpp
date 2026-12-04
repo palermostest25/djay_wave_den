@@ -149,7 +149,7 @@ Levels Canvas::levels() const {
 void Canvas::invalidate() {
     tiles_.clear();
     scaled_.clear();
-    overviews_.clear();
+    overviews_ = {};
     update();
 }
 
@@ -493,9 +493,9 @@ void Canvas::drawDeck(QPainter &p, int idx, const QRectF &bounds) {
     }
 }
 
-const QPixmap &Canvas::overview(const DeckView &deck, const QSize &size) {
-    auto &entry = overviews_[deck.generation];
-    if (entry.first == size && !entry.second.isNull()) return entry.second;
+const QPixmap &Canvas::overview(int idx, const DeckView &deck, const QSize &size) {
+    Overview &entry = overviews_[size_t(idx)];
+    if (entry.generation == deck.generation && entry.size == size && !entry.pixmap.isNull()) return entry.pixmap;
     // Averaged, as an overview should read: the loudest column per pixel would paint it all white.
     const Analysis &a = *deck.analysis;
     const int width = std::max(1, std::min(1600, a.columns()));
@@ -529,9 +529,8 @@ const QPixmap &Canvas::overview(const DeckView &deck, const QSize &size) {
     } else {
         image = renderBands(low.data(), mid.data(), high.data(), width, width, 96, 1, palette());
     }
-    entry = {size, QPixmap::fromImage(image.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation))};
-    while (overviews_.size() > 8) overviews_.erase(overviews_.begin());
-    return entry.second;
+    entry = {deck.generation, size, QPixmap::fromImage(image.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation))};
+    return entry.pixmap;
 }
 
 QImage Canvas::cover(const QString &path) {
@@ -701,7 +700,7 @@ void Canvas::drawPanel(QPainter &p, int idx, const QRectF &r) {
     p.fillRect(ov, QColor("#050506"));
     if (loaded && duration > 0 && ov.width() >= 1 && ov.height() >= 1) {
         overviewsAt_[idx] = {ov, duration};
-        p.drawPixmap(ov.topLeft(), overview(deck, ov.size().toSize()));
+        p.drawPixmap(ov.topLeft(), overview(idx, deck, ov.size().toSize()));
         auto xAt = [&](double t) { return ov.left() + std::clamp(t / duration, 0.0, 1.0) * ov.width(); };
         p.fillRect(QRectF(ov.left(), ov.top(), xAt(position) - ov.left(), ov.height()), QColor(0, 0, 0, 135));
         for (const Cue &c : deck.cues)

@@ -20,9 +20,10 @@ Then, once, in djay Pro (PRO subscription): **Settings › OSC**, IP address `12
   djay's library. Streamed tracks (no file) show the level heard so far.
 - **Browser**: djay's library (tracks, playlists, artists, keys, history, search). LOAD hands the track to djay, which
   puts it on a deck that isn't playing (djay chooses which).
-- **Controller**: the browse knob, push, BACK, VIEW and LOAD, through Rekordbox's own maps if Rekordbox is installed, or
-  taught to Wave in Settings › Browser (MIDI learn). Wave can read the controller only where Windows shares it with
-  djay (Windows MIDI Services).
+- **Controller** (Windows): while Wave is in front, djay's browse knob, push, BACK, VIEW and LOAD drive Wave's browser
+  instead of djay's. Wave reads them through djay, so there is nothing to set up. Controls djay's own map leaves out can
+  be taught to Wave in Settings › Browser. The browser closes once the track is on its deck.
+- **USB sticks** (Rekordbox export) can be plugged in at any time.
 - Updates, SEND TO GITHUB diagnostics, touch keyboard, booth dimmer, appliance mode (`--appliance`).
 
 ## Known limits

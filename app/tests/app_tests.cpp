@@ -24,6 +24,7 @@
 #include <QJsonObject>
 #include <QMainWindow>
 #include <QSignalSpy>
+#include <QStackedWidget>
 #include <QTableView>
 #include <QTemporaryDir>
 #include <QTest>
@@ -205,6 +206,34 @@ private slots:
         QVERIFY(!drawn() || drawn()->columns() != 80);
     }
 
+    // The whole-track overviews are kept between frames. A deck left alone while others change must not have its
+    // picture thrown away as it is drawn: that crashed Wave in the middle of a set.
+    void aDeckLeftAloneSurvivesManyChangesOnAnother() {
+        QTemporaryDir dir;
+        Session session(dir.filePath("settings.json"), false);
+        QByteArray colours, peak;
+        for (int i = 0; i < 80; ++i) colours.append(QByteArray("\xff\xff", 2));
+        for (int i = 0; i < 160; ++i) peak.append(char(i % 2 ? 255 : 51));
+        QJsonArray decks;
+        for (int n = 1; n <= 2; ++n)
+            decks.append(QJsonObject{{"n", n}, {"loaded", true}, {"playing", false}, {"time", 2.0}, {"dur", 8.0}, {"bpm", 120.0},
+                                     {"rate", 1.0}, {"sync", 0}, {"loop", false}, {"name", "Own"}, {"artist", ""}, {"path", "C:/x/own.wav"}});
+        session.bridgeState(decks);
+        for (int n = 1; n <= 2; ++n)
+            session.bridgeWave(QJsonObject{{"n", n}, {"name", "Own"}, {"path", "C:/x/own.wav"}, {"dur", 8.0}, {"rate", 10.0},
+                                           {"levelRate", 20.0}, {"colors", QString::fromLatin1(colours.toBase64())},
+                                           {"peak", QString::fromLatin1(peak.toBase64())}, {"rms", QString::fromLatin1(peak.toBase64())}});
+        QTRY_VERIFY(session.deck(0).analysis && session.deck(1).analysis);
+        Canvas canvas(&session);
+        canvas.resize(1200, 800);
+        const uint64_t untouched = session.deck(0).generation;
+        for (int i = 0; i < 40; ++i) {   // deck 2 changes over and over, deck 1 not at all
+            session.bridgeAnalysis(QJsonObject{{"n", 2}, {"hasSeg", true}, {"seg", QJsonArray{QJsonValue(QJsonArray{0.0, 8.0, 3, .5, "Drop"})}}});
+            QVERIFY(!canvas.grab().isNull());
+        }
+        QCOMPARE(session.deck(0).generation, untouched);
+    }
+
     void anUpdateKeepsApplianceMode() {
         // Wave as the computer's only screen restarts after an update as it started: --appliance again.
         QVERIFY(relaunchArguments().isEmpty());
@@ -365,6 +394,86 @@ private slots:
         QCOMPARE(spy.count(), 5);
         QCOMPARE(spy[4][0].value<midi::Kind>(), midi::Kind::Load);
         QCOMPARE(spy[4][2].toInt(), 3);
+    }
+
+    void theControllerReadByDjayDrivesTheBrowser() {
+        // The bridge's events, as djay gave them for a DDJ-FLX10: its own actions, and the raw presses beside them.
+        midi::Listener listener;
+        QSignalSpy spy(&listener, &midi::Listener::controller);
+        auto feed = [&](const char *json) { listener.fromDjay(QJsonDocument::fromJson(json).array()); };
+        auto took = [&](midi::Kind kind, int value, int deck) {
+            if (spy.isEmpty()) return false;
+            const auto got = spy.takeFirst();
+            return got[0].value<midi::Kind>() == kind && got[1].toInt() == value && got[2].toInt() == deck;
+        };
+        feed(R"([{"a":"libraryRotary","v":-1,"s":182,"d":64},{"a":"libraryRotary","v":3,"s":182,"d":64}])");
+        QVERIFY(took(midi::Kind::Browse, 1, -1));    // clockwise: down the list
+        QVERIFY(took(midi::Kind::Browse, -3, -1));
+        feed(R"([{"a":"load3","v":127,"s":150,"d":72},{"a":"load3","v":0,"s":150,"d":72}])");
+        QVERIFY(took(midi::Kind::Load, 0, 2));
+        QVERIFY(spy.isEmpty());
+        feed(R"([{"a":"toggleLibraryVisible","v":127,"s":150,"d":122}])");
+        QVERIFY(took(midi::Kind::View, 0, -1));
+        // The FLX10's knob push: djay has nothing on it, so it is read from the message.
+        feed(R"([{"dev":"DDJ-FLX10","m":"96417f"}])");
+        QVERIFY(took(midi::Kind::Press, 0, -1));
+        // Its BACK: djay calls it "toggle library source", which other controllers have on the push. Read once, as BACK.
+        feed(R"([{"dev":"DDJ-FLX10","m":"96657f"},{"a":"toggleLibrarySource","v":127,"s":150,"d":101}])");
+        QVERIFY(took(midi::Kind::Back, 0, -1));
+        QVERIFY(spy.isEmpty());
+        // Another maker's controller: djay's actions alone.
+        feed(R"([{"dev":"MC7000","m":"90067f"},{"a":"toggleLibrarySource","v":127,"s":144,"d":6}])");
+        QVERIFY(took(midi::Kind::Press, 0, -1));
+        QVERIFY(spy.isEmpty());
+        // Teaching: the press is reported and nothing acts; then it does what it was taught.
+        QSignalSpy heard(&listener, &midi::Listener::heard);
+        listener.setLearning(true);
+        QVERIFY(listener.wantsEveryMessage());
+        feed(R"([{"dev":"MC7000","m":"90067f"},{"a":"toggleLibrarySource","v":127,"s":144,"d":6}])");
+        QCOMPARE(heard.count(), 1);
+        QVERIFY(spy.isEmpty());
+        listener.setLearning(false);
+        listener.setLearned(QJsonArray{midi::learnedEntry(midi::Kind::Back, 0x90, 0x06, -1)});
+        feed(R"([{"dev":"MC7000","m":"90067f"},{"a":"toggleLibrarySource","v":127,"s":144,"d":6}])");
+        QVERIFY(took(midi::Kind::Back, 0, -1));
+        QVERIFY(spy.isEmpty());
+        QVERIFY(!listener.wantsEveryMessage());
+        listener.setLearned(QJsonArray{midi::learnedEntry(midi::Kind::Browse, 0xB0, 0x10, -1)});
+        QVERIFY(listener.wantsEveryMessage());
+    }
+
+    void aStickPluggedInLaterIsRead() {
+        QTemporaryDir stick;
+        qputenv("DJAY_WAVE_STICK_ROOT", stick.path().toUtf8());
+        BrowserPage browser;
+        QSignalSpy read(&browser, &BrowserPage::tracksRead);
+        QTRY_COMPARE_WITH_TIMEOUT(read.count(), 1, 5000);
+        QTest::qWait(2000);
+        QCOMPARE(read.count(), 1);   // nothing changed: not read again
+        QVERIFY(QDir(stick.path()).mkpath("PIONEER/rekordbox"));
+        QFile db(stick.filePath("PIONEER/rekordbox/exportLibrary.db"));
+        QVERIFY(db.open(QIODevice::WriteOnly));
+        db.close();
+        QTRY_COMPARE_WITH_TIMEOUT(read.count(), 2, 5000);   // plugged in
+        QVERIFY(db.remove());
+        QTRY_COMPARE_WITH_TIMEOUT(read.count(), 3, 5000);   // pulled
+        qunsetenv("DJAY_WAVE_STICK_ROOT");
+        browser.shutdown();
+    }
+
+    void theBrowserClosesOnceItsTrackIsOnADeck() {
+        QTemporaryDir dir;
+        Session session(dir.filePath("settings.json"), true);
+        MainWindow window(&session);
+        auto *browser = window.findChild<BrowserPage *>();
+        QVERIFY(browser);
+        window.showPage(QStringLiteral("browser"));
+        auto *pages = qobject_cast<QStackedWidget *>(browser->parentWidget());
+        QVERIFY(pages && pages->currentWidget() == browser);
+        emit session.loaded(1);
+        QVERIFY(pages->currentWidget() != browser);
+        emit session.loaded(1);   // already closed: stays closed
+        QVERIFY(pages->currentWidget() != browser);
     }
 
     void onlyANewerChecksummedGitHubReleaseIsOffered() {

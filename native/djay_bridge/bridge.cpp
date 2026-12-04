@@ -3,7 +3,7 @@
 // in (one text line each). Every call into djay is guarded; a failure is logged, never fatal to djay.
 //   \\.\pipe\djay_wave_state   -> {"v":1,"decks":[{"n":1,"loaded":true,"playing":true,"time":12.3,...}, ...]}
 //   and once per song, "analysis" (sections, tempo, key) and "wave" (djay's own waveform and beat grid) lines
-//   \\.\pipe\djay_wave_cmd     <- play N | pause N | seek N SECONDS | sync N 0|1 | load N PATH | loop N A B | loopoff N
+//   \\.\pipe\djay_wave_cmd     <- play N | pause N | seek N SECONDS | sync N 0|1 | load N PATH | loop N A B | loopoff N | grab 0|1
 #include <windows.h>
 
 #include <cmath>
@@ -100,7 +100,41 @@ void loadOnMain(Job *job) {
     } else say("load deck %d failed: track %p loader %p", job->deck + 1, track, loader);
 }
 
+// Everything that touches djay's decks runs on djay's main thread: djay swaps a deck's song objects there, so reading or
+// driving them from the bridge's own threads could catch one half freed and take djay down. The bridge's threads post
+// the work and wait for it; only pipes and timing are theirs.
+constexpr UINT kCall = WM_APP + 0x236;
+struct Call { void (*work)(void *); void *with; HANDLE done; };
+
+void doCall(Call *call) {
+    void *pool = g_poolPush ? g_poolPush() : nullptr;
+    __try {
+        call->work(call->with);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        say("exception in a call on djay's main thread");
+    }
+    if (pool && g_poolPop) g_poolPop(pool);
+}
+
+void onDjay(void (*work)(void *), void *with) {
+    static __declspec(thread) HANDLE done = nullptr;
+    if (!done) done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    Call call{work, with, done};
+    if (!g_main || !done) { doCall(&call); return; }
+    if (!PostMessageW(g_main, kCall, 0, reinterpret_cast<LPARAM>(&call))) return;
+    // as long as it takes: ``call`` must outlive the message. A window that is gone takes its messages with it.
+    while (WaitForSingleObject(done, 500) == WAIT_TIMEOUT)
+        if (!IsWindow(g_main)) return;
+}
+
 LRESULT CALLBACK subclass(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (m == kCall) {
+        Call *call = reinterpret_cast<Call *>(l);
+        const HANDLE done = call->done;
+        doCall(call);
+        SetEvent(done);
+        return 1;
+    }
     if (m == kRun) {
         Job *job = reinterpret_cast<Job *>(l);
         __try {
@@ -135,6 +169,151 @@ bool findDecks() {
         return g_turntable[0] && g_turntable[1] && g_turntable[2] && g_turntable[3];
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
+    }
+}
+
+// ---- the controller's browser controls. djay reads the controller itself (any controller it has a map for, with no
+// sharing needed from Windows), so the bridge takes them from inside djay: its music library actions, which every map
+// ends in, and the packets its processors are given. While grabbed (Wave is in front) they go to Wave instead of
+// djay's hidden library, as {"v":1,"ctl":[...]} lines: djay's actions, each with the control that caused it, and the
+// raw messages for what djay has no action for (the browse knob's push on some controllers).
+void *(*g_instanceMethod)(void *, Sel) = nullptr;                    // class_getInstanceMethod
+void *(*g_setImplementation)(void *, void *) = nullptr;              // method_setImplementation
+volatile LONG g_grab = 0;
+bool g_controlsHooked = false;
+constexpr int kControls = 64, kControlSize = 160;
+SRWLOCK g_ctlLock = SRWLOCK_INIT;
+char g_ctl[kControls][kControlSize];
+int g_ctlCount = 0;
+__declspec(thread) int t_status = 0, t_data = 0;                     // the control whose action djay is carrying out
+
+void pushControl(const char *entry) {
+    AcquireSRWLockExclusive(&g_ctlLock);
+    if (g_ctlCount < kControls) strncpy_s(g_ctl[g_ctlCount++], entry, _TRUNCATE);
+    ReleaseSRWLockExclusive(&g_ctlLock);
+}
+void action(const char *name, double value) {
+    char e[kControlSize];
+    std::snprintf(e, sizeof e, "{\"a\":\"%s\",\"v\":%.3f,\"s\":%d,\"d\":%d}", name, value, t_status, t_data);
+    pushControl(e);
+}
+
+// Each hooked action: while grabbed it goes to Wave alone, otherwise to djay as ever.
+#define BUTTON(name)                                     \
+    void (*old_##name)(Id, Sel, int) = nullptr;          \
+    void hook_##name(Id self, Sel cmd, int v) {          \
+        if (g_grab) action(#name, v);                    \
+        else old_##name(self, cmd, v);                   \
+    }
+#define ROTARY(name)                                     \
+    void (*old_##name)(Id, Sel, float) = nullptr;        \
+    void hook_##name(Id self, Sel cmd, float v) {        \
+        if (g_grab) action(#name, v);                    \
+        else old_##name(self, cmd, v);                   \
+    }                                                    \
+    void (*oldOn_##name)(Id, Sel, float, Id) = nullptr;  \
+    void hookOn_##name(Id self, Sel cmd, float v, Id d) {\
+        if (g_grab) action(#name, v);                    \
+        else oldOn_##name(self, cmd, v, d);              \
+    }
+ROTARY(libraryRotary) ROTARY(sectionRotary)
+BUTTON(libraryUp) BUTTON(libraryDown) BUTTON(libraryBack) BUTTON(librarySelect) BUTTON(toggleLibrarySource)
+BUTTON(toggleLibraryVisible) BUTTON(load1) BUTTON(load2) BUTTON(load3) BUTTON(load4) BUTTON(load1NoInstantDouble)
+BUTTON(load2NoInstantDouble) BUTTON(load3NoInstantDouble) BUTTON(load4NoInstantDouble) BUTTON(loadSelection)
+#undef BUTTON
+#undef ROTARY
+
+void (*old_modelValue)(Id, Sel, Id, Id, Id, Id, Id) = nullptr;
+void hook_modelValue(Id self, Sel cmd, Id value, Id keyPath, Id target, Id mapping, Id metadata) {
+    const int status = t_status, data = t_data;
+    __try {
+        if (mapping && can(mapping, "midiStatus")) {
+            t_status = send<signed char>(mapping, "midiStatus") & 0xFF;
+            t_data = send<signed char>(mapping, "midiData") & 0xFF;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    old_modelValue(self, cmd, value, keyPath, target, mapping, metadata);
+    t_status = status;
+    t_data = data;
+}
+
+// Which controller, for Wave to know its layout: the port's name and djay's class for it ("PioneerDDJFLX10Processor").
+void controllerName(Id processor, char *out, size_t size) {
+    out[0] = 0;
+    char port[48] = "";
+    __try {
+        Id endpoint = can(processor, "endpoint") ? send<Id>(processor, "endpoint") : nullptr;
+        Id name = endpoint && can(endpoint, "deviceName") ? send<Id>(endpoint, "deviceName") : nullptr;
+        if (name && can(name, "UTF8String")) {
+            size_t n = 0;
+            for (const char *s = utf8(name); s && *s && n + 1 < sizeof port; ++s)
+                if (static_cast<unsigned char>(*s) >= 0x20 && *s != '"' && *s != '\\') port[n++] = *s;
+            port[n] = 0;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    __try {
+        const char *kind = g_className && g_objectGetClass ? g_className(g_objectGetClass(processor)) : nullptr;
+        std::snprintf(out, size, "%s %s", port, kind ? kind : "");
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+
+void (*old_packet)(Id, Sel, const unsigned char *, unsigned short, double) = nullptr;
+void hook_packet(Id self, Sel cmd, const unsigned char *bytes, unsigned short length, double at) {
+    // Presses, and the knobs of the browser section's channel (every knob at grab 2): never the jog wheels' stream,
+    // system exclusive or the clock.
+    if (g_grab && bytes && length >= 3 && length <= 12 &&
+        (((bytes[0] & 0xF0) == 0x90 && bytes[2]) || bytes[0] == 0xB6 || (g_grab == 2 && (bytes[0] & 0xF0) == 0xB0))) {
+        char name[96], hex[32], e[kControlSize];
+        controllerName(self, name, sizeof name);
+        for (int i = 0; i < length; ++i) std::snprintf(hex + i * 2, 3, "%02x", bytes[i]);
+        std::snprintf(e, sizeof e, "{\"dev\":\"%s\",\"m\":\"%s\"}", name, hex);
+        pushControl(e);
+    }
+    old_packet(self, cmd, bytes, length, at);
+}
+
+template <class F> bool hook(const char *className, const char *selector, F replacement, F *old) {
+    Id c = cls(className);
+    void *method = c ? g_instanceMethod(c, g_selRegister(selector)) : nullptr;
+    if (!method) {
+        say("controller: djay has no -[%s %s]", className, selector);
+        return false;
+    }
+    *old = reinterpret_cast<F>(g_setImplementation(method, reinterpret_cast<void *>(replacement)));
+    return true;
+}
+
+void hookControls() {
+    if (!g_instanceMethod || !g_setImplementation) return;
+    __try {
+        const char *library = "ARMidiMusicLibrary";
+#define BUTTON(name, selector) hook(library, selector, hook_##name, &old_##name)
+        bool ok = BUTTON(load1, "setLoad1:");
+        ok = BUTTON(load2, "setLoad2:") && ok;
+        ok = BUTTON(load3, "setLoad3:") && ok;
+        ok = BUTTON(load4, "setLoad4:") && ok;
+        ok = BUTTON(toggleLibraryVisible, "setToggleLibraryVisible:") && ok;
+        ok = hook(library, "setLibraryRotary:", hook_libraryRotary, &old_libraryRotary) && ok;
+        BUTTON(libraryBack, "setLibraryBack:");
+        BUTTON(libraryUp, "setLibraryUp:");
+        BUTTON(libraryDown, "setLibraryDown:");
+        BUTTON(librarySelect, "setLibrarySelect:");
+        BUTTON(toggleLibrarySource, "setToggleLibrarySource:");
+        BUTTON(load1NoInstantDouble, "setLoad1NoInstantDouble:");
+        BUTTON(load2NoInstantDouble, "setLoad2NoInstantDouble:");
+        BUTTON(load3NoInstantDouble, "setLoad3NoInstantDouble:");
+        BUTTON(load4NoInstantDouble, "setLoad4NoInstantDouble:");
+        BUTTON(loadSelection, "setLoadSelection:");
+#undef BUTTON
+        hook(library, "setLibraryRotary:onTurntable:", hookOn_libraryRotary, &oldOn_libraryRotary);
+        hook(library, "setSectionRotary:", hook_sectionRotary, &old_sectionRotary);
+        hook(library, "setSectionRotary:onTurntable:", hookOn_sectionRotary, &oldOn_sectionRotary);
+        hook("ARMidiPacketProcessor", "setMidiModelValue:forKeyPath:onTarget:forMapping:metadata:", hook_modelValue, &old_modelValue);
+        hook("ARMidiPacketProcessor", "processMidiPacket:withLength:atTime:", hook_packet, &old_packet);
+        g_controlsHooked = ok;
+        say("controller: %s", ok ? "its browser controls can go to Wave" : "djay's library actions were not all found");
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        say("controller: could not hook djay's actions");
     }
 }
 
@@ -247,7 +426,7 @@ int regionJson(Id r, char *out, size_t size) {
 size_t regionsJson(Id array, char *out, size_t size, const char *name, int deck, bool describe) {
     size_t n = static_cast<size_t>(std::snprintf(out, size, "\"%s\":[", name));
     const size_t count = arrayCount(array);
-    for (size_t i = 0; i < count && i < 400 && n + 80 < size; ++i) {
+    for (size_t i = 0; i < count && i < 400 && n + 120 < size; ++i) {
         Id r = send<Id>(array, "objectAtIndex:", static_cast<unsigned long long>(i));
         if (describe && i < 3 && r && can(r, "description")) say("deck %d %s[%zu] %s", deck + 1, name, i, utf8(send<Id>(r, "description")));
         if (i) out[n++] = ',';
@@ -268,11 +447,12 @@ bool analysisJson(int i, int tries, char *out, size_t size) {
         size_t n = static_cast<size_t>(std::snprintf(out, size, "{\"v\":1,\"analysis\":{\"n\":%d,\"hasSeg\":%s,", i + 1, hasSeg ? "true" : "false"));
         Id structure = can(song, "songStructure") ? send<Id>(song, "songStructure") : nullptr;
         Id segments = structure && can(structure, "songSegments") ? send<Id>(structure, "songSegments") : nullptr;
-        n += regionsJson(segments, out + n, size - n, "seg", i, true);
+        // each list gets its own share of the line: a long track's could otherwise run off the end of it
+        n += regionsJson(segments, out + n, size / 3, "seg", i, true);
         out[n++] = ',';
-        n += regionsJson(can(song, "songVocalSegments") ? send<Id>(song, "songVocalSegments") : nullptr, out + n, size - n, "vocal", i, true);
+        n += regionsJson(can(song, "songVocalSegments") ? send<Id>(song, "songVocalSegments") : nullptr, out + n, size / 4, "vocal", i, true);
         out[n++] = ',';
-        n += regionsJson(can(song, "songKickDrumSegments") ? send<Id>(song, "songKickDrumSegments") : nullptr, out + n, size - n, "kick", i, true);
+        n += regionsJson(can(song, "songKickDrumSegments") ? send<Id>(song, "songKickDrumSegments") : nullptr, out + n, size / 4, "kick", i, true);
         // tempo and key over the track: only where they change
         const float duration = send<float>(t, "songDuration");
         n += static_cast<size_t>(std::snprintf(out + n, size - n, ",\"bpm\":["));
@@ -455,6 +635,60 @@ int g_waveTries[4] = {};
 bool g_waveDone[4] = {};
 int g_waveBeats[4] = {};
 
+// What one tick reads from djay, filled on its main thread and written to Wave from the state thread.
+struct Reading {
+    int tick;
+    char line[24576];
+    size_t length;
+    char ana[4][24000];
+    bool hasAna[4];
+    char *wave[4];          // a heap block the state thread frees
+    size_t waveLength[4];
+};
+
+void readDjay(void *with) {
+    Reading &r = *static_cast<Reading *>(with);
+    static long long keyFormat = -1;
+    if (keyFormat < 0 || r.tick % 50 == 0) keyFormat = djayKeyFormat();
+    size_t n = static_cast<size_t>(std::snprintf(r.line, sizeof r.line, "{\"v\":1,\"keyFormat\":%lld,\"controls\":%d,\"decks\":[", keyFormat, g_controlsHooked ? 1 : 0));
+    for (int i = 0; i < 4; ++i) {
+        char d[5600];
+        deckJson(i, d, sizeof d);
+        n += static_cast<size_t>(std::snprintf(r.line + n, sizeof r.line - n, "%s%s", i ? "," : "", d));
+    }
+    n += static_cast<size_t>(std::snprintf(r.line + n, sizeof r.line - n, "]}\n"));
+    r.length = n;
+    // each deck's waveform and song analysis, once djay has them (a new song starts it over)
+    for (int i = 0; i < 4; ++i) {
+        Id track = nullptr, song = nullptr;
+        __try {
+            track = send<Id>(g_turntable[i], "songTrack");
+            if (can(g_turntable[i], "song")) song = send<Id>(g_turntable[i], "song");
+        } __except (EXCEPTION_EXECUTE_HANDLER) {}
+        if (track != g_seenTrack[i] || song != g_seenSong[i]) {
+            g_seenTrack[i] = track; g_seenSong[i] = song; g_anaTries[i] = 0; g_anaDone[i] = !track;
+            g_waveTries[i] = 0; g_waveDone[i] = !track;
+        }
+        // djay's waveform: as soon as it is whole (looked for twice a second, for two minutes)
+        if (!g_waveDone[i] && r.tick % 45 == i * 9) {
+            r.wave[i] = waveJson(i, g_waveTries[i], &r.waveLength[i]);
+            if (r.wave[i]) g_waveDone[i] = true;
+            else if (++g_waveTries[i] > 240) {
+                g_waveDone[i] = true;
+                say("no waveform from djay for deck %d", i + 1);
+            }
+        }
+        if (g_anaDone[i] || r.tick % 90) continue;   // about once a second
+        if (analysisJson(i, ++g_anaTries[i], r.ana[i], sizeof r.ana[i])) g_anaDone[i] = r.hasAna[i] = true;
+    }
+}
+
+// Loads held stopped and Wave's own loops, every 10 ms while there are any.
+void steerDecks(void *) {
+    checkLoops();
+    guardLoads();
+}
+
 DWORD WINAPI stateThread(void *) {
     int tick = 0;
     // 0x2: high resolution (Windows 10 1803 on), without changing the timer for the rest of the system
@@ -464,9 +698,10 @@ DWORD WINAPI stateThread(void *) {
         due.QuadPart = -100000;  // 10 ms
         if (timer && SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)) WaitForSingleObject(timer, 100);
         else Sleep(10);
-        checkLoops();
-        guardLoads();
-        if (++tick % 2) continue;
+        bool steering = false;
+        for (int i = 0; i < 4; ++i) steering = steering || g_loop[i].active || g_guard[i].active;
+        if (steering) onDjay(steerDecks, nullptr);
+        ++tick;   // controller events go every 10 ms, the decks every 20
         if (g_statePipe == INVALID_HANDLE_VALUE) {
             g_statePipe = CreateNamedPipeA("\\\\.\\pipe\\djay_wave_state", PIPE_ACCESS_OUTBOUND | FILE_FLAG_OVERLAPPED, PIPE_TYPE_BYTE | PIPE_WAIT, 1, 65536, 4096, 0, nullptr);
             if (g_statePipe == INVALID_HANDLE_VALUE) continue;
@@ -486,56 +721,41 @@ DWORD WINAPI stateThread(void *) {
             if (!connected) continue;
             say("Wave connected to the state pipe");
         }
-        void *pool = g_poolPush ? g_poolPush() : nullptr;
-        char line[24576];
-        static long long keyFormat = -1;
-        if (keyFormat < 0 || tick % 50 == 0) keyFormat = djayKeyFormat();
-        size_t n = static_cast<size_t>(std::snprintf(line, sizeof line, "{\"v\":1,\"keyFormat\":%lld,\"decks\":[", keyFormat));
+        {
+            static char ctl[kControls * (kControlSize + 1) + 32];
+            size_t k = 0;
+            AcquireSRWLockExclusive(&g_ctlLock);
+            for (int i = 0; i < g_ctlCount; ++i)
+                k += static_cast<size_t>(std::snprintf(ctl + k, sizeof ctl - k, "%s%s", i ? "," : "{\"v\":1,\"ctl\":[", g_ctl[i]));
+            g_ctlCount = 0;
+            ReleaseSRWLockExclusive(&g_ctlLock);
+            if (k) {
+                k += static_cast<size_t>(std::snprintf(ctl + k, sizeof ctl - k, "]}\n"));
+                writeLine(ctl, k);   // a broken pipe shows on the next decks line
+            }
+        }
+        if (tick % 2) continue;
+        static Reading r;
+        r.tick = tick;
+        r.length = 0;
+        for (int i = 0; i < 4; ++i) { r.hasAna[i] = false; r.wave[i] = nullptr; r.waveLength[i] = 0; }
+        onDjay(readDjay, &r);
+        if (!r.length) continue;
+        BOOL ok = writeLine(r.line, r.length);
         for (int i = 0; i < 4; ++i) {
-            char d[5600];
-            deckJson(i, d, sizeof d);
-            n += static_cast<size_t>(std::snprintf(line + n, sizeof line - n, "%s%s", i ? "," : "", d));
-        }
-        n += static_cast<size_t>(std::snprintf(line + n, sizeof line - n, "]}\n"));
-        BOOL ok = writeLine(line, n);
-        // each deck's song analysis, once its structure is in (a new song starts it over)
-        for (int i = 0; ok && i < 4; ++i) {
-            Id track = nullptr, song = nullptr;
-            __try {
-                track = send<Id>(g_turntable[i], "songTrack");
-                if (can(g_turntable[i], "song")) song = send<Id>(g_turntable[i], "song");
-            } __except (EXCEPTION_EXECUTE_HANDLER) {}
-            if (track != g_seenTrack[i] || song != g_seenSong[i]) {
-                g_seenTrack[i] = track; g_seenSong[i] = song; g_anaTries[i] = 0; g_anaDone[i] = !track;
-                g_waveTries[i] = 0; g_waveDone[i] = !track;
+            if (r.wave[i]) {
+                if (ok) ok = writeLine(r.wave[i], r.waveLength[i]);
+                say("waveform sent for deck %d (%zu bytes)", i + 1, r.waveLength[i]);
+                HeapFree(GetProcessHeap(), 0, r.wave[i]);
             }
-            // djay's waveform: as soon as it is whole (looked for twice a second, for two minutes)
-            if (!g_waveDone[i] && tick % 45 == i * 9) {
-                void *pool = g_poolPush ? g_poolPush() : nullptr;
-                size_t length = 0;
-                char *wave = waveJson(i, g_waveTries[i], &length);
-                if (pool && g_poolPop) g_poolPop(pool);
-                if (wave) {
-                    g_waveDone[i] = true;
-                    ok = writeLine(wave, length);
-                    say("waveform sent for deck %d (%zu bytes)", i + 1, length);
-                    HeapFree(GetProcessHeap(), 0, wave);
-                } else if (++g_waveTries[i] > 240) {
-                    g_waveDone[i] = true;
-                    say("no waveform from djay for deck %d", i + 1);
-                }
-            }
-            if (g_anaDone[i] || tick % 90) continue;   // about once a second
-            char ana[24000];
-            if (analysisJson(i, ++g_anaTries[i], ana, sizeof ana)) {
-                g_anaDone[i] = true;
-                ok = writeLine(ana, std::strlen(ana));
-                say("analysis sent for deck %d (%zu bytes, after %d tries)", i + 1, std::strlen(ana), g_anaTries[i]);
+            if (r.hasAna[i] && ok) {
+                ok = writeLine(r.ana[i], std::strlen(r.ana[i]));
+                say("analysis sent for deck %d (%zu bytes, after %d tries)", i + 1, std::strlen(r.ana[i]), g_anaTries[i]);
             }
         }
-        if (pool && g_poolPop) g_poolPop(pool);
         if (!ok) {
             say("state pipe closed");
+            g_grab = 0;   // Wave is gone: the controller is djay's again
             DisconnectNamedPipe(g_statePipe);
             connected = false;
             for (int i = 0; i < 4; ++i) { g_seenTrack[i] = nullptr; g_seenSong[i] = nullptr; g_anaDone[i] = false; g_waveDone[i] = false; }
@@ -549,7 +769,14 @@ bool runCommand(const char *line) {
     __try {
         int n = 0;
         char verb[32] = "";
-        if (std::sscanf(line, "%31s %d", verb, &n) < 2 || n < 1 || n > 4) return false;
+        if (std::sscanf(line, "%31s %d", verb, &n) < 2) return false;
+        if (!std::strcmp(verb, "grab")) {   // grab 1: the controller's browser controls to Wave; grab 0: to djay
+            // grab 2: every knob message too (Wave is learning a control, or was taught one on another channel)
+            const LONG level = n < 0 ? 0 : n > 2 ? 2 : n;
+            if ((InterlockedExchange(&g_grab, level) != 0) != (level != 0)) say("controller: browser controls to %s", level ? "Wave" : "djay");
+            return true;
+        }
+        if (n < 1 || n > 4) return false;
         int i = n - 1;
         Id t = g_turntable[i];
         const char *rest = std::strchr(std::strchr(line, ' ') + 1, ' ');
@@ -580,6 +807,12 @@ bool runCommand(const char *line) {
     }
 }
 
+struct Command { const char *line; bool ok; };
+void commandOnDjay(void *with) {
+    Command &c = *static_cast<Command *>(with);
+    c.ok = runCommand(c.line);
+}
+
 DWORD WINAPI commandThread(void *) {
     for (;;) {
         HANDLE pipe = CreateNamedPipeA("\\\\.\\pipe\\djay_wave_cmd", PIPE_ACCESS_INBOUND, PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1, 4096, 65536, 0, nullptr);
@@ -595,7 +828,9 @@ DWORD WINAPI commandThread(void *) {
                 while ((nl = std::strchr(start, '\n'))) {
                     *nl = 0;
                     if (nl > start && nl[-1] == '\r') nl[-1] = 0;
-                    if (!runCommand(start)) say("bad command: %s", start);
+                    Command c{start, false};
+                    onDjay(commandOnDjay, &c);
+                    if (!c.ok) say("bad command: %s", start);
                     start = nl + 1;
                 }
                 have = static_cast<size_t>(buf + have - start);
@@ -603,6 +838,7 @@ DWORD WINAPI commandThread(void *) {
                 if (have > sizeof buf - 2) have = 0;
             }
         }
+        g_grab = 0;
         DisconnectNamedPipe(pipe);
         CloseHandle(pipe);
     }
@@ -634,12 +870,15 @@ DWORD WINAPI start(void *) {
     g_selRegister = reinterpret_cast<Sel (*)(const char *)>(GetProcAddress(objc, "sel_registerName"));
     if (!g_msgSend || !g_getClass || !g_selRegister) { say("objc entry points missing"); return 2; }
     g_objectGetClass = reinterpret_cast<void *(*)(Id)>(GetProcAddress(objc, "object_getClass"));
+    g_className = reinterpret_cast<const char *(*)(void *)>(GetProcAddress(objc, "class_getName"));
     g_instanceVariable = reinterpret_cast<void *(*)(void *, const char *)>(GetProcAddress(objc, "class_getInstanceVariable"));
     g_ivarOffset = reinterpret_cast<ptrdiff_t (*)(void *)>(GetProcAddress(objc, "ivar_getOffset"));
     g_poolPush = reinterpret_cast<void *(*)()>(GetProcAddress(objc, "objc_autoreleasePoolPush"));
     g_poolPop = reinterpret_cast<void (*)(void *)>(GetProcAddress(objc, "objc_autoreleasePoolPop"));
     if (!g_objectGetClass || !g_instanceVariable) say("no way to read instance variables: no waveform from djay");
     say("autorelease pools: %s", g_poolPush && g_poolPop ? "yes" : "no");
+    g_instanceMethod = reinterpret_cast<void *(*)(void *, Sel)>(GetProcAddress(objc, "class_getInstanceMethod"));
+    g_setImplementation = reinterpret_cast<void *(*)(void *, void *)>(GetProcAddress(objc, "method_setImplementation"));
     for (int tries = 0; tries < 120 && !findDecks(); ++tries) Sleep(1000);
     if (!g_turntable[0]) { say("no decks"); return 3; }
     EnumWindows(pick, 0);
@@ -648,6 +887,7 @@ DWORD WINAPI start(void *) {
         say("main window %p subclassed", static_cast<void *>(g_main));
     }
     say("bridge ready; decks %p %p %p %p", g_turntable[0], g_turntable[1], g_turntable[2], g_turntable[3]);
+    hookControls();
     CreateThread(nullptr, 0, commandThread, nullptr, 0, nullptr);
     stateThread(nullptr);
     return 0;

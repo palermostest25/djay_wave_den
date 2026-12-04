@@ -74,6 +74,7 @@ public:
                     std::function<void()> callback = {}, int timeoutMs = 0, const QString &key = {});
     void hideBanner(const QString &key = {});
     QString controllerSummary() const;
+    void grabController();   // tells djay's bridge whose the controller's browser controls are
     QString pillText() const;
 
 protected:

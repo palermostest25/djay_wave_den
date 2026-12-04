@@ -253,6 +253,63 @@ void Listener::stop() {
 void Listener::setLearned(const QJsonArray &learned) {
     std::lock_guard l(lock_);
     learned_ = learnedTable(learned);
+    claimed_.clear();
+}
+
+bool Listener::wantsEveryMessage() const {
+    if (learning_) return true;
+    std::lock_guard l(lock_);
+    for (const auto &[key, action] : learned_)
+        if ((key.first & 0xF0) == 0xB0 && key.first != 0xB6) return true;
+    return false;
+}
+
+void Listener::fromDjay(const QJsonArray &events) {
+    for (const QJsonValue &v : events) {
+        const QJsonObject o = v.toObject();
+        if (o.contains(QStringLiteral("m"))) {
+            Table table;
+            // Pioneer's DDJ layout: the browse knob's push (djay uses it for something else, or nothing), BACK, and the
+            // sampler volume knob. XDJs and mixers have pads and other things on these.
+            if (o.value(QStringLiteral("dev")).toString().contains(QLatin1String("DDJ"), Qt::CaseInsensitive))
+                table = {{{0x96, 0x41}, {Kind::Press}}, {{0x96, 0x65}, {Kind::Back}}, {{0xB6, 0x03}, {Kind::SamplerZoom}}};
+            {
+                std::lock_guard l(lock_);
+                for (const auto &[key, action] : learned_) table[key] = action;
+            }
+            for (const auto &[status, data1, value] : messages(QByteArray::fromHex(o.value(QStringLiteral("m")).toString().toLatin1()))) {
+                if (learning_) {
+                    if (value || (status & 0xF0) == 0xB0) emit heard(status, data1, value);
+                    continue;
+                }
+                if (table.count({status, data1})) claimed_.insert({status, data1});
+                receiveMessage(table, status, data1, value);
+            }
+            continue;
+        }
+        if (learning_ || claimed_.count({o.value(QStringLiteral("s")).toInt(), o.value(QStringLiteral("d")).toInt()})) continue;
+        const QString name = o.value(QStringLiteral("a")).toString();
+        const double value = o.value(QStringLiteral("v")).toDouble();
+        if (value == 0) continue;   // a button let go
+        if (name == QLatin1String("libraryRotary") || name == QLatin1String("sectionRotary")) {
+            // djay counts up the list as positive; Wave's steps are positive down it (the knob turned clockwise).
+            int steps = -qRound(value);
+            if (!steps) steps = value > 0 ? -1 : 1;
+            emit controller(name.startsWith('l') ? Kind::Browse : Kind::Zoom, steps, -1);
+        } else if (name == QLatin1String("libraryUp") || name == QLatin1String("libraryDown")) {
+            emit controller(Kind::Browse, name.endsWith(QLatin1String("Up")) ? -1 : 1, -1);
+        } else if (name == QLatin1String("libraryBack")) {
+            emit controller(Kind::Back, 0, -1);
+        } else if (name == QLatin1String("librarySelect") || name == QLatin1String("toggleLibrarySource")) {
+            emit controller(Kind::Press, 0, -1);   // most maps put toggleLibrarySource on the knob's push
+        } else if (name == QLatin1String("toggleLibraryVisible")) {
+            emit controller(Kind::View, 0, -1);
+        } else if (name == QLatin1String("loadSelection")) {
+            emit controller(Kind::Load, 0, -1);
+        } else if (name.startsWith(QLatin1String("load")) && name.size() > 4) {
+            if (const int deck = name[4].digitValue(); deck >= 1 && deck <= 4) emit controller(Kind::Load, 0, deck - 1);
+        }
+    }
 }
 
 QStringList Listener::controllers() const {
@@ -276,7 +333,11 @@ std::set<Kind> Listener::controls() const {
     return kinds;
 }
 
-QString Listener::status() const { std::lock_guard l(lock_); return status_; }
+QString Listener::status() const {
+    if (viaDjay_) return QStringLiteral("Wave reads the controller through djay: nothing to set up.");
+    std::lock_guard l(lock_);
+    return status_;
+}
 
 void Listener::loadMaps() {
     std::vector<std::pair<QString, Table>> maps;
@@ -403,7 +464,7 @@ void Listener::run() {
         }
         // Only where Windows shares a controller between apps (Windows MIDI Services): with classic Windows MIDI, the
         // first app to open it keeps it, and Wave must never take djay's controller from it.
-        const bool direct = shared() || force_;
+        const bool direct = !viaDjay_ && (shared() || force_);
         if (!direct && opened) closeAll();
         if (direct && !opened && t >= settleUntil) {
             opened = names;
