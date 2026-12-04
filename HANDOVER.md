@@ -48,5 +48,6 @@ were done there.
 
 ## State of the app
 
-`main` has 1.0.0 (drafted release, held back: not good enough). Branch `claude/mac-bookmarks` has since: the browser tap
-fix, djay's own RGB waveforms from the analysis files, the Mac bookmark fix. Merge it into `main` first.
+**Read START_HERE.md: it is the current task and state.** `main` has v1.2.1 (released, never tested on a real PC):
+the bridge in djay, Wave's client for it, Rekordbox and USB in the browser, sections/tempo/key markers, the screen-copy
+waveform. The old note about `claude/mac-bookmarks` is obsolete: it is merged.
