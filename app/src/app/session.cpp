@@ -99,6 +99,15 @@ Session::Session(const QString &path, bool demo, QObject *parent)
     receiver_ = new Receiver(this);
     connect(receiver_, &Receiver::packet, this, &Session::receive, Qt::QueuedConnection);
     listen();
+    if (host::Bridge::supported()) {
+        bridge_ = new host::Bridge(this);
+        connect(bridge_, &host::Bridge::state, this, &Session::bridgeState);
+        connect(bridge_, &host::Bridge::connectionChanged, this, [this](bool on) {
+            setStatus(on ? QStringLiteral("djay connected · direct link") : bridge_->problem());
+            emit changed();
+        });
+        bridge_->start();
+    }
     pollTimer_.setInterval(100);
     connect(&pollTimer_, &QTimer::timeout, this, &Session::poll);
     pollTimer_.start();
@@ -211,6 +220,62 @@ std::vector<int> Session::decksWithoutSong() const {
 }
 
 void Session::feed(const QByteArray &packet, double when) { receive(packet, when); }
+
+// djay's decks as the bridge reports them, turned into the messages djay's OSC would have sent: the rest of Wave
+// does not care which of the two it is listening to.
+void Session::bridgeState(const QJsonArray &decks) {
+    std::vector<osc::Message> out;
+    auto add = [&](int n, const QString &rest, const QVariant &value) {
+        osc::Message m;
+        m.address = QStringLiteral("/djay/turntable%1/%2").arg(n).arg(rest);
+        if (value.typeId() == QMetaType::QString) { m.types = QStringLiteral("s"); }
+        else { m.types = QStringLiteral("f"); }
+        m.args.push_back(value);
+        out.push_back(std::move(m));
+    };
+    for (const QJsonValue &v : decks) {
+        const QJsonObject o = v.toObject();
+        const int n = o.value(QStringLiteral("n")).toInt();
+        if (n < 1 || n > 4) continue;
+        BridgeSong &prev = bridgeSong_[size_t(n - 1)];
+        const bool loaded = o.value(QStringLiteral("loaded")).toBool() && o.value(QStringLiteral("dur")).toDouble() > 0;
+        QString name = o.value(QStringLiteral("name")).toString();
+        const QString path = o.value(QStringLiteral("path")).toString();
+        if (name.isEmpty() && !path.isEmpty()) name = QFileInfo(path).completeBaseName();
+        const QString artist = o.value(QStringLiteral("artist")).toString();
+        const double duration = o.value(QStringLiteral("dur")).toDouble();
+        const double bpm = o.value(QStringLiteral("bpm")).toDouble();
+        const double rate = o.value(QStringLiteral("rate")).toDouble();
+        const bool songChanged = loaded && (name != prev.name || path != prev.path || artist != prev.artist || std::abs(duration - prev.duration) > .01);
+        if (loaded != prev.loaded || songChanged) {
+            if (prev.loaded) add(n, QStringLiteral("song/loaded"), 0.0);
+            if (loaded) {
+                pathHint_[size_t(n - 1)] = path;
+                prev.songBpm = bpm > 0 ? (rate > .05 ? bpm / rate : bpm) : 0;
+                add(n, QStringLiteral("song/title"), name);
+                add(n, QStringLiteral("song/artist"), artist);
+                add(n, QStringLiteral("song/duration"), duration);
+                add(n, QStringLiteral("song/bpm"), prev.songBpm);
+                add(n, QStringLiteral("song/loaded"), 1.0);
+            } else {
+                pathHint_[size_t(n - 1)].clear();
+            }
+            prev.name = name; prev.artist = artist; prev.path = path; prev.duration = duration; prev.loaded = loaded;
+        }
+        if (!loaded) continue;
+        add(n, QStringLiteral("playback/playing"), o.value(QStringLiteral("playing")).toBool() ? 1.0 : 0.0);
+        if (bpm > 0) add(n, QStringLiteral("playback/bpm"), bpm);
+        const bool loop = o.value(QStringLiteral("loop")).toBool();
+        if (loop) {
+            add(n, QStringLiteral("loop/inTime"), o.value(QStringLiteral("loopA")).toDouble());
+            add(n, QStringLiteral("loop/outTime"), o.value(QStringLiteral("loopB")).toDouble());
+        }
+        add(n, QStringLiteral("loop/active"), loop ? 1.0 : 0.0);
+        add(n, QStringLiteral("playback/time"), o.value(QStringLiteral("time")).toDouble());
+    }
+    if (!out.empty()) receive(osc::bundle(out), now());
+}
+
 
 void Session::receive(const QByteArray &packet, double when) {
     const bool wasConnected = osc_.lastPacket >= 0 && when - osc_.lastPacket < kQuiet;
@@ -365,6 +430,7 @@ void Session::resolve(int idx) {
     const uint64_t song = o.song;
     const QString title = o.title, artist = o.artist;
     const double duration = o.duration;
+    const QString hint = pathHint_[size_t(idx)];
     d = DeckView{};
     d.song = song;
     d.status = DeckStatus{o.loaded, o.playing, o.segment, o.upcoming, o.songKey, o.key, o.meterDb};
@@ -416,7 +482,7 @@ void Session::resolve(int idx) {
         emit analysisChanged();
         emit changed();
     });
-    watcher->setFuture(QtConcurrent::run(&analysisPool_, [library, cancel, song, title, artist, duration, idx]() -> Resolved {
+    watcher->setFuture(QtConcurrent::run(&analysisPool_, [library, cancel, song, title, artist, duration, idx, hint]() -> Resolved {
         Resolved r;
         r.song = song;
         if (cancel->load()) return r;
@@ -426,6 +492,19 @@ void Session::resolve(int idx) {
             *library = file.isEmpty() ? nullptr : DjayLibrary::open(file, &error);
             if (!*library && error.isEmpty()) error = QStringLiteral("djay's library wasn't found in Music\\djay");
         }
+        auto finish = [&](const QString &file) -> Resolved {
+            QString why;
+            auto analysis = analyseFile(file, &why, cancel.get());
+            if (!analysis) {
+                r.error = QStringLiteral("No waveform: %1").arg(why);
+                qCWarning(lcSession) << "Deck" << idx + 1 << "analysis failed:" << why;
+                return r;
+            }
+            analysis->cues = r.cues;
+            analysis->originalBpm = r.bpm;
+            r.analysis = analysis;
+            return r;
+        };
         // djay's own analysis of this track first: its RGB waveform and beat grid, for every track djay has analysed
         // (its library's, Rekordbox's, a USB stick's, streamed), found by djay's title ID for what OSC reported.
         const QString id = djayTitleId(title, artist, duration);
@@ -451,22 +530,26 @@ void Session::resolve(int idx) {
         } else {
             qCInfo(lcSession) << "Deck" << idx + 1 << ": no analysis of" << title << "by djay (" << id << ")";
         }
-        if (!*library) {
-            r.error = QStringLiteral("No waveform: %1").arg(error);
-            return r;
-        }
-        (*library)->refresh(&error);
-        auto track = (*library)->match(title, artist, duration);
-        if (!track) {
+        std::optional<DjayTrack> track;
+        if (*library) {
+            (*library)->refresh(&error);
+            track = (*library)->match(title, artist, duration);
             // djay may not have written a track it has just added yet: a second look, a moment later.
-            for (int i = 0; i < 8 && !track && !cancel->load(); ++i) {
+            for (int i = 0; i < 8 && !track && hint.isEmpty() && !cancel->load(); ++i) {
                 QThread::msleep(500);
                 (*library)->refresh();
                 track = (*library)->match(title, artist, duration);
             }
+        } else if (hint.isEmpty()) {
+            r.error = QStringLiteral("No waveform: %1").arg(error);
+            return r;
         }
         if (cancel->load()) return r;
         if (!track) {
+            if (!hint.isEmpty()) {  // the bridge knows the file even where djay's own library does not
+                r.meta.path = hint;
+                return finish(hint);
+            }
             r.live = true;
             r.error = QStringLiteral("Not in djay's library: the waveform follows the sound as it plays");
             qCInfo(lcSession) << "Deck" << idx + 1 << ":" << title << "not found in djay's library";
@@ -481,22 +564,14 @@ void Session::resolve(int idx) {
         if (data.bpm > 0) r.bpm = data.bpm;
         qCInfo(lcSession).noquote() << "Deck" << idx + 1 << "track" << track->id << QDir::toNativeSeparators(track->path)
                                     << "cues" << r.cues.size() << "records:" << data.debug.left(1500);
-        if (track->path.isEmpty()) {
+        const QString file = track->path.isEmpty() ? hint : track->path;
+        if (file.isEmpty()) {
             r.live = true;
             r.error = QStringLiteral("Streamed track: the waveform follows the sound as it plays");
             return r;
         }
-        QString why;
-        auto analysis = analyseFile(track->path, &why, cancel.get());
-        if (!analysis) {
-            r.error = QStringLiteral("No waveform: %1").arg(why);
-            qCWarning(lcSession) << "Deck" << idx + 1 << "analysis failed:" << why;
-            return r;
-        }
-        analysis->cues = r.cues;
-        analysis->originalBpm = r.bpm;
-        r.analysis = analysis;
-        return r;
+        r.meta.path = file;
+        return finish(file);
     }));
 }
 
@@ -509,10 +584,27 @@ QString Session::loadUnavailable() const {
 #endif
 }
 
-bool Session::loadTrack(const DjayTrack &track) {
+bool Session::loadTrack(const DjayTrack &track, int deck) {
     QString why = loadUnavailable();
     if (why.isEmpty() && track.path.isEmpty()) why = QStringLiteral("%1 is streamed: load it from djay's own browser").arg(track.title);
     if (why.isEmpty() && loading_) why = QStringLiteral("Still loading %1").arg(loading_->title);
+    if (why.isEmpty() && bridgeConnected()) {
+        // Straight onto a deck: the one asked for, else an empty one, else a stopped one.
+        if (deck < 0) {
+            for (int i = 0; i < 4 && deck < 0; ++i) if (!osc_.deck(i).loaded) deck = i;
+            for (int i = 0; i < 4 && deck < 0; ++i) if (!osc_.deck(i).playing) deck = i;
+        }
+        if (deck < 0) {
+            emit loadStatus(QStringLiteral("Every deck is playing: pick a deck to load onto"));
+            return false;
+        }
+        bridge_->send(QStringLiteral("load %1 %2").arg(deck + 1).arg(QDir::toNativeSeparators(track.path)));
+        Loading l{track.title, track.path, now() + 10, {}};
+        for (int i = 0; i < 4; ++i) l.songs[size_t(i)] = osc_.deck(i).song;
+        loading_ = l;
+        emit loadStatus(QStringLiteral("Loading %1 on deck %2…").arg(track.title).arg(deck + 1));
+        return true;
+    }
     if (why.isEmpty() && connected()) {
         bool stopped = false;
         for (int i = 0; i < 4; ++i) stopped = stopped || !osc_.deck(i).playing;

@@ -86,9 +86,24 @@ endif()
 
 set(WAVE_RESOURCES resources/resources.qrc)
 
+# The djay bridge: a DLL Wave loads into djay Pro on Windows. It travels inside Wave's exe (one file, nothing to install).
+if(WIN32)
+  add_library(djay_bridge SHARED ../native/djay_bridge/bridge.cpp)
+  target_link_libraries(djay_bridge PRIVATE user32)
+  set_target_properties(djay_bridge PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bridge-dll")
+  target_compile_options(djay_bridge PRIVATE /EHa)
+endif()
+
 qt_add_executable(DjayWave WIN32 MACOSX_BUNDLE src/main.cpp ${WAVE_RESOURCES})
 target_link_libraries(DjayWave PRIVATE waveapp)
 set_target_properties(DjayWave PROPERTIES OUTPUT_NAME "djay Wave")
+if(WIN32)
+  add_dependencies(DjayWave djay_bridge)
+  # rcc reads the DLL when Wave links, so it is copied to where the resource file names it
+  add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/bridge/djay_bridge.dll" COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:djay_bridge> "${CMAKE_BINARY_DIR}/bridge/djay_bridge.dll" DEPENDS djay_bridge)
+  file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/bridge")
+  qt_add_resources(DjayWave bridge_resources PREFIX "/bridge" BASE "${CMAKE_BINARY_DIR}/bridge" FILES "${CMAKE_BINARY_DIR}/bridge/djay_bridge.dll")
+endif()
 if(WIN32)
   configure_file(resources/wave.rc.in "${CMAKE_CURRENT_BINARY_DIR}/wave.rc" @ONLY)
   target_sources(DjayWave PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/wave.rc")

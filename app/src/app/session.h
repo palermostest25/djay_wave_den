@@ -9,6 +9,7 @@
 #include "core/osc.h"
 #include "core/settings.h"
 #include "core/timeline.h"
+#include "host/bridge.h"
 
 #include <QFutureWatcher>
 #include <QObject>
@@ -93,8 +94,15 @@ public:
 
     // Hands a track to djay, which loads it on a deck that isn't playing.
     QString loadUnavailable() const;
-    bool loadTrack(const DjayTrack &track);
+    bool loadTrack(const DjayTrack &track, int deck = -1);  // deck 0-3, or -1: the first stopped one
     bool loading() const { return loading_.has_value(); }
+
+    // The bridge inside djay (Windows): live decks from djay itself. The controller plays djay; Wave only shows it and loads tracks.
+    host::Bridge *bridge() const { return bridge_; }
+    bool bridgeConnected() const { return bridge_ && bridge_->connected(); }
+    void bridgeState(const QJsonArray &decks);
+    // Where the deck's file is, as djay's bridge reports it ("" otherwise).
+    QString bridgePath(int deck) const { return pathHint_[size_t(deck)]; }
 
     // Feeds a packet as if djay sent it (tests, the demo feed).
     void feed(const QByteArray &packet, double when);
@@ -117,6 +125,10 @@ private:
     void setStatus(const QString &s);
 
     bool demo_ = false;
+    host::Bridge *bridge_ = nullptr;
+    std::array<QString, 4> pathHint_;
+    struct BridgeSong { QString name, artist, path; double duration = 0; bool loaded = false; double songBpm = 0; };
+    std::array<BridgeSong, 4> bridgeSong_;
     std::array<DeckView, 4> decks_;
     osc::Decks osc_;
     Receiver *receiver_ = nullptr;

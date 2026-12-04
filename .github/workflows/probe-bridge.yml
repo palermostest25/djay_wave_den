@@ -1,0 +1,48 @@
+name: Probe djay bridge (Windows)
+
+# A test bridge inside djay on GitHub's Windows machine: can it be loaded, and what do djay's Objective-C classes offer?
+on:
+  workflow_dispatch:
+  push:
+    paths: ['probe/bridge/**', 'native/djay_bridge/**', 'probe/bridge.ps1', '.github/workflows/probe-bridge.yml']
+
+permissions:
+  contents: write   # results pushed to the probe-bridge-results branch
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: LABSN/sound-ci-helpers@v1
+        continue-on-error: true
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Build the test bridge and the injector
+        shell: cmd
+        run: |
+          cl /nologo /O2 /MT /EHsc /W4 /LD probe\bridge\djay_probe.cpp /Fe:probe\bridge\djay_probe.dll /link psapi.lib || exit /b 1
+          cl /nologo /O2 /MT /EHsc /W3 /LD probe\bridge\djay_probe2.cpp /Fe:probe\bridge\djay_probe2.dll /link user32.lib || exit /b 1
+          cl /nologo /O2 /MT /EHsc /W4 probe\bridge\inject.cpp /Fe:probe\bridge\inject.exe /link advapi32.lib || exit /b 1
+          cl /nologo /O2 /MT /EHsc /W3 /LD native\djay_bridge\bridge.cpp /Fe:native\djay_bridge\djay_bridge.dll /link user32.lib || exit /b 1
+          cl /nologo /O2 /MT /EHsc /W3 native\djay_bridge\test_client.cpp /Fe:native\djay_bridge\test_client.exe || exit /b 1
+      - name: djay, then the bridge inside it
+        shell: powershell
+        run: .\probe\bridge.ps1 -Dll "$PWD\native\djay_bridge\djay_bridge.dll" -Client "$PWD\native\djay_bridge\test_client.exe"
+      - name: Push the findings
+        if: always()
+        shell: bash
+        run: |
+          mkdir results
+          find out -type f -size -40M -exec cp --parents {} results/ \;
+          cd results
+          git init -q && git checkout -q -b probe-bridge-results
+          echo "Run ${{ github.run_id }} of ${{ github.sha }}" > RUN.txt
+          git add -A
+          git -c user.name='djay probe' -c user.email='probe@users.noreply.github.com' commit -qm "Bridge probe run ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" probe-bridge-results
