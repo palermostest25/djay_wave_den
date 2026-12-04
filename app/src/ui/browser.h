@@ -1,7 +1,7 @@
 // The touch browser, in the style of a deck's own: categories down the left (tracks, playlists, artists, keys,
 // history, search), a back bar with tappable breadcrumbs and search across the top, drill-down lists and tracks in
 // the middle, and the load bar below. djay's library is read on a worker of its own, so the waveforms never wait.
-// LOAD hands the track to djay, which puts it on a deck that isn't playing.
+// LOAD 1-4 puts the track on that deck. A deck that is playing is never loaded onto.
 #pragma once
 
 #include "core/djaylib.h"
@@ -10,10 +10,13 @@
 #include <QThreadPool>
 #include <QWidget>
 
+#include <array>
 #include <functional>
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
+#include <vector>
 
 class QHBoxLayout;
 class QLabel;
@@ -26,11 +29,11 @@ class QTimer;
 
 namespace wave {
 
+class DeckButton;
 class TrackModel;
 class CategoryModel;
 class NavTile;
 class LoadBar;
-class LoadButton;
 class TouchKeyboard;
 struct LibrarySnapshot;
 
@@ -44,7 +47,7 @@ public:
     int step(int delta);
     bool enter();
     bool goBack();
-    void loadHighlighted() { load(); }
+    void loadHighlighted(int deck = -1) { load(deck); }   // -1: an empty deck, else a stopped one
     bool showsList() const;
     void focusForKnob();
     void focusSearch();
@@ -55,14 +58,17 @@ public:
     std::optional<DjayTrack> selectedTrack() const;
     void setOpenOn(const QString &mode) { openOn_ = mode; }
     void setKeyboard(const QString &which) { keyboardMode_ = which; }
-    // What each deck has now (djay's title IDs), for the deck numbers on rows, and why LOAD can't be used ("" if it can).
-    void setDecks(const std::map<int, QString> &loaded, const QString &unavailable);
+    // What each deck has now (djay's title IDs), for the deck numbers on rows, why LOAD can't be used ("" if it can),
+    // the deck buttons' order on screen and which decks are playing.
+    void setDecks(const std::map<int, QString> &loaded, const QString &unavailable, const std::vector<int> &order = {},
+                  const std::set<int> &playing = {});
     void showLoadStatus(const QString &text);
     void shutdown();
     int trackCount() const;
 
 signals:
-    void loadRequested(const wave::DjayTrack &track);
+    void loadRequested(const wave::DjayTrack &track, int deck);
+    void tracksRead(const std::vector<wave::DjayTrack> &files);   // every track with a file and an artist
 
 private:
     struct View {
@@ -79,7 +85,9 @@ private:
     void refreshView();
     void sortBy(int column);
     void selectionChanged();
-    void load();
+    void load(int deck);
+    void syncDeckButtons();
+    QString lockedBecause(int deck) const;
     void toggleKeyboard();
 
     std::shared_ptr<std::unique_ptr<DjayLibrary>> library_;
@@ -105,7 +113,10 @@ private:
     TouchKeyboard *keyboard_;
     QLabel *message_;
     LoadBar *loadBar_;
-    LoadButton *loadButton_;
+    QHBoxLayout *deckRow_ = nullptr;
+    std::array<DeckButton *, 4> deckButtons_{};
+    std::vector<int> deckOrder_;
+    std::set<int> playing_;
     QTimer *debounce_;
 };
 

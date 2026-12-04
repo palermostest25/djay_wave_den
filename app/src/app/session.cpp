@@ -4,6 +4,7 @@
 #include "core/analyse.h"
 #include "core/clock.h"
 #include "core/djaymeta.h"
+#include "core/keys.h"
 #include "host/djay.h"
 
 #include <QDir>
@@ -97,14 +98,24 @@ Session::Session(const QString &path, bool demo, QObject *parent)
         setStatus(QStringLiteral("DEMO · synthetic decks"));
         return;
     }
-    receiver_ = new Receiver(this);
-    connect(receiver_, &Receiver::packet, this, &Session::receive, Qt::QueuedConnection);
-    listen();
-    if (host::Bridge::supported()) {
+    // Tests run beside a real djay without hearing it or reaching into it.
+    const bool alone = qEnvironmentVariableIsSet("DJAY_WAVE_NO_DJAY");
+    if (!alone) {
+        receiver_ = new Receiver(this);
+        connect(receiver_, &Receiver::packet, this, &Session::receiveOsc, Qt::QueuedConnection);
+        listen();
+    }
+    if (!alone && host::Bridge::supported()) {
         bridge_ = new host::Bridge(this);
         connect(bridge_, &host::Bridge::state, this, &Session::bridgeState);
         connect(bridge_, &host::Bridge::analysis, this, &Session::bridgeAnalysis);
+        connect(bridge_, &host::Bridge::wave, this, &Session::bridgeWave);
+        connect(bridge_, &host::Bridge::keyFormat, this, [this](int format) {
+            setDjayKeyFormat(format);
+            emit changed();
+        });
         connect(bridge_, &host::Bridge::connectionChanged, this, [this](bool on) {
+            if (!on) padCues_ = {};
             setStatus(on ? QStringLiteral("djay connected · direct link") : bridge_->problem());
             emit changed();
         });
@@ -245,12 +256,86 @@ void Session::bridgeAnalysis(const QJsonObject &a) {
     for (const QJsonValue &v : a.value(QStringLiteral("keyc")).toArray()) { const QJsonArray r = v.toArray(); if (r.size() == 2) s.key.emplace_back(r[0].toDouble(), r[1].toInt()); }
     s.known = a.value(QStringLiteral("hasSeg")).toBool() || !s.tempo.empty();
     structure_[size_t(n - 1)] = s;
-    qCInfo(lcSession) << "Deck" << n << ": djay's structure:" << s.sections.size() << "sections," << s.tempo.size() << "tempo points," << s.key.size() << "key points";
+    QStringList names;
+    for (const SongSection &section : s.sections) names << section.name;
+    qCInfo(lcSession) << "Deck" << n << ": djay's structure:" << s.sections.size() << "sections," << s.tempo.size() << "tempo points," << s.key.size() << "key points:" << names.join(", ");
+    showWaveform(n - 1);   // the sections colour it
+    emit changed();
+}
+
+void Session::setKnownTracks(const std::vector<DjayTrack> &files) {
+    knownFiles_.clear();
+    for (const DjayTrack &t : files) knownFiles_[QDir::fromNativeSeparators(t.path).toLower()] = {t.title, t.artist};
+    bool any = false;
+    for (int idx = 0; idx < 4; ++idx) any = nameFromFile(idx) || any;
+    if (any) emit changed();
+}
+
+bool Session::nameFromFile(int idx) {
+    DeckView &d = decks_[size_t(idx)];
+    const QString path = d.meta.path.isEmpty() ? pathHint_[size_t(idx)] : d.meta.path;
+    if (!d.song || path.isEmpty()) return false;
+    const auto it = knownFiles_.find(QDir::fromNativeSeparators(path).toLower());
+    if (it == knownFiles_.end() || (d.meta.title == it->second.first && d.meta.artist == it->second.second)) return false;
+    d.meta.title = it->second.first;
+    d.meta.artist = it->second.second;
+    return true;
+}
+
+void Session::bridgeWave(const QJsonObject &o) {
+    const int n = o.value(QStringLiteral("n")).toInt();
+    if (n < 1 || n > 4) return;
+    auto wave = parseDjayWave(o);
+    if (!wave) return;
+    djayWave_[size_t(n - 1)] = wave;
+    qCInfo(lcSession) << "Deck" << n << ": djay's own waveform of" << wave->name << "," << wave->colours.size() << "columns," << wave->beats.size() << "beats";
+    showWaveform(n - 1);
+}
+
+void Session::refreshWaveforms() {
+    for (int idx = 0; idx < 4; ++idx) showWaveform(idx);
+    emit changed();
+}
+
+void Session::showWaveform(int idx) {
+    DeckView &d = decks_[size_t(idx)];
+    if (!d.song) return;
+    // djay's own, when it is of the song on the deck now and Settings doesn't ask for Wave's
+    const BridgeSong &song = bridgeSong_[size_t(idx)];
+    const auto &djay = djayWave_[size_t(idx)];
+    const bool read = djay && song.loaded && std::abs(djay->duration - song.duration) < 1 &&
+                      (djay->path.isEmpty() ? djay->name == song.name : djay->path == song.path);
+    const bool djays = read && settings.text("waveform_source") != QLatin1String("wave");
+    std::shared_ptr<const Analysis> base = d.own;
+    if (djays) base = djayAnalysis(*djay);
+    else if (read && base && !djay->beats.empty()) {  // Wave's own picture, on djay's beat grid: djay's is exact
+        auto gridded = std::make_shared<Analysis>(*base);
+        gridded->grid = djayGrid(*djay);
+        base = gridded;
+    }
+    if (!base) {  // nothing to draw it from: what showed djay's waveform before must not stay
+        if (d.analysis && !d.live) { d.analysis.reset(); d.generation = nextGeneration_++; emit analysisChanged(); }
+        return;
+    }
+    if (settings.text("waveform_colours") != QLatin1String("rgb") || djays) {
+        auto shown = settings.text("waveform_colours") != QLatin1String("rgb") ? djayLook(*base, structure_[size_t(idx)].sections)
+                                                                               : std::make_shared<Analysis>(*base);
+        shown->cues = d.cues;
+        base = shown;
+    }
+    d.analysis = base;
+    d.error.clear();
+    if (djays) d.live = false;  // djay has the whole waveform, of a streamed track too
+    if (d.originalBpm <= 0 && base->originalBpm > 0) d.originalBpm = base->originalBpm;
+    d.generation = nextGeneration_++;
+    updateGrid(idx);
+    if (d.grid.empty() && base->grid.empty() && d.originalBpm > 0) d.grid = steadyGrid(d.originalBpm, 0, 1, base->duration);
+    emit analysisChanged();
     emit changed();
 }
 
 const QImage *Session::captured(int deck) const {
-    if (!settings.flag("capture_waveform")) return nullptr;
+    if (settings.text("waveform_source") != QLatin1String("screen")) return nullptr;
     const QImage &image = captured_[size_t(deck)];
     return image.isNull() ? nullptr : &image;
 }
@@ -258,7 +343,7 @@ const QImage *Session::captured(int deck) const {
 // A picture of djay's window, cut into each deck's waveform strip. Taken off the interface's thread: asking Windows
 // to draw another app's window can take a moment.
 void Session::capture() {
-    if (!settings.flag("capture_waveform")) {
+    if (settings.text("waveform_source") != QLatin1String("screen")) {
         if (!captureFull_.isNull()) { captureFull_ = QImage(); captured_ = {}; }
         return;
     }
@@ -302,10 +387,12 @@ void Session::bridgeState(const QJsonArray &decks) {
         m.args.push_back(value);
         out.push_back(std::move(m));
     };
+    double sampledAt = -1;  // when djay's positions were read, on Wave's own clock
     for (const QJsonValue &v : decks) {
         const QJsonObject o = v.toObject();
         const int n = o.value(QStringLiteral("n")).toInt();
         if (n < 1 || n > 4) continue;
+        if (sampledAt < 0) sampledAt = o.value(QStringLiteral("at")).toDouble(-1);
         BridgeSong &prev = bridgeSong_[size_t(n - 1)];
         const bool loaded = o.value(QStringLiteral("loaded")).toBool() && o.value(QStringLiteral("dur")).toDouble() > 0;
         QString name = o.value(QStringLiteral("name")).toString();
@@ -316,12 +403,15 @@ void Session::bridgeState(const QJsonArray &decks) {
         const double bpm = o.value(QStringLiteral("bpm")).toDouble();
         const double rate = o.value(QStringLiteral("rate")).toDouble();
         const bool songChanged = loaded && (name != prev.name || path != prev.path || artist != prev.artist || std::abs(duration - prev.duration) > .01);
+        // the track's own BPM as djay has it, apart from the tempo fader (0 until djay has analysed the track)
+        const double own = o.value(QStringLiteral("songBpm")).toDouble();
         if (loaded != prev.loaded || songChanged) {
             structure_[size_t(n - 1)] = {};
+            padCues_[size_t(n - 1)].reset();
             if (prev.loaded) add(n, QStringLiteral("song/loaded"), 0.0);
             if (loaded) {
                 pathHint_[size_t(n - 1)] = path;
-                prev.songBpm = bpm > 0 ? (rate > .05 ? bpm / rate : bpm) : 0;
+                prev.songBpm = own > 0 ? own : bpm > 0 ? (rate > .05 ? bpm / rate : bpm) : 0;
                 add(n, QStringLiteral("song/title"), name);
                 add(n, QStringLiteral("song/artist"), artist);
                 add(n, QStringLiteral("song/duration"), duration);
@@ -331,9 +421,13 @@ void Session::bridgeState(const QJsonArray &decks) {
                 pathHint_[size_t(n - 1)].clear();
             }
             prev.name = name; prev.artist = artist; prev.path = path; prev.duration = duration; prev.loaded = loaded;
+        } else if (loaded && own > 0 && std::abs(own - prev.songBpm) > .001) {   // djay finished analysing it, or its grid was changed
+            prev.songBpm = own;
+            add(n, QStringLiteral("song/bpm"), own);
         }
         if (!loaded) continue;
         add(n, QStringLiteral("playback/playing"), o.value(QStringLiteral("playing")).toBool() ? 1.0 : 0.0);
+        if (const int key = o.value(QStringLiteral("key")).toInt(-1); key >= 0 && key < 24) add(n, QStringLiteral("playback/key"), double(key));
         if (bpm > 0) add(n, QStringLiteral("playback/bpm"), bpm);
         const bool loop = o.value(QStringLiteral("loop")).toBool();
         if (loop) {
@@ -343,19 +437,77 @@ void Session::bridgeState(const QJsonArray &decks) {
         add(n, QStringLiteral("loop/active"), loop ? 1.0 : 0.0);
         add(n, QStringLiteral("playback/time"), o.value(QStringLiteral("time")).toDouble());
     }
-    if (!out.empty()) receive(osc::bundle(out), now());
+    // A stamp that isn't just past (no stamp, another clock) is not believed.
+    const double arrived = now();
+    const bool believable = sampledAt > arrived - .5 && sampledAt <= arrived;
+    if (!out.empty()) receive(osc::bundle(out), believable ? sampledAt : arrived);
+    // after the song itself: a new one clears the deck
+    bool cuesChanged = false;
+    for (const QJsonValue &v : decks) {
+        const QJsonObject o = v.toObject();
+        const int idx = o.value(QStringLiteral("n")).toInt() - 1;
+        if (idx < 0 || idx > 3 || !o.contains(QStringLiteral("cues"))) continue;
+        std::vector<Cue> pads;
+        for (const QJsonValue &c : o.value(QStringLiteral("cues")).toArray()) {
+            const QJsonArray a = c.toArray();
+            Cue cue;
+            cue.number = a.at(0).toInt();
+            cue.timeSec = a.at(1).toDouble();
+            if (a.at(2).toDouble(-1) > cue.timeSec) cue.endSec = a.at(2).toDouble();
+            cue.comment = a.at(3).toString();
+            cue.color = djayCueColour(a.at(4).toInt(-1), cue.number);
+            pads.push_back(cue);
+        }
+        padCues_[size_t(idx)] = std::move(pads);
+        if (!showCues(idx)) continue;
+        decks_[size_t(idx)].generation = nextGeneration_++;
+        cuesChanged = true;
+    }
+    if (cuesChanged) {
+        emit analysisChanged();
+        emit changed();
+    }
 }
 
 
-void Session::receive(const QByteArray &packet, double when) {
+std::vector<osc::Message> Session::besideBridge(const std::vector<osc::Message> &messages, osc::Decks &decks) {
+    static const QStringList theBridges = {"playback/time", "playback/playing", "playback/bpm", "playback/key", "song/title",
+                                           "song/artist", "song/duration", "song/bpm", "song/loaded"};
+    std::vector<osc::Message> out;
+    const QString prefix = QStringLiteral("/djay/turntable");
+    for (const osc::Message &m : messages) {
+        const int n = m.address.startsWith(prefix) && m.address.size() > prefix.size() + 1 ? m.address[prefix.size()].digitValue() : -1;
+        if (n >= 1 && n <= 4) {
+            const QString rest = m.address.mid(prefix.size() + 2);
+            if (rest == QLatin1String("playback/time")) decks.deck(n - 1).gridTime = m.number(0, -1);
+            if (theBridges.contains(rest) || rest.startsWith(QLatin1String("loop/"))) continue;
+        }
+        out.push_back(m);
+    }
+    return out;
+}
+
+void Session::receiveOsc(const QByteArray &packet, double when) {
+    if (bridgeConnected()) {
+        apply(besideBridge(osc::parse(packet), osc_), when);
+        return;
+    }
+    for (int i = 0; i < 4; ++i) osc_.deck(i).gridTime = -1;
+    receive(packet, when);
+}
+
+void Session::receive(const QByteArray &packet, double when) { apply(osc::parse(packet), when); }
+
+void Session::apply(const std::vector<osc::Message> &messages, double when) {
     const bool wasConnected = osc_.lastPacket >= 0 && when - osc_.lastPacket < kQuiet;
     std::array<unsigned, 4> changes{};
-    for (const osc::Message &m : osc::parse(packet)) {
+    for (const osc::Message &m : messages) {
         int idx = -1;
         const unsigned c = osc_.apply(m, when, &idx);
         if (idx >= 0) changes[size_t(idx)] |= c;
     }
-    if (!wasConnected) setStatus(QStringLiteral("djay connected · OSC port %1").arg(oscPort()));
+    if (!wasConnected)
+        setStatus(bridgeConnected() ? QStringLiteral("djay connected · direct link") : QStringLiteral("djay connected · OSC port %1").arg(oscPort()));
     bool visible = false;
     for (int idx = 0; idx < 4; ++idx) {
         const unsigned c = changes[size_t(idx)];
@@ -425,7 +577,7 @@ void Session::updateGrid(int idx) {
     if (!(bpm > 0) || !(duration > 0) || o.bar == 0) return;
     // djay counts bars and beats from 1, and its phase runs through each beat: the beat at ``time`` is this far in.
     const double beats = (o.bar - 1) * 4 + (o.beat - 1) + o.phase;
-    const double anchor = o.time - beats * 60 / bpm;
+    const double anchor = (o.gridTime >= 0 ? o.gridTime : o.time) - beats * 60 / bpm;
     if (std::abs(anchor - d.gridAnchor) < .004 && !d.grid.empty()) return;
     d.gridAnchor = anchor;
     d.grid = steadyGrid(bpm, anchor, 1, duration);
@@ -457,6 +609,63 @@ void Session::recordLevel(int idx) {
     d.generation = nextGeneration_++;
 }
 
+// The hot cues djay has on its pads come from the bridge at once; its library gets them much later.
+bool Session::showCues(int idx) {
+    DeckView &d = decks_[size_t(idx)];
+    std::vector<Cue> cues = d.filed;
+    if (const auto &pads = padCues_[size_t(idx)]) {
+        cues.erase(std::remove_if(cues.begin(), cues.end(), [](const Cue &c) { return !c.memory; }), cues.end());
+        cues.insert(cues.end(), pads->begin(), pads->end());
+        std::sort(cues.begin(), cues.end(), [](const Cue &a, const Cue &b) { return a.timeSec < b.timeSec; });
+    }
+    const bool same = std::equal(cues.begin(), cues.end(), d.cues.begin(), d.cues.end(), [](const Cue &a, const Cue &b) {
+        return a.timeSec == b.timeSec && a.endSec == b.endSec && a.number == b.number && a.memory == b.memory && a.comment == b.comment && a.color == b.color;
+    });
+    if (!same) d.cues = std::move(cues);
+    return !same;
+}
+
+// djay writes a hot cue to its library as soon as it is set: read the loaded tracks' cues again when it has written.
+void Session::refreshCues() {
+    QStringList ids;
+    for (const DeckView &d : decks_) ids << d.meta.id;
+    if (ids.join(QString()).isEmpty()) return;
+    using Found = std::array<std::optional<std::vector<Cue>>, 4>;
+    auto library = library_;
+    auto seen = cuesSeen_;
+    auto *watcher = new QFutureWatcher<Found>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, ids] {
+        watcher->deleteLater();
+        cuesBusy_ = false;
+        const Found found = watcher->result();
+        bool any = false;
+        for (int idx = 0; idx < 4; ++idx) {
+            DeckView &d = decks_[size_t(idx)];
+            const auto &cues = found[size_t(idx)];
+            if (!cues || d.meta.id != ids[idx]) continue;
+            d.filed = *cues;
+            if (!showCues(idx)) continue;
+            d.generation = nextGeneration_++;
+            any = true;
+            qCInfo(lcSession) << "Deck" << idx + 1 << ": djay's cues changed, now" << d.cues.size();
+        }
+        if (!any) return;
+        emit analysisChanged();
+        emit changed();
+    });
+    cuesBusy_ = true;
+    watcher->setFuture(QtConcurrent::run(&analysisPool_, [library, seen, ids]() -> Found {
+        Found found;
+        if (!*library) return found;
+        const std::pair<qint64, QStringList> now{(*library)->dataVersion(), ids};
+        if (now.first < 0 || now == *seen) return found;
+        *seen = now;
+        for (int idx = 0; idx < 4; ++idx)
+            if (!ids[idx].isEmpty()) found[size_t(idx)] = (*library)->trackData(ids[idx]).cues;
+        return found;
+    }));
+}
+
 void Session::poll() {
     const double t = now();
     for (int idx = 0; idx < 4; ++idx)
@@ -467,7 +676,9 @@ void Session::poll() {
     if (loading_) {
         for (int idx = 0; idx < 4; ++idx) {
             const osc::Deck &o = osc_.deck(idx);
-            if (o.song != loading_->songs[size_t(idx)] && o.loaded && normalised(o.title) == normalised(loading_->title)) {
+            const bool sameFile = !pathHint_[size_t(idx)].isEmpty() &&
+                                  QDir::fromNativeSeparators(pathHint_[size_t(idx)]).compare(QDir::fromNativeSeparators(loading_->path), Qt::CaseInsensitive) == 0;
+            if (o.song != loading_->songs[size_t(idx)] && o.loaded && (sameFile || normalised(o.title) == normalised(loading_->title))) {
                 emit loadStatus(QStringLiteral("Loaded %1 on deck %2").arg(loading_->title).arg(idx + 1));
                 loading_.reset();
                 break;
@@ -478,6 +689,10 @@ void Session::poll() {
                                         : QStringLiteral("Sent %1 to djay (its OSC is off, so Wave can't see which deck)").arg(loading_->title));
             loading_.reset();
         }
+    }
+    if (!demo_ && !cuesBusy_ && t >= cuesAt_) {
+        cuesAt_ = t + 1;
+        refreshCues();
     }
     if (!demo_ && listenError_.isEmpty()) {
         if (osc_.lastPacket >= 0 && t - osc_.lastPacket >= kQuiet)
@@ -524,6 +739,8 @@ void Session::resolve(int idx) {
     emit trackLoaded(idx);
     emit analysisChanged();
     emit changed();
+    nameFromFile(idx);
+    showWaveform(idx);   // djay's own may be here already
     qCInfo(lcSession) << "Deck" << idx + 1 << "loaded" << title << "by" << artist << duration << "s";
     auto library = library_;
     auto *watcher = new QFutureWatcher<Resolved>(this);
@@ -537,20 +754,24 @@ void Session::resolve(int idx) {
         if (d.meta.key.isEmpty()) d.meta.key = r.meta.key;
         d.meta.path = r.meta.path;
         d.meta.id = r.meta.id;
-        d.cues = r.cues;
+        d.filed = r.cues;
+        showCues(idx);
         d.live = r.live;
         if (d.originalBpm <= 0 && r.bpm > 0) d.originalBpm = r.bpm;
+        d.own = r.analysis;
         if (r.analysis) {
             d.analysis = r.analysis;
             d.error.clear();
-        } else {
+        } else if (!d.analysis) {
             d.error = r.error;
         }
         d.generation = nextGeneration_++;
+        nameFromFile(idx);
         updateGrid(idx);
-        if (d.grid.empty() && d.analysis && d.originalBpm > 0) d.grid = steadyGrid(d.originalBpm, 0, 1, d.analysis->duration);
+        if (d.grid.empty() && d.analysis && d.analysis->grid.empty() && d.originalBpm > 0) d.grid = steadyGrid(d.originalBpm, 0, 1, d.analysis->duration);
         emit analysisChanged();
         emit changed();
+        showWaveform(idx);
     });
     watcher->setFuture(QtConcurrent::run(&analysisPool_, [library, cancel, song, title, artist, duration, idx, hint]() -> Resolved {
         Resolved r;
@@ -658,6 +879,7 @@ bool Session::loadTrack(const DjayTrack &track, int deck) {
     QString why = loadUnavailable();
     if (why.isEmpty() && track.path.isEmpty()) why = QStringLiteral("%1 is streamed: load it from djay's own browser").arg(track.title);
     if (why.isEmpty() && loading_) why = QStringLiteral("Still loading %1").arg(loading_->title);
+    if (why.isEmpty() && deck >= 0 && osc_.deck(deck).playing) why = QStringLiteral("Deck %1 is playing").arg(deck + 1);
     if (why.isEmpty() && bridgeConnected()) {
         // Straight onto a deck: the one asked for, else an empty one, else a stopped one.
         if (deck < 0) {
@@ -692,7 +914,8 @@ bool Session::loadTrack(const DjayTrack &track, int deck) {
     Loading l{track.title, track.path, now() + 10, {}};
     for (int i = 0; i < 4; ++i) l.songs[size_t(i)] = osc_.deck(i).song;
     loading_ = l;
-    emit loadStatus(QStringLiteral("Loading %1…").arg(track.title));
+    emit loadStatus(deck < 0 ? QStringLiteral("Loading %1…").arg(track.title)
+                             : QStringLiteral("Loading %1… djay picks the deck: Wave's direct link is off").arg(track.title));
     qCInfo(lcSession) << "Asked djay to load" << track.path;
     return true;
 }

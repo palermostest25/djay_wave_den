@@ -10,6 +10,7 @@
 #include <QAbstractListModel>
 #include <QCollator>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFutureWatcher>
 #include <QHeaderView>
 #include <QLabel>
@@ -40,6 +41,7 @@ struct LibrarySnapshot {
     std::map<QString, DjayTrack> tracks;
     std::vector<DjayPlaylist> playlists;
     std::vector<DjayHistory> history;
+    std::set<QString> repeated;   // djay's own entry of a stick's or the collection's track: listed once
     QString error, summary;
 };
 
@@ -339,12 +341,13 @@ private:
     bool on_ = false;
 };
 
-// LOAD, as large as a thumb: djay takes the track onto a deck that isn't playing.
-class LoadButton : public QAbstractButton {
+// LOAD over the deck's number, as large as a thumb; dimmed while that deck can't take a track.
+class DeckButton : public QAbstractButton {
 public:
-    explicit LoadButton(QWidget *parent = nullptr) : QAbstractButton(parent) {
-        setFixedSize(168, 80);
-        setAccessibleName(QStringLiteral("Load the selected track in djay"));
+    explicit DeckButton(int deck, QWidget *parent = nullptr) : QAbstractButton(parent), deck_(deck) {
+        setObjectName(QStringLiteral("load%1").arg(deck + 1));
+        setFixedSize(104, 80);
+        setAccessibleName(QStringLiteral("Load the selected track on deck %1").arg(deck + 1));
         setCursor(Qt::PointingHandCursor);
     }
     void setLocked(bool locked) { if (locked != locked_) { locked_ = locked; update(); } }
@@ -358,16 +361,17 @@ protected:
         p.setBrush(isDown() && live ? kBlue : QColor(live ? "#1b1b1b" : "#101010"));
         p.drawRoundedRect(r, 8, 8);
         p.setPen(live ? Qt::white : QColor("#4a4f55"));
-        p.setFont(arial(30, true));
-        p.drawText(QRectF(r.left(), r.top() + 4, r.width(), r.height() - 26), Qt::AlignCenter, QStringLiteral("LOAD"));
         p.setFont(arial(12, true));
-        p.drawText(QRectF(r.left(), r.bottom() - 26, r.width(), 18), Qt::AlignCenter, QStringLiteral("TO A STOPPED DECK"));
+        p.drawText(QRectF(r.left(), r.top() + 6, r.width(), 16), Qt::AlignCenter, QStringLiteral("LOAD"));
+        p.setFont(arial(36, true));
+        p.drawText(QRectF(r.left(), r.top() + 20, r.width(), r.height() - 22), Qt::AlignCenter, QString::number(deck_ + 1));
     }
 private:
+    int deck_;
     bool locked_ = false;
 };
 
-// The selected track, and LOAD.
+// The selected track and the decks it can go to.
 class LoadBar : public QFrame {
 public:
     explicit LoadBar(QWidget *parent = nullptr) : QFrame(parent) {
@@ -375,17 +379,17 @@ public:
         setFixedHeight(104);
     }
     void setTrack(const std::optional<DjayTrack> &t) { track_ = t; update(); }
-    QWidget *button = nullptr;
+    QWidget *decks = nullptr;
 protected:
     void paintEvent(QPaintEvent *e) override {
         QFrame::paintEvent(e);
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
-        const double x = 18, width = std::max(40.0, (button ? button->geometry().left() - 16 : this->width() / 2.0) - x);
+        const double x = 18, width = std::max(40.0, (decks ? decks->geometry().left() - 16 : this->width() / 2.0) - x);
         if (!track_) {
             p.setPen(QColor("#5b636d"));
             p.setFont(arial(17));
-            p.drawText(QRectF(x, 0, width, height()), Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("Tap a track, then LOAD"));
+            p.drawText(QRectF(x, 0, width, height()), Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("Tap a track, then a deck"));
             return;
         }
         p.setPen(Qt::white);
@@ -600,7 +604,7 @@ BrowserPage::BrowserPage(QWidget *parent)
         const double t = now();
         if (was && lastTrackTap_ && lastTrackTap_->first == row && t - lastTrackTap_->second < kDoubleTap) {
             lastTrackTap_.reset();
-            load();
+            load(-1);
             return;
         }
         lastTrackTap_ = {row, t};
@@ -617,10 +621,20 @@ BrowserPage::BrowserPage(QWidget *parent)
     auto *loads = new QHBoxLayout(loadBar_);
     loads->setContentsMargins(14, 12, 14, 12);
     loads->addStretch(1);
-    loadButton_ = new LoadButton;
-    loadBar_->button = loadButton_;
-    connect(loadButton_, &QAbstractButton::clicked, this, [this] { load(); });
-    loads->addWidget(loadButton_);
+    auto *decks = new QWidget;
+    deckRow_ = new QHBoxLayout(decks);
+    deckRow_->setContentsMargins(0, 0, 0, 0);
+    deckRow_->setSpacing(10);
+    for (int idx = 0; idx < 4; ++idx) {
+        auto *b = new DeckButton(idx);
+        b->setEnabled(false);
+        b->setFocusPolicy(Qt::NoFocus);
+        connect(b, &QAbstractButton::clicked, this, [this, idx] { load(idx); });
+        deckRow_->addWidget(b);
+        deckButtons_[size_t(idx)] = b;
+    }
+    loadBar_->decks = decks;
+    loads->addWidget(decks);
     main->addWidget(loadBar_);
 
     debounce_ = new QTimer(this);
@@ -654,7 +668,13 @@ void BrowserPage::reload() {
         snapshot_ = watcher->result();
         if (!snapshot_->error.isEmpty()) message_->setText(snapshot_->error);
         else message_->setText(QStringLiteral("%1 tracks · %2").arg(QLocale().toString(int(snapshot_->tracks.size())), snapshot_->summary));
-        refreshView();
+        std::vector<DjayTrack> files;
+        for (const auto &[id, t] : snapshot_->tracks)
+            if (!t.path.isEmpty() && !t.artist.isEmpty()) files.push_back(t);
+        emit tracksRead(files);
+        // A source tapped before the reading was done: open it now, as the tap would have.
+        if (view_.kind == "sources") openCategory(view_.id);
+        else refreshView();
     });
     watcher->setFuture(QtConcurrent::run(&worker_, [library]() -> std::shared_ptr<const LibrarySnapshot> {
         auto s = std::make_shared<LibrarySnapshot>();
@@ -670,7 +690,22 @@ void BrowserPage::reload() {
             s->history = (*library)->history();
         }
         // Rekordbox's collection and any USB stick, beside djay's own.
+        QElapsedTimer taken;
+        taken.start();
         RekordboxContent rb = readRekordbox();
+        qInfo() << "Rekordbox and sticks read in" << taken.elapsed() << "ms:" << rb.tracks.size() << "tracks";
+        // djay knows a file it was handed only by its file name: the title and artist Rekordbox has for it serve both
+        std::map<QString, QString> byFile;
+        for (const auto &[id, t] : rb.tracks) byFile.emplace(QDir::fromNativeSeparators(t.path).toLower(), id);
+        for (auto &[id, t] : s->tracks) {
+            const auto it = t.path.isEmpty() ? byFile.end() : byFile.find(QDir::fromNativeSeparators(t.path).toLower());
+            if (it == byFile.end() || it->second == id) continue;
+            const DjayTrack &known = rb.tracks.at(it->second);
+            t.title = known.title;
+            t.artist = known.artist;
+            if (!(t.duration > 0)) t.duration = known.duration;
+            s->repeated.insert(id);
+        }
         for (auto &[id, t] : rb.tracks) s->tracks.emplace(id, t);
         s->playlists.insert(s->playlists.end(), rb.playlists.begin(), rb.playlists.end());
         {
@@ -732,6 +767,7 @@ void BrowserPage::navigate(const View &view, const QString &title, bool remember
 void BrowserPage::openCategory(const QString &kind) {
     kind_ = kind;
     trail_.clear();
+    search_->clear();   // another tab starts fresh: a search left behind would hide what it holds
     if (kind == "SEARCH") {
         navigate({"tracks", {}}, QStringLiteral("SEARCH"), false);
         focusSearch();
@@ -774,7 +810,7 @@ void BrowserPage::refreshView() {
         for (const DjayPlaylist &p : s.playlists) if (p.id == view_.id) return p.folder;
         return false;
     }();
-    if (listing || folderShown) {
+    if (listing || (folderShown && query.isEmpty())) {
         std::vector<Category> items;
         if (sourceList) {
             for (const DjayPlaylist &p : s.playlists)
@@ -786,13 +822,15 @@ void BrowserPage::refreshView() {
             for (const DjayPlaylist &p : s.playlists) if (p.id == QLatin1String("mediaItemPlaylist-root")) root = p.id;
             const QString parent = view_.id.isEmpty() ? root : view_.id;
             for (const DjayPlaylist &p : s.playlists) {
-                if (p.id == root || p.id.startsWith(QLatin1String("rb"))) continue;   // Rekordbox and USB have their own tiles
+                // Rekordbox and USB have their own tiles: left out of djay's top level, but listed inside their own folders.
+                if (p.id == root || (view_.id.isEmpty() && p.id.startsWith(QLatin1String("rb")))) continue;
                 const bool top = p.parent.isEmpty() || p.parent == root;
                 if (parent == root ? top : p.parent == parent) items.push_back({p.id, p.name.isEmpty() ? QStringLiteral("Untitled") : p.name, int(p.tracks.size()), p.folder});
             }
         } else if (view_.kind == "artists") {
             std::map<QString, std::pair<QString, int>> byArtist;
             for (const auto &[id, t] : s.tracks) {
+                if (s.repeated.count(id)) continue;
                 const QString a = t.artist.isEmpty() ? QStringLiteral("(no artist)") : t.artist;
                 auto &e = byArtist[normalised(a)];
                 if (e.first.isEmpty()) e.first = a;
@@ -801,7 +839,7 @@ void BrowserPage::refreshView() {
             for (const auto &[key, e] : byArtist) items.push_back({e.first, e.first, e.second, false});
         } else if (view_.kind == "keys") {
             std::map<int, int> byKey;
-            for (const auto &[id, t] : s.tracks) if (t.key >= 0) ++byKey[t.key];
+            for (const auto &[id, t] : s.tracks) if (t.key >= 0 && !s.repeated.count(id)) ++byKey[t.key];
             std::vector<int> order;
             for (const auto &[k, n] : byKey) order.push_back(k);
             // By the wheel: 1A, 1B, 2A...
@@ -810,7 +848,12 @@ void BrowserPage::refreshView() {
                 const int na = ca.chopped(1).toInt(), nb = cb.chopped(1).toInt();
                 return na != nb ? na < nb : ca.back() < cb.back();
             });
-            for (int k : order) items.push_back({QString::number(k), keyText(djayKeyName(k)), byKey[k], false});
+            // By the name shown: where djay writes a minor key as its relative major, the two are one entry.
+            for (int k : order) {
+                const QString name = keyText(djayKeyName(k));
+                if (!items.empty() && items.back().name == name) items.back().count += byKey[k];
+                else items.push_back({name, name, byKey[k], false});
+            }
         } else if (view_.kind == "history") {
             for (const DjayHistory &h : s.history)
                 items.push_back({h.id, QLocale().toString(h.start, QLocale::ShortFormat) + (h.device.isEmpty() ? QString() : QStringLiteral("  ·  ") + h.device),
@@ -818,7 +861,10 @@ void BrowserPage::refreshView() {
         }
         categories_->replace(items);
         stack_->setCurrentWidget(list_);
-        if (items.empty() && s.error.isEmpty()) message_->setText(QStringLiteral("Nothing here in djay's library"));
+        if (s.error.isEmpty()) {   // no track count from the view before left standing under a list
+            if (!items.empty()) message_->clear();
+            else if (!sourceList) message_->setText(reading_ ? QStringLiteral("Reading your libraries…") : QStringLiteral("Nothing here"));
+        }
         return;
     }
     // Tracks: the whole library, a playlist, an artist, a key or a session; filtered by the search.
@@ -831,7 +877,15 @@ void BrowserPage::refreshView() {
         rows.push_back(it->second);
         decks.push_back(deck);
     };
-    if (view_.kind == "playlists" && !view_.id.isEmpty()) {
+    if (folderShown) {   // searching inside a folder (a stick, a folder of playlists): everything it holds, once
+        std::set<QString> inside{view_.id}, found;
+        for (bool grew = true; grew;) {
+            grew = false;
+            for (const DjayPlaylist &p : s.playlists) if (inside.count(p.parent)) grew = inside.insert(p.id).second || grew;
+        }
+        for (const DjayPlaylist &p : s.playlists)
+            if (inside.count(p.id)) for (const QString &id : p.tracks) if (found.insert(id).second) add(id);
+    } else if (view_.kind == "playlists" && !view_.id.isEmpty()) {
         for (const DjayPlaylist &p : s.playlists) if (p.id == view_.id) for (const QString &id : p.tracks) add(id);
         ordered = true;
     } else if (view_.kind == "history" && !view_.id.isEmpty()) {
@@ -839,8 +893,9 @@ void BrowserPage::refreshView() {
         ordered = true;
     } else {
         for (const auto &[id, t] : s.tracks) {
+            if (s.repeated.count(id)) continue;
             if (view_.kind == "artists" && !view_.id.isEmpty() && normalised(t.artist.isEmpty() ? QStringLiteral("(no artist)") : t.artist) != normalised(view_.id)) continue;
-            if (view_.kind == "keys" && !view_.id.isEmpty() && QString::number(t.key) != view_.id) continue;
+            if (view_.kind == "keys" && !view_.id.isEmpty() && (t.key < 0 || keyText(djayKeyName(t.key)) != view_.id)) continue;
             add(id);
         }
     }
@@ -879,8 +934,8 @@ void BrowserPage::refreshView() {
         for (size_t i = 0; i < model_->tracks.size(); ++i)
             if (model_->tracks[i].id == selected->id) { table_->selectRow(int(i)); break; }
     if (s.error.isEmpty())
-        message_->setText(rows.empty() ? (query.isEmpty() ? QStringLiteral("No tracks here") : QStringLiteral("Nothing matches “%1”").arg(search_->text()))
-                                       : QStringLiteral("%1 tracks").arg(QLocale().toString(int(rows.size()))));
+        message_->setText(rows.empty() ? (reading_ ? QStringLiteral("Reading your libraries…") : query.isEmpty() ? QStringLiteral("No tracks here") : QStringLiteral("Nothing matches “%1”").arg(search_->text()))
+                                       : QStringLiteral("%1 %2").arg(QLocale().toString(int(rows.size())), rows.size() == 1 ? QStringLiteral("track") : QStringLiteral("tracks")));
     selectionChanged();
 }
 
@@ -905,7 +960,7 @@ void BrowserPage::tapped(int row) {
 void BrowserPage::openItem(int row) {
     if (row < 0 || row >= int(categories_->items.size())) return;
     const Category item = categories_->items[size_t(row)];
-    navigate({view_.kind == "sources" ? QStringLiteral("playlists") : view_.kind, item.id}, item.name.toUpper());
+    navigate({view_.kind == "sources" ? QStringLiteral("playlists") : view_.kind, item.id}, view_.kind == QLatin1String("keys") ? item.name : item.name.toUpper());   // "Bbm", not "BBM"
 }
 
 void BrowserPage::backTo(int level) {
@@ -987,30 +1042,52 @@ std::optional<DjayTrack> BrowserPage::selectedTrack() const {
 }
 
 void BrowserPage::selectionChanged() {
+    loadBar_->setTrack(selectedTrack());
+    syncDeckButtons();
+}
+
+void BrowserPage::syncDeckButtons() {
+    // A deck that can't take the track stays pressable: on a touch screen, pressing it is how the reason is seen.
     const auto t = selectedTrack();
-    loadBar_->setTrack(t);
-    loadButton_->setEnabled(t.has_value());
-    loadButton_->setLocked(!unavailable_.isEmpty() || (t && t->path.isEmpty()));
-    loadButton_->setToolTip(unavailable_);
+    for (int idx = 0; idx < 4; ++idx) {
+        const QString why = lockedBecause(idx);
+        deckButtons_[size_t(idx)]->setEnabled(t.has_value());
+        deckButtons_[size_t(idx)]->setLocked(!why.isEmpty() || (t && t->path.isEmpty()));
+        deckButtons_[size_t(idx)]->setToolTip(why);
+    }
 }
 
-void BrowserPage::load() {
+QString BrowserPage::lockedBecause(int deck) const {
+    if (!unavailable_.isEmpty()) return unavailable_;
+    if (playing_.count(deck)) return QStringLiteral("Deck %1 is playing").arg(deck + 1);
+    return {};
+}
+
+void BrowserPage::load(int deck) {
     const auto track = selectedTrack();
+    const QString why = deck >= 0 ? lockedBecause(deck) : unavailable_;
     if (!track) message_->setText(QStringLiteral("Tap a track first."));
-    else if (!unavailable_.isEmpty()) message_->setText(unavailable_);
-    else emit loadRequested(*track);
+    else if (!why.isEmpty()) message_->setText(why);
+    else emit loadRequested(*track, deck);
 }
 
-void BrowserPage::setDecks(const std::map<int, QString> &loaded, const QString &unavailable) {
+void BrowserPage::setDecks(const std::map<int, QString> &loaded, const QString &unavailable, const std::vector<int> &order,
+                           const std::set<int> &playing) {
     std::map<QString, std::vector<int>> index;
     for (const auto &[deck, id] : loaded) if (!id.isEmpty()) index[id].push_back(deck + 1);
     if (index != model_->loaded) {
         model_->loaded = index;
         table_->viewport()->update();
     }
-    if (unavailable != unavailable_) {
+    if (!order.empty() && order != deckOrder_) {   // the buttons in the order the decks are on screen; others put away
+        deckOrder_ = order;
+        for (QAbstractButton *b : deckButtons_) { deckRow_->removeWidget(b); b->hide(); }
+        for (int idx : order) { deckRow_->addWidget(deckButtons_[size_t(idx)]); deckButtons_[size_t(idx)]->show(); }
+    }
+    if (unavailable != unavailable_ || playing != playing_) {
         unavailable_ = unavailable;
-        selectionChanged();
+        playing_ = playing;
+        syncDeckButtons();
     }
 }
 

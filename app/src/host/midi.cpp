@@ -5,6 +5,8 @@
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QLoggingCategory>
 #include <QRegularExpression>
 
@@ -304,12 +306,37 @@ void Listener::addDevice(quintptr port, const QString &name, const Table &table)
     devices_[port] = {name, table};
 }
 
+bool Listener::listenVirtual(const QString &mapFile) {
+    QFile f(mapFile);
+    if (!f.open(QIODevice::ReadOnly)) {
+        qCWarning(lcMidi) << "Virtual controller: can't read" << mapFile;
+        return false;
+    }
+    {
+        std::lock_guard l(lock_);
+        virtual_ = loadMap(QString::fromUtf8(f.readAll()), QFileInfo(mapFile).fileName()).second;
+    }
+    auto *server = new QLocalServer(this);
+    server->setSocketOptions(QLocalServer::UserAccessOption);
+    QLocalServer::removeServer(QStringLiteral("djay_wave_virtual_midi"));
+    if (!server->listen(QStringLiteral("djay_wave_virtual_midi"))) return false;
+    connect(server, &QLocalServer::newConnection, this, [this, server] {
+        while (QLocalSocket *socket = server->nextPendingConnection()) {
+            connect(socket, &QLocalSocket::readyRead, this, [this, socket] { receive(kVirtualPort, socket->readAll()); });
+            connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
+        }
+    });
+    qCInfo(lcMidi) << "Virtual controller listening, with" << virtual_.size() << "controls from" << mapFile;
+    return true;
+}
+
 void Listener::receive(quintptr port, const QByteArray &data) {
     Table table;
     {
         std::lock_guard l(lock_);
         const auto it = devices_.find(port);
         if (it != devices_.end()) table = it->second.second;
+        if (port == kVirtualPort) table = virtual_;
         for (const auto &[key, action] : learned_) table[key] = action;  // learned over the map
     }
     for (const auto &[status, data1, value] : messages(data)) {

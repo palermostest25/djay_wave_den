@@ -172,6 +172,7 @@ void Bridge::readLoop() {
         if (cmd == INVALID_HANDLE_VALUE) Sleep(250);
     }
     commandPipe_ = cmd == INVALID_HANDLE_VALUE ? nullptr : cmd;
+    keyFormat_ = -1;
     QMetaObject::invokeMethod(this, [this] { setConnected(true, {}); }, Qt::QueuedConnection);
     QByteArray buffer;
     char chunk[16384];
@@ -183,11 +184,25 @@ void Bridge::readLoop() {
         while ((nl = buffer.indexOf('\n')) >= 0) {
             const QJsonObject o = QJsonDocument::fromJson(buffer.left(nl)).object();
             buffer.remove(0, nl + 1);
-            if (o.contains(QStringLiteral("analysis"))) {   // one per song, whenever djay has finished it: never skipped
+            if (const int format = o.value(QStringLiteral("keyFormat")).toInt(-1); format >= 0 && format != keyFormat_) {
+                keyFormat_ = format;
+                QMetaObject::invokeMethod(this, [this, format] { emit keyFormat(format); }, Qt::QueuedConnection);
+            }
+            if (o.contains(QStringLiteral("decks"))) {
+                lastDecks = o.value(QStringLiteral("decks")).toArray();
+                continue;
+            }
+            // one per song, whenever djay has finished it: never skipped, and after the decks that say which song
+            if (!lastDecks.isEmpty()) {
+                QMetaObject::invokeMethod(this, [this, lastDecks] { emit this->state(lastDecks); }, Qt::QueuedConnection);
+                lastDecks = {};
+            }
+            if (o.contains(QStringLiteral("analysis"))) {
                 const QJsonObject a = o.value(QStringLiteral("analysis")).toObject();
                 QMetaObject::invokeMethod(this, [this, a] { emit analysis(a); }, Qt::QueuedConnection);
-            } else if (o.contains(QStringLiteral("decks"))) {
-                lastDecks = o.value(QStringLiteral("decks")).toArray();
+            } else if (o.contains(QStringLiteral("wave"))) {
+                const QJsonObject w = o.value(QStringLiteral("wave")).toObject();
+                QMetaObject::invokeMethod(this, [this, w] { emit wave(w); }, Qt::QueuedConnection);
             }
         }
         if (!lastDecks.isEmpty()) QMetaObject::invokeMethod(this, [this, lastDecks] { emit this->state(lastDecks); }, Qt::QueuedConnection);

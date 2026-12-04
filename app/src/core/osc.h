@@ -48,6 +48,9 @@ struct Deck {
     // Mixer
     double meterDb = -300, lineFader = -1, eqLow = 0, eqMid = 0, eqHigh = 0, filter = 0;
 
+    // With the bridge driving the position, the time OSC's bar and beat belong to (-1: ``time`` itself).
+    double gridTime = -1;
+
     bool seenSong = false;       // any song/... message: Wave knows what is loaded
     uint64_t song = 0;           // bumped whenever the song changes (a new load, a new title)
 };

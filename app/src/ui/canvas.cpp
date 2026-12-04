@@ -61,16 +61,6 @@ void marquee(QPainter &p, const QRectF &rect, const QString &s, double size, con
     p.restore();
 }
 
-QColor sectionColour(const QString &name) {
-    // djay's sections, one colour each (the same on the lane and in the overview)
-    static const std::map<QString, QColor> colours = {
-        {"Intro", QColor("#3b82f6")}, {"Buildup", QColor("#f59e0b")}, {"Drop", QColor("#ef4444")}, {"Breakdown", QColor("#a855f7")},
-        {"Outro", QColor("#64748b")}, {"Groove", QColor("#22c55e")}, {"Instrumental", QColor("#14b8a6")}, {"Vocal", QColor("#ec4899")},
-        {"Verse", QColor("#06b6d4")}, {"Chorus", QColor("#f97316")}, {"Bridge", QColor("#8b5cf6")}};
-    const auto it = colours.find(name);
-    return it == colours.end() ? QColor("#6b7280") : it->second;
-}
-
 double chipWidth(QPainter &p, double h, const QString &s) {
     p.setFont(arial(h * .62, true));
     return p.fontMetrics().horizontalAdvance(s) + h * .7;
@@ -261,8 +251,12 @@ void Canvas::drawDeck(QPainter &p, int idx, const QRectF &bounds) {
         p.drawLine(QPointF(0, bounds.top()), QPointF(bounds.right(), bounds.top()));
     }
     const double flagH = std::max(19.0, fontSize + 4);
-    const QRectF signal(rail, bounds.top() + flagH + 3, std::max(1.0, bounds.width() - rail - 8), std::max(1.0, bounds.height() - 2 * flagH - 14));
-    if (const QImage *grab = session_->captured(idx)) {  // djay's own waveform, as djay draws it
+    QRectF signal(rail, bounds.top() + flagH + 3, std::max(1.0, bounds.width() - rail - 8), std::max(1.0, bounds.height() - 2 * flagH - 14));
+    // djay's look has its grid and numbers inside the waveform, so the waveform takes the whole lane.
+    const QRectF whole(rail, bounds.top() + 3, signal.width(), std::max(1.0, bounds.height() - 6));
+    const bool djayStyle = deck.analysis && !deck.analysis->colours.empty();
+    if (djayStyle || session_->captured(idx)) signal = whole;
+    if (const QImage *grab = deck.status && deck.status->loaded ? session_->captured(idx) : nullptr) {  // djay's own waveform, as djay draws it
         p.drawImage(signal, *grab);
         needsFrames_ = true;
         return;
@@ -313,13 +307,18 @@ void Canvas::drawDeck(QPainter &p, int idx, const QRectF &bounds) {
             const QColor c = sectionColour(sec.name);
             const double x0 = std::max(signal.left(), xAt(sec.start)), x1 = std::min(signal.right(), xAt(sec.end));
             if (x1 <= x0) continue;
-            QColor wash = c;
-            wash.setAlpha(34);
-            p.fillRect(QRectF(x0, signal.top(), x1 - x0, signal.height()), wash);
-            p.fillRect(QRectF(x0, signal.top(), x1 - x0, bandH), c);
-            p.setPen(c.lightness() > 150 ? Qt::black : Qt::white);
+            // as djay: the section playing is bright, the ones before and after it dimmed
+            if (djayStyle && (*position < sec.start || *position >= sec.end))
+                p.fillRect(QRectF(x0, signal.top(), x1 - x0, signal.height()), QColor(0, 0, 0, 105));
+            // as djay: a line of the section's colour along the top, its name where it starts (and while it plays)
+            p.fillRect(QRectF(x0, signal.top(), x1 - x0, 3), c);
+            const QString label = sec.name == QLatin1String("Breakdown") ? QStringLiteral("DOWN") : sec.name.toUpper();
             p.setFont(arial(bandH * .72, true));
-            p.drawText(QRectF(std::max(x0, signal.left()) + 6, signal.top(), x1 - x0 - 8, bandH), Qt::AlignLeft | Qt::AlignVCenter, sec.name.toUpper());
+            const double labelW = std::min(x1 - x0, double(p.fontMetrics().horizontalAdvance(label)) + 12);
+            const QRectF box(x0, signal.bottom() - bandH, labelW, bandH);
+            p.fillRect(box, c);
+            p.setPen(c.lightness() > 150 ? Qt::black : Qt::white);
+            p.drawText(box.adjusted(6, 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter, label);
             p.setPen(QPen(c, 2));
             if (xAt(sec.start) >= signal.left()) p.drawLine(QPointF(xAt(sec.start), signal.top()), QPointF(xAt(sec.start), signal.bottom()));
         }
@@ -338,7 +337,7 @@ void Canvas::drawDeck(QPainter &p, int idx, const QRectF &bounds) {
             p.setPen(QPen(QColor("#7ee2a8"), 2, Qt::DashLine));
             p.drawLine(QPointF(xAt(at), signal.top() + bandH), QPointF(xAt(at), signal.bottom()));
             p.setPen(QColor("#7ee2a8"));
-            p.drawText(QPointF(xAt(at) + 5, signal.bottom() - 6 - bandH), QStringLiteral("KEY %1").arg(djayKeyName(st.key[i].second)));
+            p.drawText(QPointF(xAt(at) + 5, signal.bottom() - 6 - bandH), QStringLiteral("KEY %1").arg(keyText(djayKeyName(st.key[i].second))));
         }
     }
     const auto &timeline = deck.timeline;
@@ -390,8 +389,32 @@ void Canvas::drawDeck(QPainter &p, int idx, const QRectF &bounds) {
         }
     }
     p.restore();
+    // djay's look: its grid runs through the waveform, bars in lime with their number (counted from the section's start).
+    if (s.flag("grid") && djayStyle) {
+        const auto &grid = deck.grid.empty() ? analysis.grid : deck.grid;
+        const auto &sections = session_->structure(idx).sections;
+        auto it = std::lower_bound(grid.begin(), grid.end(), start * 1000, [](const Beat &b, double ms) { return b.timeMs < ms; });
+        p.save();
+        p.setClipRect(signal.adjusted(0, -1, 0, 1));
+        p.setFont(arial(fontSize * .9, true));
+        for (; it != grid.end() && it->timeMs / 1000 <= end; ++it) {
+            const double x = std::round(xAt(it->timeMs / 1000)) + .5;
+            const bool downbeat = it->number == 1;
+            p.setPen(QPen(downbeat ? QColor(190, 214, 62, 235) : QColor(255, 255, 255, 80), downbeat ? 2 : 1));
+            p.drawLine(QPointF(x, signal.top()), QPointF(x, signal.bottom()));
+            if (downbeat && s.flag("bar_numbers")) {
+                const QString number = QString::number(sectionBar(grid, size_t(it - grid.begin()), sections));
+                const QRectF box(x + 3, signal.top() + 5, p.fontMetrics().horizontalAdvance(number) + 6, fontSize * 1.1);
+                p.fillRect(box, QColor(0, 0, 0, 170));
+                p.setPen(QColor("#f2f2f2"));
+                p.drawText(box, Qt::AlignCenter, number);
+            }
+        }
+        p.restore();
+        p.setFont(base);
+    }
     // Grid ticks sit outside the waveform, as on the AZ's enlarged display.
-    if (s.flag("grid")) {
+    if (s.flag("grid") && !djayStyle) {
         const QPen down(QColor("#f52620"), 1), beat(QColor("#b7bcc1"), 1);
         const auto &grid = deck.grid.empty() ? analysis.grid : deck.grid;
         // The grid is in time order: start from the first beat in view.
@@ -423,7 +446,7 @@ void Canvas::drawDeck(QPainter &p, int idx, const QRectF &bounds) {
             p.drawLine(QPointF(x, signal.top()), QPointF(x, signal.bottom()));
             if (!places[i]) continue;
             const double fx = places[i]->first + signal.left();
-            const double top = signal.top() - flagH - 3 + places[i]->second * flagH;
+            const double top = (djayStyle ? signal.top() : signal.top() - flagH - 3) + places[i]->second * flagH;
             p.setPen(Qt::NoPen);
             p.setBrush(c.color);
             const QPointF flag[] = {{fx, top}, {fx + fw, top}, {fx + fw, top + flagH - 5}, {fx + 5, top + flagH - 5}, {fx, top + flagH}};
@@ -436,7 +459,7 @@ void Canvas::drawDeck(QPainter &p, int idx, const QRectF &bounds) {
             for (const Cue &c : deck.cues) {
                 if (!c.endSec || *c.endSec < start || c.timeSec > end) continue;
                 const double left = std::max(signal.left(), xAt(c.timeSec)), right = std::min(signal.right(), xAt(*c.endSec));
-                const double y = signal.bottom() + 4;
+                const double y = djayStyle ? signal.bottom() - 5 : signal.bottom() + 4;
                 p.setPen(QPen(c.color, 3));
                 p.drawLine(QPointF(left, y), QPointF(right, y));
                 p.drawLine(QPointF(left, y - 4), QPointF(left, y + 5));
@@ -492,11 +515,15 @@ const QPixmap &Canvas::overview(const DeckView &deck, const QSize &size) {
         for (int i = 0; i < width; ++i) {
             const int from = int(std::floor(double(i) * a.columns() / width));
             const int to = std::max(from + 1, int(std::floor(double(i + 1) * a.columns() / width)));
-            int best = from;
-            double sum = 0;
-            for (int j = from; j < to && j < a.columns(); ++j) { sum += a.low[size_t(j)]; if (a.low[size_t(j)] > a.low[size_t(best)]) best = j; }
-            heights[size_t(i)] = float(sum / std::max(1, std::min(to, a.columns()) - from));
-            colours[size_t(i)] = a.colours[size_t(std::min(best, a.columns() - 1))];
+            double sum = 0, r = 0, g = 0, b = 0;
+            for (int j = from; j < to && j < a.columns(); ++j) {
+                const QRgb c = a.colours[size_t(j)];
+                sum += a.low[size_t(j)];
+                r += qRed(c); g += qGreen(c); b += qBlue(c);
+            }
+            const int n = std::max(1, std::min(to, a.columns()) - from);
+            heights[size_t(i)] = float(sum / n);
+            colours[size_t(i)] = qRgb(int(r / n), int(g / n), int(b / n));
         }
         image = renderColours(heights.data(), colours.data(), width, width, 96, 1);
     } else {
@@ -560,17 +587,10 @@ void Canvas::drawPanel(QPainter &p, int idx, const QRectF &r) {
             const double chipH = line * .78;
             double right = inner.right();
             const QString section = deck.status->segment.toUpper(), next = deck.status->upcoming.toUpper();
-            auto colourOf = [](const QString &name) {
-                if (name == QLatin1String("DROP")) return QColor("#d63a3a");
-                if (name == QLatin1String("BUILDUP")) return QColor("#ff9f1a");
-                if (name == QLatin1String("BREAKDOWN")) return QColor("#7a4cd6");
-                if (name == QLatin1String("INTRO") || name == QLatin1String("OUTRO")) return QColor("#2c6fb7");
-                return QColor("#3a8f5c");
-            };
             if (!next.isEmpty() && next != section && right - textX > chipWidth(p, chipH, section) + chipWidth(p, chipH, QStringLiteral("> ") + next) + line * 3) {
                 right = chip(p, right, top + (line - chipH) / 2, chipH, QStringLiteral("> ") + next, QColor("#1c1f23"), QColor("#9aa3ad"), true).left() - gap * .6;
             }
-            const QColor fill = colourOf(section);
+            const QColor fill = sectionColour(section).darker(118);   // the section's colour, as on the waveform
             right = chip(p, right, top + (line - chipH) / 2, chipH, section, fill, Qt::white, true).left() - gap * .6;
             textW = right - gap - textX;
         }

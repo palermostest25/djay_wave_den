@@ -107,15 +107,15 @@ void strings(const tsaf::Value &v, QStringList &out) {
 }  // namespace
 
 QString djayKeyName(int index) {
-    // djay's key index: even the major keys, odd their relative minors, round the circle of fifths from Db/Bbm
-    static const char *names[24] = {"Db", "Bbm", "D", "Bm", "Eb", "Cm", "E", "C#m", "F", "Dm", "F#", "Ebm",
-                                    "G", "Em", "Ab", "Fm", "A", "F#m", "Bb", "Gm", "B", "Abm", "C", "Am"};
+    // djay's key index, as its own table has it: even the major keys up by semitones from C, odd their relative minors
+    static const char *names[24] = {"C", "Am", "Db", "Bbm", "D", "Bm", "Eb", "Cm", "E", "C#m", "F", "Dm",
+                                    "Gb", "Ebm", "G", "Em", "Ab", "Fm", "A", "F#m", "Bb", "Gm", "B", "G#m"};
     return index >= 0 && index < 24 ? QString::fromLatin1(names[index]) : QString();
 }
 
 QString djayKeyCamelot(int index) {
     if (index < 0 || index >= 24) return {};
-    int number = (7 * (index / 2) + 8) % 12;
+    int number = (7 * (index / 2) + 8) % 12;  // C major is 8B; a semitone up is seven round the wheel
     if (number == 0) number = 12;
     return QString::number(number) + (index % 2 ? 'A' : 'B');
 }
@@ -142,6 +142,14 @@ QString djayLibraryFolder() {
             if (QFileInfo(QDir(folder).filePath("MediaLibrary.db")).isFile()) return folder;
         }
     return QDir(QDir::home().filePath(QStringLiteral("Music/djay"))).filePath(QStringLiteral("djay Media Library"));
+}
+
+QColor djayCueColour(int colorIndex, int number) {
+    static const QRgb palette[] = {0xEB163A, 0xF27900, 0x007EFF, 0xF2B600, 0x22C715, 0xD12AB5, 0x00CCCA, 0x6A4DFF,
+                                   0x33AAFF, 0x884DFF, 0x00E586, 0x00DEF2, 0xFFDD00, 0xF25100, 0xFF3377, 0xF73ED8};
+    static const int usual[] = {2, 3, 1, 7, 14, 3, 1, 7};  // pads 1-8 as djay ships them
+    if (colorIndex < 0 || colorIndex > 15) colorIndex = usual[number >= 1 ? (number - 1) % 8 : 0];
+    return QColor(palette[colorIndex]);
 }
 
 QString djayLibraryFile() {
@@ -446,7 +454,7 @@ DjayTrackData DjayLibrary::trackData(const QString &id) {
             if (end && *end > *time) cue.endSec = end;
             cue.comment = (*c)[QStringLiteral("comment")].toString();
             if (cue.comment.isEmpty()) cue.comment = (*c)[QStringLiteral("name")].toString();
-            cue.color = cueColour(false, cue.number);
+            cue.color = djayCueColour(int(num({"colorIndex"}).value_or(-1)), cue.number);
             out.cues.push_back(cue);
         }
         for (const char *k : {"startPoint", "startTime", "startCueTime"}) {

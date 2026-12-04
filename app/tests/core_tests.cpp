@@ -77,12 +77,16 @@ class CoreTests : public QObject {
     Q_OBJECT
 private slots:
     void rekordboxKeysMapToDjayKeys() {
-        QCOMPARE(keyIndexFromName("Db"), 0);
-        QCOMPARE(keyIndexFromName("C#"), 0);
-        QCOMPARE(keyIndexFromName("Bbm"), 1);
-        QCOMPARE(keyIndexFromName("Am"), 23);
-        QCOMPARE(keyIndexFromName("C"), 22);
+        QCOMPARE(keyIndexFromName("Db"), 2);
+        QCOMPARE(keyIndexFromName("C#"), 2);
+        QCOMPARE(keyIndexFromName("Bbm"), 3);
+        QCOMPARE(keyIndexFromName("Am"), 1);
+        QCOMPARE(keyIndexFromName("C"), 0);
+        QCOMPARE(keyIndexFromName("Amin"), keyIndexFromName("Am"));
         QCOMPARE(keyIndexFromName(""), -1);
+        for (int i = 0; i < 24; ++i) QCOMPARE(keyIndexFromName(djayKeyCamelot(i)), i);
+        QCOMPARE(keyIndexFromName("8a"), keyIndexFromName("Am"));  // 8A is A minor
+        QCOMPARE(keyIndexFromName("13A"), -1);
         QCOMPARE(djayKeyName(keyIndexFromName("Bbm")), QString("Bbm"));
         qputenv("RKBX_WAVE_MASTER_DB", "/nonexistent/master.db");
         QVERIFY(readRekordbox().tracks.empty() || true);   // nothing installed: quiet, no crash
@@ -128,11 +132,12 @@ private slots:
     }
 
     void keys() {
-        QCOMPARE(djayKeyName(5), QStringLiteral("Cm"));
-        QCOMPARE(djayKeyCamelot(5), QStringLiteral("10A"));
-        QCOMPARE(djayKeyName(8), QStringLiteral("F"));
-        QCOMPARE(djayKeyCamelot(8), QStringLiteral("12B"));
-        QCOMPARE(djayKeyName(23), QStringLiteral("Am"));
+        QCOMPARE(djayKeyName(7), QStringLiteral("Cm"));
+        QCOMPARE(djayKeyCamelot(7), QStringLiteral("5A"));   // C minor
+        QCOMPARE(djayKeyName(10), QStringLiteral("F"));
+        QCOMPARE(djayKeyCamelot(10), QStringLiteral("7B"));   // F major
+        for (int i = 0; i < 24; ++i) QCOMPARE(djayKeyCamelot(i), keyText(djayKeyName(i), QStringLiteral("alphanumeric")));
+        QCOMPARE(djayKeyName(23), QStringLiteral("G#m"));
         QCOMPARE(keyText(QStringLiteral("Am"), QStringLiteral("alphanumeric")), QStringLiteral("8A"));
         QCOMPARE(keyText(QStringLiteral("Bbm"), QStringLiteral("alphanumeric")), QStringLiteral("3A"));
         QCOMPARE(djayKeyName(24), QString());

@@ -55,6 +55,8 @@ struct DjayTrackData {
 // djay's key index as djay names keys (as djay writes it: Bbm, F#...), "" outside 0-23.
 QString djayKeyName(int index);
 QString djayKeyCamelot(int index);  // 8A, 3B...
+// A hot cue's colour as djay draws it (its own palette, read from djay); without one, the pad's usual colour.
+QColor djayCueColour(int colorIndex, int number);
 
 QString djayLibraryFolder();       // ~/Music/djay/djay Media Library(.djayMediaLibrary)
 QString djayLibraryFile();         // ...\MediaLibrary.db, "" when djay has none on this computer

@@ -75,7 +75,7 @@ QImage renderBands(const float *low, const float *mid, const float *high, int n,
     return image;
 }
 
-QImage renderColours(const float *heights, const QRgb *colours, int n, int width, int height, int margin, float gain) {
+QImage renderColours(const float *heights, const QRgb *colours, int n, int width, int height, int margin, float gain, const float *core) {
     // djay's look: each column a bar mirrored about the centre, its height the level, in djay's own colour for it.
     QImage image(width, height, QImage::Format_RGB32);
     image.fill(Qt::black);
@@ -88,7 +88,11 @@ QImage renderColours(const float *heights, const QRgb *colours, int n, int width
         for (int j = from + 1; j < to; ++j) if (heights[j] > heights[best]) best = j;
         const int h = std::max(1, int(std::clamp(heights[best] * gain, 0.f, 1.f) * float(halfH)));
         const QRgb c = colours[best];
-        for (int y = centre - h; y <= centre + h; ++y) reinterpret_cast<QRgb *>(image.scanLine(y))[x] = c;
+        // the average level inside the peak, a shade lighter: the body of the sound within its transients
+        const int inner = core ? std::min(h, int(std::clamp(core[best] * gain, 0.f, 1.f) * float(halfH))) : 0;
+        const QRgb light = qRgb((qRed(c) * 5 + 255) / 6, (qGreen(c) * 5 + 255) / 6, (qBlue(c) * 5 + 255) / 6);
+        for (int y = centre - h; y <= centre + h; ++y)
+            reinterpret_cast<QRgb *>(image.scanLine(y))[x] = inner && std::abs(y - centre) <= inner ? light : c;
     }
     return image;
 }
@@ -99,7 +103,8 @@ QImage renderTile(const Analysis &analysis, int tile, const Palette &palette, co
     if (!analysis.colours.empty() && int(analysis.colours.size()) >= end) {
         const int width = (end - start + reduction - 1) / std::max(1, reduction);
         return renderColours(analysis.low.data() + start, analysis.colours.data() + start, end - start, width, kTileHeight, 3,
-                             std::max({levels.low, levels.mid, levels.high}));
+                             std::max({levels.low, levels.mid, levels.high}),
+                             int(analysis.core.size()) >= end ? analysis.core.data() + start : nullptr);
     }
     auto band = [&](const std::vector<float> &values, float gain) {
         std::vector<float> out(values.begin() + start, values.begin() + end);

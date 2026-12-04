@@ -36,7 +36,8 @@ QImage renderBands(const float *low, const float *mid, const float *high, int n,
                    const Palette &palette);
 
 // djay's RGB columns (height and colour each) drawn ``width`` pixels wide.
-QImage renderColours(const float *heights, const QRgb *colours, int n, int width, int height, int margin, float gain = 1);
+QImage renderColours(const float *heights, const QRgb *colours, int n, int width, int height, int margin, float gain = 1,
+                     const float *core = nullptr);
 
 // Tiles of the tracks on screen; the oldest go first once it holds ``capacity``.
 class TileCache {

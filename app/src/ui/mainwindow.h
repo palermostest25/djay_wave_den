@@ -56,7 +56,7 @@ public:
     void zoomBy(double factor);
     void toggleSettings();
     void showPage(const QString &name);   // "settings", "browser" or a settings page by name
-    void showDjay();                      // djay in front; tap Wave to come back
+    void showDjay();                      // djay in front; the WAVE button over it comes back
     void checkForUpdate(bool asked);
     void installWave();
     void openLog();
@@ -67,7 +67,7 @@ public:
     void powerOff(bool restart);
     void persist();
     void firstRun();
-    void learn(midi::Kind kind);          // the next control moved on the controller becomes ``kind``
+    void learn(midi::Kind kind, int deck = -1);   // the next control moved on the controller becomes ``kind`` (of ``deck``)
     void clearLearned();
     QString learnedSummary() const;
     void showBanner(const QString &text, const QString &tone = "info", const QString &action = {},
@@ -96,6 +96,7 @@ private:
     void onController(midi::Kind kind, int value, int deck);
     void syncLoadTargets();
     void comeBack();                      // after djay took the foreground to load a track
+    void showBackButton(bool on);         // WAVE, over djay where its own DJAY button was
     void offerUpdate();
     void ensureDisplay();
     void bind(QScreen *screen);
@@ -128,10 +129,12 @@ private:
     bool updating_ = false, checkAsked_ = false;
     std::optional<bool> plugged_;
     bool onTop_ = false, powering_ = false, steppedBack_ = false, djayShown_ = false;
+    QPushButton *backButton_ = nullptr;
     double reclaimUntil_ = 0;             // djay was handed a track: Wave takes the foreground back until then
     double startedAt_ = 0, djayStartedAt_ = 0;
     bool restartHinted_ = false;
     std::optional<midi::Kind> learning_;
+    int learningDeck_ = -1;
     bool controllerSeen_ = false;
     QPointer<QScreen> connectedScreen_;
     bool holdWindowed_ = false;
