@@ -1,0 +1,208 @@
+Pane | Non Client Input Sink Window |  | 0,0 1024x49
+Pane | AppWindow Custom Title Bar |  | 880,0 144x48
+Button | Minimize | Minimize | 880,0 48x48
+Button | Restore | Restore | 928,0 48x48
+Button | Close | Close | 976,0 48x48
+Group |  | ApplicationWindowContentControl | 0,0 1024x720
+Button | ? | TitleBarButton_QMLTYPE_699 | 0,9 45x32
+Button |  | TitleBarButton_QMLTYPE_699 | 50,9 45x32
+Button |  | TitleBarButton_QMLTYPE_699 | 106,9 45x32
+Button |  | TitleBarButton_QMLTYPE_699 | 156,9 45x32
+Button |  | TitleBarButton_QMLTYPE_699 | 206,9 45x32
+Button |  | TitleBarButton_QMLTYPE_699 | 256,9 45x32
+Button | Start Free Trial | Button_QMLTYPE_41 | 463,13 107x24
+Button |  | TitleBarButton_QMLTYPE_699 | 589,9 45x32
+Button |  | TitleBarButton_QMLTYPE_699 | 639,9 45x32
+Button |  | TitleBarButton_QMLTYPE_699 | 689,9 45x32
+Button | Two Decks | DisclosureButton_QMLTYPE_290 | 745,9 125x32
+Pane |  | MediaSourceSwitcherBarView_QMLTYPE_720 | 0,404 60x281
+ListItem |  | ItemDelegate_QMLTYPE_64 | 0,404 60x50
+Button |  | Button_QMLTYPE_40 | 10,454 39x32
+ListItem |  | ItemDelegate_QMLTYPE_64_QML_726 | 0,486 60x50
+ListItem |  | ItemDelegate_QMLTYPE_64_QML_726 | 0,536 60x50
+ListItem |  | ItemDelegate_QMLTYPE_64_QML_726 | 0,586 60x50
+ListItem |  | ItemDelegate_QMLTYPE_64_QML_726 | 0,636 60x50
+ListItem |  | ItemDelegate_QMLTYPE_64_QML_726 | 0,686 60x50
+ScrollBar |  | ScrollBar_QMLTYPE_118 | 50,486 10x199
+Pane |  | SplitView_QMLTYPE_352 | 61,404 963x281
+Pane |  | SplitView_QMLTYPE_352 | 61,404 963x281
+Pane |  | StackView_QMLTYPE_364 | 61,404 963x281
+Pane |  | SplitView_QMLTYPE_352 | 61,404 963x281
+Pane |  | Page_QMLTYPE_55 | 61,404 250x281
+Tab |  | TabBar_QMLTYPE_357 | 61,404 250x34
+TabItem |   | TabButton_QMLTYPE_355_QML_362 | 61,404 125x34
+TabItem |   | TabButton_QMLTYPE_355_QML_362 | 186,404 125x34
+Pane |  | StackView_QMLTYPE_256 | 61,439 250x246
+ToolBar |  | ToolBar_QMLTYPE_57 | 73,439 228x40
+Text |  | Label_QMLTYPE_62 | 83,447 218x40
+ScrollBar |  | ScrollBar_QMLTYPE_118 | 301,479 10x206
+ScrollBar |  | ScrollBar_QMLTYPE_118 | 61,675 250x10
+Pane |  | PlaceholderView_QMLTYPE_329 | 61,479 250x206
+Text | No Playlists | Label_QMLTYPE_331 | 83,606 206x19
+Pane |  | StackView_QMLTYPE_256 | 312,404 712x281
+Pane |  | Page_QMLTYPE_76 | 312,404 712x281
+Text |  | Label_QMLTYPE_62 | 322,413 5x34
+Button |  | Button_QMLTYPE_40 | 687,405 40x32
+Button |  | DisclosureButton_QMLTYPE_290 | 738,405 56x32
+Button |  | ImageButton_QMLTYPE_301 | 809,410 30x22
+Edit |  | QQuickTextField_QML_303 | 839,410 139x22
+Text | Search  | Label_QMLTYPE_62 | 839,410 139x22
+Button |  | ImageButton_QMLTYPE_301 | 979,410 30x22
+Group |  | tableColumnHeaderItem | 312,439 34x24
+Text |  | Label_QMLTYPE_62 | 324,442 22x16
+Group |  | tableColumnHeaderItem | 346,439 30x24
+Text |  | Label_QMLTYPE_62 | 358,442 18x16
+Group |  | tableColumnHeaderItem | 376,439 70x24
+Text |  | Label_QMLTYPE_62 | 388,442 58x16
+Group |  | tableColumnHeaderItem | 446,439 140x24
+Text | Preview | Label_QMLTYPE_62 | 478,442 108x16
+Group |  | tableColumnHeaderItem | 586,439 300x24
+Text | Title | Label_QMLTYPE_62 | 598,442 288x16
+Group |  | tableColumnHeaderItem | 886,439 150x24
+Text | Artist | Label_QMLTYPE_62 | 898,442 138x16
+ScrollBar |  | ScrollBar_QMLTYPE_118 | 1014,463 10x222
+ScrollBar |  | ScrollBar_QMLTYPE_118 | 312,675 712x10
+Custom |  | BusyIndicator_QMLTYPE_77 | 656,658 24x24
+Pane |  | PlaceholderView_QMLTYPE_329 | 312,439 712x246
+Text | No Item Selected | Label_QMLTYPE_331 | 448,550 440x19
+Pane |  | StackView_QMLTYPE_364 | 61,404 963x281
+Pane |  | Page_QMLTYPE_55 | 61,404 963x281
+Text | Millions of songs ready for your mix, only with Spotify Premium. | Label_QMLTYPE_62 | 303,538 480x76
+Button | Log In | SpotifyButton | 407,654 104x48
+Button | Get Premium | SpotifyButton | 527,654 152x48
+ScrollBar |  | ScrollBar_QMLTYPE_118 | 1014,404 10x281
+ToolBar |  | ToolBar_QMLTYPE_57 | 0,686 1024x34
+Button |  | Button_QMLTYPE_40 | 0,687 60x32
+Button |  | Button_QMLTYPE_40 | 60,687 60x32
+Button |  | Button_QMLTYPE_40 | 120,687 60x32
+Text | ? | Label_QMLTYPE_62 | 499,696 14x14
+Text |  | Label_QMLTYPE_62 | 521,693 26x19
+Button |  | Button_QMLTYPE_40 | 904,687 60x32
+Button |  | Button_QMLTYPE_40 | 964,687 60x32
+Button |  | segmentOverviewControl | 2,98 13x13
+Button |  | WaveformSidebarButton_QMLTYPE_791 | 1009,142 13x13
+Button |  | DeckActionsButton_QMLTYPE_969 | 9,164 28x28
+Button |  | ConfigurableStateButton_QMLTYPE_777 | 9,164 28x28 (disabled)
+Button | Cycles the key notation | ConfigurableStateButton_QMLTYPE_777 | 461,163 43x15 (disabled)
+Button | Lower Key | StepperArrow_QMLTYPE_852 | 461,178 9x15 (disabled)
+Button | KEY | StepperButton_QMLTYPE_854 | 471,178 23x15 (disabled)
+Button | Raise Key | StepperArrow_QMLTYPE_852 | 495,178 9x15 (disabled)
+Button |  | DeckActionsButton_QMLTYPE_969 | 521,164 28x28
+Button |  | ConfigurableStateButton_QMLTYPE_777 | 521,164 28x28 (disabled)
+Button | Cycles the key notation | ConfigurableStateButton_QMLTYPE_777 | 973,163 43x15 (disabled)
+Button | Lower Key | StepperArrow_QMLTYPE_852 | 973,178 9x15 (disabled)
+Button | KEY | StepperButton_QMLTYPE_854 | 983,178 23x15 (disabled)
+Button | Raise Key | StepperArrow_QMLTYPE_852 | 1007,178 9x15 (disabled)
+Button |  | SyncButtonDesktop_QMLTYPE_959 | 9,237 43x20
+Button |  | DisclosureButton_QMLTYPE_815 | 0,262 60x14
+Button | +00.0% | DisclosureButton_QMLTYPE_815 | 0,276 60x11
+Slider |  | DJFader_desktop_QMLTYPE_898 | 15,290 31x48
+Button | Key Lock | ConfigurableStateButton_QMLTYPE_777 | 46,310 9x9
+Button | Pitch bend - | ConfigurableStateButton_QMLTYPE_777 | 14,338 17x17
+Button | Pitch bend + | ConfigurableStateButton_QMLTYPE_777 | 31,338 17x17
+Button | Cue points | DisclosureButton_QMLTYPE_815 | 148,232 28x17
+Button | Looping | DisclosureButton_QMLTYPE_815 | 176,232 28x17
+Button | Effects | DisclosureButton_QMLTYPE_815 | 205,232 28x17
+Button | Quantize | ConfigurableStateButton_QMLTYPE_777 | 65,236 9x9
+Button | Quantize Options | ConfigurableStateButton_QMLTYPE_777 | 78,236 11x9
+Button | Edit Cue Points | ConfigurableStateButton_QMLTYPE_777 | 302,233 17x14
+Button | Cue Point 1 | ConfigurableStateButton_QMLTYPE_777 | 61,250 65x46
+Button | Cue Point 2 | ConfigurableStateButton_QMLTYPE_777 | 126,250 65x46
+Button | Cue Point 3 | ConfigurableStateButton_QMLTYPE_777 | 191,250 65x46
+Button | Cue Point 4 | ConfigurableStateButton_QMLTYPE_777 | 255,250 65x46
+Button | Cue Point 5 | ConfigurableStateButton_QMLTYPE_777 | 61,295 65x46
+Button | Cue Point 6 | ConfigurableStateButton_QMLTYPE_777 | 126,295 65x46
+Button | Cue Point 7 | ConfigurableStateButton_QMLTYPE_777 | 191,295 65x46
+Button | Cue Point 8 | ConfigurableStateButton_QMLTYPE_777 | 255,295 65x46
+Button | Magic Cue Points | MagicCuePointsToggle_QMLTYPE_948 | 63,343 14x14
+Button | Presets | MagicCuePointPresetsButton | 83,343 9x14
+Button | Bank A | DisclosureButton_QMLTYPE_815 | 269,343 47x14
+Custom |  | Rotary_QMLTYPE_893 | 451,240 17x17
+Text | FILTER | Label_QMLTYPE_62 | 448,256 24x9
+Custom |  | Rotary_QMLTYPE_893 | 451,274 17x17
+Text | HIGH | Label_QMLTYPE_62 | 448,290 24x9
+Custom |  | Rotary_QMLTYPE_893 | 451,301 17x17
+Text | MID | Label_QMLTYPE_62 | 448,316 24x9
+Custom |  | Rotary_QMLTYPE_893 | 451,327 17x17
+Text | LOW | Label_QMLTYPE_62 | 448,343 24x9
+Button | EQ / Neural Mix Options | ConfigurableStateButton_QMLTYPE_777 | 478,243 21x11
+Custom |  | Rotary_QMLTYPE_893 | 480,262 17x17
+Slider |  | DJFader_desktop_QMLTYPE_898 | 472,283 34x67
+Button |  | SyncButtonDesktop_QMLTYPE_959 | 973,237 43x20
+Button |  | DisclosureButton_QMLTYPE_815 | 964,262 60x14
+Button | +00.0% | DisclosureButton_QMLTYPE_815 | 964,276 60x11
+Slider |  | DJFader_desktop_QMLTYPE_898 | 978,290 31x48
+Button | Key Lock | ConfigurableStateButton_QMLTYPE_777 | 970,310 9x9
+Button | Pitch bend - | ConfigurableStateButton_QMLTYPE_777 | 977,338 17x17
+Button | Pitch bend + | ConfigurableStateButton_QMLTYPE_777 | 994,338 17x17
+Button | Cue points | DisclosureButton_QMLTYPE_815 | 791,232 28x17
+Button | Looping | DisclosureButton_QMLTYPE_815 | 820,232 28x17
+Button | Effects | DisclosureButton_QMLTYPE_815 | 848,232 28x17
+Button | Quantize | ConfigurableStateButton_QMLTYPE_777 | 709,236 9x9
+Button | Quantize Options | ConfigurableStateButton_QMLTYPE_777 | 721,236 11x9
+Button | Edit Cue Points | ConfigurableStateButton_QMLTYPE_777 | 945,233 17x14
+Button | Cue Point 1 | ConfigurableStateButton_QMLTYPE_777 | 704,250 65x46
+Button | Cue Point 2 | ConfigurableStateButton_QMLTYPE_777 | 769,250 65x46
+Button | Cue Point 3 | ConfigurableStateButton_QMLTYPE_777 | 834,250 65x46
+Button | Cue Point 4 | ConfigurableStateButton_QMLTYPE_777 | 898,250 65x46
+Button | Cue Point 5 | ConfigurableStateButton_QMLTYPE_777 | 704,295 65x46
+Button | Cue Point 6 | ConfigurableStateButton_QMLTYPE_777 | 769,295 65x46
+Button | Cue Point 7 | ConfigurableStateButton_QMLTYPE_777 | 834,295 65x46
+Button | Cue Point 8 | ConfigurableStateButton_QMLTYPE_777 | 898,295 65x46
+Button | Magic Cue Points | MagicCuePointsToggle_QMLTYPE_948 | 706,343 14x14
+Button | Presets | MagicCuePointPresetsButton | 726,343 9x14
+Button | Bank A | DisclosureButton_QMLTYPE_815 | 912,343 47x14
+Custom |  | Rotary_QMLTYPE_893 | 556,240 17x17
+Text | FILTER | Label_QMLTYPE_62 | 552,256 24x9
+Custom |  | Rotary_QMLTYPE_893 | 556,274 17x17
+Text | HIGH | Label_QMLTYPE_62 | 552,290 24x9
+Custom |  | Rotary_QMLTYPE_893 | 556,301 17x17
+Text | MID | Label_QMLTYPE_62 | 552,316 24x9
+Custom |  | Rotary_QMLTYPE_893 | 556,327 17x17
+Text | LOW | Label_QMLTYPE_62 | 552,343 24x9
+Button | EQ / Neural Mix Options | ConfigurableStateButton_QMLTYPE_777 | 524,243 21x11
+Custom |  | Rotary_QMLTYPE_893 | 527,262 17x17
+Slider |  | DJFader_desktop_QMLTYPE_898 | 518,283 34x67
+Button | Play / Pause | PlayButtonLook | 9,370 46x23
+Button | Set Start Point | ConfigurableStateButton_QMLTYPE_777 | 71,370 38x23
+Button | Jump to Start Point | ConfigurableStateButton_QMLTYPE_777 | 109,370 38x23
+Button | Start Cue | DisclosureButton_QMLTYPE_815 | 151,376 11x11
+Button | Half loop | ConfigurableStateButton_QMLTYPE_777 | 179,370 17x23
+Button | Loop | LoopButton | 196,370 41x23
+Button | Double loop | ConfigurableStateButton_QMLTYPE_777 | 238,370 17x23
+Button | Skip Backward | BeatJumpActionButton_QMLTYPE_823 | 329,370 35x23 (disabled)
+Button | Skip Forward | BeatJumpActionButton_QMLTYPE_823 | 364,370 35x23 (disabled)
+Button | Decrease Skip Length | BeatJumpLengthButton_QMLTYPE_824 | 334,393 20x10
+Button | Increase Skip Length | BeatJumpLengthButton_QMLTYPE_824 | 375,393 20x10 (disabled)
+Button |  | DisclosureButton_QMLTYPE_815 | 403,376 11x11
+Button | Play / Pause | PlayButtonLook | 970,370 46x23
+Button | Set Start Point | ConfigurableStateButton_QMLTYPE_777 | 862,370 38x23
+Button | Jump to Start Point | ConfigurableStateButton_QMLTYPE_777 | 900,370 38x23
+Button | Start Cue | DisclosureButton_QMLTYPE_815 | 942,376 11x11
+Button | Half loop | ConfigurableStateButton_QMLTYPE_777 | 769,370 17x23
+Button | Loop | LoopButton | 786,370 41x23
+Button | Double loop | ConfigurableStateButton_QMLTYPE_777 | 828,370 17x23
+Button | Skip Backward | BeatJumpActionButton_QMLTYPE_823 | 625,370 35x23 (disabled)
+Button | Skip Forward | BeatJumpActionButton_QMLTYPE_823 | 661,370 35x23 (disabled)
+Button | Decrease Skip Length | BeatJumpLengthButton_QMLTYPE_824 | 630,393 20x10
+Button | Increase Skip Length | BeatJumpLengthButton_QMLTYPE_824 | 671,393 20x10 (disabled)
+Button |  | DisclosureButton_QMLTYPE_815 | 700,376 11x11
+Slider |  | DJSlider_QMLTYPE_839_QML_846 | 455,365 114x34
+Button | Crossfader FX | ConfigurableStateButton_QMLTYPE_777 | 577,375 14x14
+Window |  | OnboardingPopup | 230,18 564x684
+Pane |  | OnboardingView_QMLTYPE_976 | 232,20 560x680
+Tab |  | SwipeView_QMLTYPE_80 | 232,20 560x680
+Pane |  | SubscriptionUpsellView_QMLTYPE_74 | 232,20 560x680
+Button | ? | Button_QMLTYPE_41 | 750,30 32x32
+Text | Unlock All PRO Features | Label_QMLTYPE_62 | 264,224 496x37
+Text | AI-powered Magic Cue Points. | Label_QMLTYPE_62 | 437,311 182x17
+Text | 1000+ loops, samples and FX. | Label_QMLTYPE_62 | 437,341 177x17
+Text | Pre-cueing and MIDI control. | Label_QMLTYPE_62 | 437,371 175x17
+Text | Ad free. Cancel anytime. | Label_QMLTYPE_62 | 437,401 146x17
+Button | Try Free and Subscribe | Button_QMLTYPE_41 | 352,495 320x32
+Text | 7 day free trial • then $49.99/year | Label_QMLTYPE_62 | 264,535 496x17
+Text | Cancel Anytime •  | Label_QMLTYPE_62 | 422,568 89x15
+Button | Restore Purchases | LabelButton_QMLTYPE_89 | 511,572 91x7
+Text | By using this software you agree to the <a href="https://www.algoriddim.com/eula">terms and conditions</a> and <a href="https://www.algoriddim.com/privacy">privacy policy</a>. | LaunchPanelLegalLabel_QMLTYPE_81 | 264,647 496x21
+Hyperlink | terms and conditions | LaunchPanelLegalLabel_QMLTYPE_81 | 510,647 110x15
+Hyperlink | privacy policy | LaunchPanelLegalLabel_QMLTYPE_81 | 642,647 73x15

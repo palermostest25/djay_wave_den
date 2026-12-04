@@ -1,0 +1,1373 @@
+d3dcompiler_47.dll: /Cube/CubeArray
+d3dcompiler_47.dll: /src/headerblock
+djayApp.exe: /upload/H
+djayApp.exe: OSCSendIPAddress
+djayApp.exe: OSCSendPort
+djayApp.exe: OSCTransmitWasRunning
+djayApp.exe: OSCEnabled
+djayApp.exe: userDefaults.OSCEnabled
+djayApp.exe: userDefaults.OSCSendIPAddress
+djayApp.exe: userDefaults.OSCSendPort
+djayApp.exe: /turntable/playback/playing
+djayApp.exe: /turntable/playback/bpm
+djayApp.exe: /turntable/playback/key
+djayApp.exe: /turntable/playback/segment/type
+djayApp.exe: /turntable/playback/segment/upcomingType
+djayApp.exe: /turntable/song/loaded
+djayApp.exe: /turntable/song/duration
+djayApp.exe: /turntable/song/bpm
+djayApp.exe: /turntable/song/key
+djayApp.exe: /turntable/song/title
+djayApp.exe: /turntable/song/artist
+djayApp.exe: /turntable/song/genre
+djayApp.exe: /turntable/song/album
+djayApp.exe: /turntable/loop/inTime
+djayApp.exe: /turntable/loop/outTime
+djayApp.exe: /turntable/loop/beats
+djayApp.exe: /turntable/loop/active
+djayApp.exe: /turntable/fx/%d
+djayApp.exe: /mixer/turntable%d
+djayApp.exe: /mixer/turntable/filter/position
+djayApp.exe: /mixer/turntable/filter/type
+djayApp.exe: /mixer/crossfader
+djayApp.exe: OSC Playback State Thread
+djayApp.exe: /mixer/turntable%d/meter
+djayApp.exe: oscTransmitter
+djayApp.exe: oscTransmitterHiResUpdates
+djayApp.exe: OSC packet encoding failed for address %@
+djayApp.exe: OSC bundle encoding failed
+djayApp.exe: v32@0:8@16^{Packet=^^?^vQ{BasicWriteStream<OSCPP::NetworkByteOrder>=***B}{BasicWriteStream<OSCPP::NetworkByteOrder>=***B}**Q}24
+djayApp.exe: v40@0:8@16@"NSString"24^{Packet=^^?^vQ{BasicWriteStream<OSCPP::NetworkByteOrder>=***B}{BasicWriteStream<OSCPP::NetworkByteOrder>=***B}**Q}32
+djayApp.exe: v40@0:8@16@24^{Packet=^^?^vQ{BasicWriteStream<OSCPP::NetworkByteOrder>=***B}{BasicWriteStream<OSCPP::NetworkByteOrder>=***B}**Q}32
+djayApp.exe: /subscribers/identify
+djayApp.exe: /microsoft/tokens
+djayApp.exe: /microsoft/synchronize
+djayApp.exe: /iL/6
+djayApp.exe: /n/:A
+djayApp.exe: /H/J
+djayApp.exe: /My/l
+djayApp.exe: /A/F-
+djayApp.exe: kOsC
+djayApp.exe: /q/*
+djayApp.exe: /C/2
+djayApp.exe: /H/EL:
+djayApp.exe: -OSc
+djayApp.exe: /l/[
+djayApp.exe: OsCP/Q}5
+djayApp.exe: /F/j
+djayApp.exe: /b/t
+djayApp.exe: oSCE
+djayApp.exe: /Sh/C
+djayApp.exe: /L/6
+djayApp.exe: /Nj/B
+djayApp.exe: OscU
+djayApp.exe: /W/-
+djayApp.exe: /r/6
+djayApp.exe: /z/e
+djayApp.exe: /J/j
+djayApp.exe: /l/F
+djayApp.exe: uyOsc
+djayApp.exe: posc
+djayApp.exe: OsC?
+djayApp.exe: /E/W
+djayApp.exe: /j/E1
+djayApp.exe: /b/%
+djayApp.exe: /A/v
+djayApp.exe: /km1/A
+djayApp.exe: /B/*
+djayApp.exe: /M/2
+djayApp.exe: OsCe]
+djayApp.exe: /Uv/{8
+djayApp.exe: gLOSc
+djayApp.exe: )posc
+djayApp.exe: /I/4
+djayApp.exe: /XJ/[
+djayApp.exe: /X/E
+djayApp.exe: /B/w
+djayApp.exe: OsCq.
+djayApp.exe: /u/Umvz
+djayApp.exe: KOsC@
+djayApp.exe: /W/wC
+djayApp.exe: /?OSc
+djayApp.exe: /cJa/WH
+djayApp.exe: /D0Z/iwk
+djayApp.exe: /C/7T
+djayApp.exe: /a/m
+djayApp.exe: /F/*
+djayApp.exe: /K3/C
+djayApp.exe: /eE/I
+djayApp.exe: /G/}
+djayApp.exe: @Osc=
+djayApp.exe: /R/5G
+djayApp.exe: /o/y
+djayApp.exe: /H/r
+djayApp.exe: /AppData/Local/Packages/59BEBC1A.djayPro_e3tqh12mt5rj6/LocalState/Preferences/com.algoriddim.djay-pro-win.plist
+djayApp.exe: oscRestart
+djayApp.exe: oscStopped
+djayApp.exe: oscStatusMessage
+djayApp.exe: appFeatures.hasOSC
+djayApp.exe: /v1/media-catalog/report
+djayApp.exe: /v1/me/recommendations
+djayApp.exe: /v1/me/library/albums
+djayApp.exe: /v1/me/library/playlist-folders
+djayApp.exe: /v1/me/library/playlists
+djayApp.exe: /v1/me/library/artists
+djayApp.exe: /v1/me/library/recently-added
+djayApp.exe: /v1/me/library/songs
+djayApp.exe: /v1/me/recent/played/tracks
+djayApp.exe: /v1/me/library
+djayApp.exe: /view/similar-artists
+djayApp.exe: /v1/play/assets
+djayApp.exe: /v1/me/recent/played
+djayApp.exe: /v1/me/library/search
+djayApp.exe: /catalog/tracks
+djayApp.exe: /my/downloads
+djayApp.exe: /catalog/genres/%ld/top/100
+djayApp.exe: /my/beatport
+djayApp.exe: /my/beatport/artists
+djayApp.exe: /my/beatport/labels
+djayApp.exe: /my/beatport/tracks
+djayApp.exe: /catalog/tracks/top/100
+djayApp.exe: /users/me/likes/playlists
+djayApp.exe: /users/me/followings
+djayApp.exe: /users/me/likes/tracks
+djayApp.exe: /search/tracks
+djayApp.exe: /users/me/playlists
+djayApp.exe: /me/stream
+djayApp.exe: /trending/music
+djayApp.exe: /v2/experiences/genres
+djayApp.exe: /v2/experiences/home
+djayApp.exe: /v2/experiences/library
+djayApp.exe: /v2/collections
+djayApp.exe: /v2/experiences/liked_songs
+djayApp.exe: /v2/experiences/search
+djayApp.exe: /v2/recommendations/tracks
+djayApp.exe: /v1/recommendations
+djayApp.exe: /v1/audio-features
+djayApp.exe: /v1/search
+djayApp.exe: /v1/albums/%ld/tracks
+djayApp.exe: /v1/artists/%ld/toptracks
+djayApp.exe: /v1/artists/%ld/albums
+djayApp.exe: /v1/featured
+djayApp.exe: /v1/genres
+djayApp.exe: /v1/moods
+djayApp.exe: /v1/users/%ld/favorites/tracks
+djayApp.exe: /v1/users/%ld/favorites/videos
+djayApp.exe: /v1/tracks
+djayApp.exe: /v1/tracks/%ld/radio
+djayApp.exe: /v1/videos/%ld/recommendations
+djayApp.exe: /v1/tracks/%ld/playbackinfopostpaywall
+djayApp.exe: /v1/videos/%ld/playbackinfopostpaywall
+djayApp.exe: /v1/users/%ld/playlistsAndFavoritePlaylists
+djayApp.exe: /v1/users/%ld/playlists
+djayApp.exe: /v1/rising/new/tracks
+djayApp.exe: /validation/v2/validation-jobs
+djayApp.exe: /v1/me/library/playlists/.*/tracks
+djayApp.exe: /v1/me/library/playlists/.*
+djayApp.exe: /v1/catalog/.*/playlists/.*/tracks
+djayApp.exe: /v1/catalog/.*/playlists/.*
+djayApp.exe: /v1/catalog/.*/songs/.*
+djayApp.exe: /v1/catalog/.*/songs
+djayApp.exe: /v1/catalog/.*/artists/.*/songs
+djayApp.exe: /v1/catalog/.*/artists/.*/albums
+djayApp.exe: /v1/catalog/.*/artists/.*/view/similar-artists
+djayApp.exe: /v1/catalog/.*/albums/.*/tracks
+djayApp.exe: /v1/catalog/.*/albums/.*
+djayApp.exe: /v1/me/library/songs/.*
+djayApp.exe: /v1/catalog/.*/search
+djayApp.exe: /v1/me/storefront
+djayApp.exe: /v1/catalog/.*/apple-curators
+djayApp.exe: /v1/catalog/.*/genres/.*
+djayApp.exe: /v1/musickit/auth
+djayApp.exe: /auth/o/introspect
+djayApp.exe: /my/playlists
+djayApp.exe: /my/playlists/.*/tracks/bulk
+djayApp.exe: /my/playlists/.*/tracks
+djayApp.exe: /curation/playlists
+djayApp.exe: /curation/playlists/.*/tracks
+djayApp.exe: /curation/playlists/.*
+djayApp.exe: /search/v1
+djayApp.exe: /catalog/genres
+djayApp.exe: /catalog/charts
+djayApp.exe: /catalog/charts/.*/tracks
+djayApp.exe: /catalog/charts/.*
+djayApp.exe: /catalog/artists/.*/top
+djayApp.exe: /catalog/labels/.*/top
+djayApp.exe: /catalog/genres/.*/top
+djayApp.exe: /catalog/tracks/top/.*
+djayApp.exe: /catalog/tracks/.*/beatbot
+djayApp.exe: /catalog/tracks/.*
+djayApp.exe: /catalog/releases/.*/tracks
+djayApp.exe: /catalog/releases/.*
+djayApp.exe: /my/streaming-quality
+djayApp.exe: /me/features
+djayApp.exe: /users/.*/followings
+djayApp.exe: /playlists/.*
+djayApp.exe: /likes/tracks
+djayApp.exe: /tracks/uploads
+djayApp.exe: /tracks/by_isrc
+djayApp.exe: /v1/browse/featured-playlists
+djayApp.exe: /v1/browse/categories
+djayApp.exe: /v1/browse/new-releases
+djayApp.exe: /v2/experiences
+djayApp.exe: /v2/recommendations
+djayApp.exe: /v1/playback
+djayApp.exe: /v1/playback/event
+djayApp.exe: /v2/me/library/pinned
+djayApp.exe: /v1/me/tracks
+djayApp.exe: /v1/me/top/tracks
+djayApp.exe: /v1/me/top/artists
+djayApp.exe: /v1/playlists
+djayApp.exe: /tracks/.*/radio
+djayApp.exe: /videos/.*/recommendations
+djayApp.exe: /v1/playlists/.*
+djayApp.exe: /v1/albums/.*
+djayApp.exe: /v1/users/%ld/subscription
+djayApp.exe: /Database2/m.db
+djayApp.exe: /Applications/VirtualDJ.app
+djayApp.exe: osC=j
+djayApp.exe: oScp
+djayApp.exe: OSc^
+djayApp.exe: /F/w
+djayApp.exe: /w/Mq
+djayApp.exe: /A/4J
+djayApp.exe: /T/yX30
+djayApp.exe: /z/E
+djayApp.exe: /w/xFt
+djayApp.exe: vyosc.
+djayApp.exe: Osc-[3
+djayApp.exe: Osc_
+djayApp.exe: /u/z
+djayApp.exe: /uY/3
+djayApp.exe: oSC=
+djayApp.exe: /R/R
+djayApp.exe: /B/D
+djayApp.exe: /D/k
+djayApp.exe: /o/F
+djayApp.exe: /i/0
+djayApp.exe: osC.
+djayApp.exe: ~oSchF%
+djayApp.exe: /AppData/Local/Packages/59BEBC1A.djayPro_e3tqh12mt5rj6/LocalState/Library/Algoriddim
+djayApp.exe: id-Gost28147-89-CryptoPro-Oscar-1-1-ParamSet
+djayApp.exe: id-Gost28147-89-CryptoPro-Oscar-1-0-ParamSet
+djayApp.exe: oscca
+djayApp.exe: /usr/share/zoneinfo
+djayApp.exe: /apex/com.android.tzdata/etc/tz/tzdata
+djayApp.exe: /data/misc/zoneinfo/current/tzdata
+djayApp.exe: /system/usr/share/zoneinfo/tzdata
+djayApp.exe: .?AVPacket@Client@OSCPP@@
+djayApp.exe: /qt/qml/ARCore/AnalyticsCollector.qml
+djayApp.exe: /qt/qml/ARCore/BaseObject.qml
+djayApp.exe: /qt/qml/ARCore/FontIcon.qml
+djayApp.exe: /qt/qml/ARCore/Localizer.qml
+djayApp.exe: /qt/qml/ARCore/RemoteConfig.qml
+djayApp.exe: /qt/qml/ARCore/Utils.qml
+djayApp.exe: /qt/qml/ARCore/Controls/AbstractSegmentButton.qml
+djayApp.exe: /qt/qml/ARCore/Controls/AbstractTableView.qml
+djayApp.exe: /qt/qml/ARCore/Controls/AbstractView.qml
+djayApp.exe: /qt/qml/ARCore/Controls/AdvancedTableView.qml
+djayApp.exe: /qt/qml/ARCore/Controls/AdvancedTableViewColumn.qml
+djayApp.exe: /qt/qml/ARCore/Controls/AdvancedTreeView.qml
+djayApp.exe: /qt/qml/ARCore/Controls/AlertDialog.qml
+djayApp.exe: /qt/qml/ARCore/Controls/AlertPopup.qml
+djayApp.exe: /qt/qml/ARCore/Controls/BusyIndicator.qml
+djayApp.exe: /qt/qml/ARCore/Controls/Button.qml
+djayApp.exe: /qt/qml/ARCore/Controls/CenterTrackSlider.qml
+djayApp.exe: /qt/qml/ARCore/Controls/CheckableMenuItem.qml
+djayApp.exe: /qt/qml/ARCore/Controls/CircularProgress.qml
+djayApp.exe: /qt/qml/ARCore/Controls/ComboBox.qml
+djayApp.exe: /qt/qml/ARCore/Controls/CompactTabButton.qml
+djayApp.exe: /qt/qml/ARCore/Controls/Constants.qml
+djayApp.exe: /qt/qml/ARCore/Controls/ControlBackgroundItem.qml
+djayApp.exe: /qt/qml/ARCore/Controls/Dialog.qml
+djayApp.exe: /qt/qml/ARCore/Controls/DisclosureButton.qml
+djayApp.exe: /qt/qml/ARCore/Controls/Divider.qml
+djayApp.exe: /qt/qml/ARCore/Controls/DragEventPayload.qml
+djayApp.exe: /qt/qml/ARCore/Controls/DragItem.qml
+djayApp.exe: /qt/qml/ARCore/Controls/DragItemDelegate.qml
+djayApp.exe: /qt/qml/ARCore/Controls/FlickableWheelHandler.qml
+djayApp.exe: /qt/qml/ARCore/Controls/HoverButton.qml
+djayApp.exe: /qt/qml/ARCore/Controls/ImageButton.qml
+djayApp.exe: /qt/qml/ARCore/Controls/ImageTextButton.qml
+djayApp.exe: /qt/qml/ARCore/Controls/ItemDelegate.qml
+djayApp.exe: /qt/qml/ARCore/Controls/LabelButton.qml
+djayApp.exe: /qt/qml/ARCore/Controls/ListHeaderItem.qml
+djayApp.exe: /qt/qml/ARCore/Controls/ListItemDelegate.qml
+djayApp.exe: /qt/qml/ARCore/Controls/ListRowView.qml
+djayApp.exe: /qt/qml/ARCore/Controls/ListView.qml
+djayApp.exe: /qt/qml/ARCore/Controls/Menu.qml
+djayApp.exe: /qt/qml/ARCore/Controls/MenuHeader.qml
+djayApp.exe: /qt/qml/ARCore/Controls/MenuItem.qml
+djayApp.exe: /qt/qml/ARCore/Controls/MenuSeparator.qml
+djayApp.exe: /qt/qml/ARCore/Controls/NavigationBar.qml
+djayApp.exe: /qt/qml/ARCore/Controls/Page.qml
+djayApp.exe: /qt/qml/ARCore/Controls/Popup.qml
+djayApp.exe: /qt/qml/ARCore/Controls/PopupDropShadow.qml
+djayApp.exe: /qt/qml/ARCore/Controls/PopupImageButton.qml
+djayApp.exe: /qt/qml/ARCore/Controls/PopupLabelButton.qml
+djayApp.exe: /qt/qml/ARCore/Controls/PopupManager.qml
+djayApp.exe: /qt/qml/ARCore/Controls/PopupTabBar.qml
+djayApp.exe: /qt/qml/ARCore/Controls/PopupTabButton.qml
+djayApp.exe: /qt/qml/ARCore/Controls/PopupToolButton.qml
+djayApp.exe: /qt/qml/ARCore/Controls/PullToRefreshControl.qml
+djayApp.exe: /qt/qml/ARCore/Controls/RealSpinBox.qml
+djayApp.exe: /qt/qml/ARCore/Controls/SegmentButton.qml
+djayApp.exe: /qt/qml/ARCore/Controls/Separator.qml
+djayApp.exe: /qt/qml/ARCore/Controls/SimpleList.qml
+djayApp.exe: /qt/qml/ARCore/Controls/SimpleListRow.qml
+djayApp.exe: /qt/qml/ARCore/Controls/SimpleListSeparator.qml
+djayApp.exe: /qt/qml/ARCore/Controls/StackView.qml
+djayApp.exe: /qt/qml/ARCore/Controls/SwipeView.qml
+djayApp.exe: /qt/qml/ARCore/Controls/TabBarItem.qml
+djayApp.exe: /qt/qml/ARCore/Controls/TabView.qml
+djayApp.exe: /qt/qml/ARCore/Controls/TableView.qml
+djayApp.exe: /qt/qml/ARCore/Controls/TableViewCellBackgroundItem.qml
+djayApp.exe: /qt/qml/ARCore/Controls/TableViewCellOverlayItem.qml
+djayApp.exe: /qt/qml/ARCore/Controls/TableViewCellSelectionBorder.qml
+djayApp.exe: /qt/qml/ARCore/Controls/TableViewColumn.qml
+djayApp.exe: /qt/qml/ARCore/Controls/TaskProgressBannerView.qml
+djayApp.exe: /qt/qml/ARCore/Controls/TaskProgressListPopup.qml
+djayApp.exe: /qt/qml/ARCore/Controls/TaskProgressPopup.qml
+djayApp.exe: /qt/qml/ARCore/Controls/TaskProgressSummaryView.qml
+djayApp.exe: /qt/qml/ARCore/Controls/TaskView.qml
+djayApp.exe: /qt/qml/ARCore/Controls/TextFieldDialog.qml
+djayApp.exe: /qt/qml/ARCore/Controls/TintableImage.qml
+djayApp.exe: /qt/qml/ARCore/Controls/TitleLabel.qml
+djayApp.exe: /qt/qml/ARCore/Controls/ToastView.qml
+djayApp.exe: /qt/qml/ARCore/Controls/ToolBar.qml
+djayApp.exe: /qt/qml/ARCore/Controls/ToolButton.qml
+djayApp.exe: /qt/qml/ARCore/Controls/VerticalFlickable.qml
+djayApp.exe: /qt/qml/ARCore/Controls/View.qml
+djayApp.exe: /qt/qml/ARCore/Controls/ViewModelMenu.qml
+djayApp.exe: /qt/qml/Disco/impl/AbstractButtonColors.qml
+djayApp.exe: /qt/qml/Disco/impl/ButtonColors.qml
+djayApp.exe: /qt/qml/Disco/impl/CheckBoxColors.qml
+djayApp.exe: /qt/qml/Disco/impl/CheckIndicator.qml
+djayApp.exe: /qt/qml/Disco/impl/DelegateBackground.qml
+djayApp.exe: /qt/qml/Disco/impl/DelegateIconLabel.qml
+djayApp.exe: /qt/qml/Disco/impl/PopupDropShadow.qml
+djayApp.exe: /qt/qml/Disco/impl/RadioButtonColors.qml
+djayApp.exe: /qt/qml/Disco/impl/RadioIndicator.qml
+djayApp.exe: /qt/qml/Disco/impl/StyleConstants.qml
+djayApp.exe: /qt/qml/Disco/impl/SwitchColors.qml
+djayApp.exe: /qt/qml/Disco/impl/SwitchIndicator.qml
+djayApp.exe: /qt/qml/Disco/impl/TabButtonColors.qml
+djayApp.exe: /qt/qml/Disco/impl/ToolButtonColors.qml
+djayApp.exe: /qt/qml/MediaLibrary/AbstractMediaLibrary.qml
+djayApp.exe: /qt/qml/MediaLibrary/AbstractMediaLibraryView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AdaptiveViewPresenter.qml
+djayApp.exe: /qt/qml/MediaLibrary/AlgoriddimCatalogView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AlgoriddimGenresView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AlgoriddimLabelsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AlgoriddimMediaGroupGridView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AlgoriddimMediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AlgoriddimMediaGroupsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AlgoriddimOnboardingBannerView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AlgoriddimSourceView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AndroidFilesFoldersView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AndroidFilesMediaGroupGridView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AndroidFilesMediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AndroidFilesSourceView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AndroidMusicLibraryView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AndroidMusicMediaGroupGridView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AndroidMusicMediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AndroidMusicPlaylistsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AndroidMusicSongsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AndroidMusicSourceView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AppleMusicForYouView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AppleMusicGetStartedBannerView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AppleMusicLibraryView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AppleMusicLoginView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AppleMusicMatchView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AppleMusicMediaGroupGridView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AppleMusicMediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AppleMusicMediaGroupsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AppleMusicPlaylistMediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AppleMusicPlaylistsMediaGroupOutlineView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AppleMusicPlaylistsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AppleMusicSourceView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AppleMusicTopTracksView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AppleMusicTrialOfferView.qml
+djayApp.exe: /qt/qml/MediaLibrary/AppleMusicWelcomeView.qml
+djayApp.exe: /qt/qml/MediaLibrary/BeatportExploreView.qml
+djayApp.exe: /qt/qml/MediaLibrary/BeatportGuestModeBannerView.qml
+djayApp.exe: /qt/qml/MediaLibrary/BeatportGuestModeHeaderView.qml
+djayApp.exe: /qt/qml/MediaLibrary/BeatportLoginView.qml
+djayApp.exe: /qt/qml/MediaLibrary/BeatportMediaGroupGridView.qml
+djayApp.exe: /qt/qml/MediaLibrary/BeatportMediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/BeatportMediaGroupsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/BeatportPlaylistMediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/BeatportPlaylistsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/BeatportSourceView.qml
+djayApp.exe: /qt/qml/MediaLibrary/BeatportTopTracksView.qml
+djayApp.exe: /qt/qml/MediaLibrary/BeatsourceLoginView.qml
+djayApp.exe: /qt/qml/MediaLibrary/BeatsourceSourceView.qml
+djayApp.exe: /qt/qml/MediaLibrary/CompactLibraryView.qml
+djayApp.exe: /qt/qml/MediaLibrary/Constants.qml
+djayApp.exe: /qt/qml/MediaLibrary/DeviceLibraryDevicesMediaGroupOutlineView.qml
+djayApp.exe: /qt/qml/MediaLibrary/DeviceLibraryDevicesView.qml
+djayApp.exe: /qt/qml/MediaLibrary/DeviceLibraryMediaGroupGridView.qml
+djayApp.exe: /qt/qml/MediaLibrary/DeviceLibraryMediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/DeviceLibrarySourceView.qml
+djayApp.exe: /qt/qml/MediaLibrary/ExternalControlDebugView.qml
+djayApp.exe: /qt/qml/MediaLibrary/ITunesAlbumsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/ITunesArtistsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/ITunesGenresView.qml
+djayApp.exe: /qt/qml/MediaLibrary/ITunesLibraryPickerView.qml
+djayApp.exe: /qt/qml/MediaLibrary/ITunesMediaGroupGridView.qml
+djayApp.exe: /qt/qml/MediaLibrary/ITunesMediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/ITunesMediaGroupsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/ITunesPlaylistsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/ITunesSourceView.qml
+djayApp.exe: /qt/qml/MediaLibrary/Localizer.qml
+djayApp.exe: /qt/qml/MediaLibrary/MatchView.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupAnalyzeButton.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupBrowserView.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupChildNavigationView.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupCollectionView.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupColorFilterEditor.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupContentHeaderContextButton.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupDateFilterEditor.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupExport.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupFilterBar.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupFilterBarItem.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupFilterEditorPopup.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupGridView.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupHeaderView.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupListView.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupNumberFilterEditor.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupOutlineView.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupOutlineViewHeaderItem.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupRatingFilterEditor.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupSetFilterEditor.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupStringFilterEditor.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupTableView.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupTableViewDelegate.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupTreeView.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupTreeViewDelegate.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupViewDelegate.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaGroupsViewDelegate.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaLibrary.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaLibraryContentView.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaObjectFlagsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaObjectMetadataView.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaObjectSaveController.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaPickerView.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaSource.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaSourceContentView.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaSourceSearchView.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaSourceSwitcherPopup.qml
+djayApp.exe: /qt/qml/MediaLibrary/MediaSourceView.qml
+djayApp.exe: /qt/qml/MediaLibrary/NotificationBannerView.qml
+djayApp.exe: /qt/qml/MediaLibrary/OAuth2AuthorizationPopup.qml
+djayApp.exe: /qt/qml/MediaLibrary/OAuth2AuthorizationView.qml
+djayApp.exe: /qt/qml/MediaLibrary/PlaceholderView.qml
+djayApp.exe: /qt/qml/MediaLibrary/PreviewPlayerPopup.qml
+djayApp.exe: /qt/qml/MediaLibrary/SoundCloudDemoContentView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SoundCloudExploreView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SoundCloudLibraryView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SoundCloudLoginUpsellPopup.qml
+djayApp.exe: /qt/qml/MediaLibrary/SoundCloudLoginUpsellView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SoundCloudLoginView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SoundCloudMatchView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SoundCloudMediaGroupGridView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SoundCloudMediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SoundCloudMediaGroupsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SoundCloudPlaylistMediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SoundCloudPlaylistsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SoundCloudSourceView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SoundCloudSubscriptionCheckoutPopup.qml
+djayApp.exe: /qt/qml/MediaLibrary/SoundCloudSubscriptionCheckoutView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SpotifyBrowseView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SpotifyExperience.qml
+djayApp.exe: /qt/qml/MediaLibrary/SpotifyHomeView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SpotifyLibraryView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SpotifyLoginView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SpotifyMediaGroupGridView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SpotifyMediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SpotifyMediaGroupsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SpotifyPlaylistMediaGroupTableViewDelegate.qml
+djayApp.exe: /qt/qml/MediaLibrary/SpotifyPlaylistMediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SpotifyPlaylistNavigationBarContextButton.qml
+djayApp.exe: /qt/qml/MediaLibrary/SpotifyPlaylistsMediaGroupOutlineView.qml
+djayApp.exe: /qt/qml/MediaLibrary/SpotifyPlaylistsMediaGroupTreeViewDelegate.qml
+djayApp.exe: /qt/qml/MediaLibrary/SpotifySourceView.qml
+djayApp.exe: /qt/qml/MediaLibrary/StreamingEmptyLibraryBannerView.qml
+djayApp.exe: /qt/qml/MediaLibrary/StreamingMediaGroupGridView.qml
+djayApp.exe: /qt/qml/MediaLibrary/StreamingMediaObjectContextMenu.qml
+djayApp.exe: /qt/qml/MediaLibrary/StreamingMediaSource.qml
+djayApp.exe: /qt/qml/MediaLibrary/StreamingMediaSourceLoginView.qml
+djayApp.exe: /qt/qml/MediaLibrary/StreamingMediaSourceView.qml
+djayApp.exe: /qt/qml/MediaLibrary/StreamingOfflinePlaceholderView.qml
+djayApp.exe: /qt/qml/MediaLibrary/StreamingPlaylist.qml
+djayApp.exe: /qt/qml/MediaLibrary/StreamingPlaylistMediaGroupListView.qml
+djayApp.exe: /qt/qml/MediaLibrary/StreamingPlaylistMediaGroupTableViewDelegate.qml
+djayApp.exe: /qt/qml/MediaLibrary/StreamingPlaylistNavigationBarAddButton.qml
+djayApp.exe: /qt/qml/MediaLibrary/StreamingPlaylistNavigationBarContextButton.qml
+djayApp.exe: /qt/qml/MediaLibrary/StreamingPlaylistsMediaGroupOutlineView.qml
+djayApp.exe: /qt/qml/MediaLibrary/StreamingPlaylistsMediaGroupTreeViewDelegate.qml
+djayApp.exe: /qt/qml/MediaLibrary/ThirdPartyMediaGroupGridView.qml
+djayApp.exe: /qt/qml/MediaLibrary/ThirdPartyMediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/ThirdPartyPlaylistsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/ThirdPartySourceView.qml
+djayApp.exe: /qt/qml/MediaLibrary/TidalExploreView.qml
+djayApp.exe: /qt/qml/MediaLibrary/TidalLoginView.qml
+djayApp.exe: /qt/qml/MediaLibrary/TidalMatchView.qml
+djayApp.exe: /qt/qml/MediaLibrary/TidalMediaGroupGridView.qml
+djayApp.exe: /qt/qml/MediaLibrary/TidalMediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/TidalMediaGroupsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/TidalPlaylistMediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/TidalPlaylistsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/TidalSourceView.qml
+djayApp.exe: /qt/qml/MediaLibrary/UserAutomixView.qml
+djayApp.exe: /qt/qml/MediaLibrary/UserCurrentSessionView.qml
+djayApp.exe: /qt/qml/MediaLibrary/UserHistorySessionExport.qml
+djayApp.exe: /qt/qml/MediaLibrary/UserHistorySessionMediaGroupGridView.qml
+djayApp.exe: /qt/qml/MediaLibrary/UserHistorySessionView.qml
+djayApp.exe: /qt/qml/MediaLibrary/UserHistorySessionsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/UserImportOptionsDialog.qml
+djayApp.exe: /qt/qml/MediaLibrary/UserPlaylistCompactMediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/UserPlaylistMediaGroupGridView.qml
+djayApp.exe: /qt/qml/MediaLibrary/UserPlaylistMediaGroupView.qml
+djayApp.exe: /qt/qml/MediaLibrary/UserPlaylistNavigationBarAddButton.qml
+djayApp.exe: /qt/qml/MediaLibrary/UserPlaylistsMediaGroupOutlineView.qml
+djayApp.exe: /qt/qml/MediaLibrary/UserPlaylistsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/UserQueueView.qml
+djayApp.exe: /qt/qml/MediaLibrary/UserSourceView.qml
+djayApp.exe: /qt/qml/MediaLibrary/UserUnifiedMatchView.qml
+djayApp.exe: /qt/qml/MediaLibrary/WindowsExplorerFoldersView.qml
+djayApp.exe: /qt/qml/MediaLibrary/WindowsExplorerSourceView.qml
+djayApp.exe: /qt/qml/MediaLibrary/WindowsMusicAlbumsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/WindowsMusicArtistsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/WindowsMusicGenresView.qml
+djayApp.exe: /qt/qml/MediaLibrary/WindowsMusicMediaGroupsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/WindowsMusicPlaylistsView.qml
+djayApp.exe: /qt/qml/MediaLibrary/WindowsMusicSourceView.qml
+djayApp.exe: /qt/qml/MediaLibrary/WindowsStorageMediaGroupGridView.qml
+djayApp.exe: /qt/qml/MediaLibrary/WindowsStorageMediaGroupView.qml
+djayApp.exe: /qt/qml/ARCore/Templates/Divider.qml
+djayApp.exe: /qt/qml/ARCore/Styles/Theme.qml
+djayApp.exe: /qt/qml/ARCore/GraphicalEffects/ColorOverlay.qml
+djayApp.exe: /qt/qml/ARCore/GraphicalEffects/FastBlur.qml
+djayApp.exe: /qt/qml/ARCore/GraphicalEffects/OpacityMask.qml
+djayApp.exe: /qt/qml/MediaLibrary/Styles/DarkTheme.qml
+djayApp.exe: /qt/qml/MediaLibrary/Styles/ScrollViewStyle.qml
+djayApp.exe: /qt/qml/MediaLibrary/Styles/SplitViewHandleStyle.qml
+djayApp.exe: /qt/qml/MediaLibrary/Styles/TableViewStyle.qml
+djayApp.exe: /qt/qml/MediaLibrary/Styles/Theme.qml
+djayApp.exe: /qt/qml/MediaLibrary/Styles/ThemeLight.qml
+djayApp.exe: /qt/qml/MediaLibrary/Styles/ThemeManager.qml
+djayApp.exe: /qt/qml/MediaLibrary/Styles/TreeViewStyle.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/BarDivider.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/Divider.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/MediaColorPickerRow.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/MediaGroupContextMenu.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/MediaGroupNavigationBarContextButton.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/MediaGroupViewHeaderContextMenu.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/MediaObjectContextMenu.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/MediaObjectContextMenuMetadataView.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/MediaSourceSwitcherButton.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/NavigationStackView.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/SearchField.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/SplitViewDivider.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/TabView.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/TableViewArtworkImageColumn.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/TableViewCell.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/TableViewColorColumn.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/TableViewColumn.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/TableViewFlagsColumn.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/TableViewImageColumn.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/TableViewKeyColumn.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/TableViewNameColumn.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/TableViewPositionColumn.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/TableViewRowHighlightItem.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/TableViewTextColumn.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/TableViewWaveformPreviewColumn.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/TreeViewMediaGroupColumn.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/WaveformPlayerView.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/Styles/ListViewStyle.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/Styles/ScrollViewStyle.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/Styles/TableViewStyle.qml
+djayApp.exe: /qt/qml/MediaLibrary/Controls/Styles/TreeViewStyle.qml
+djayApp.exe: /qt/qml/djay/AboutView.qml
+djayApp.exe: /qt/qml/djay/AlertManagerAlertDialog.qml
+djayApp.exe: /qt/qml/djay/AppTheme.qml
+djayApp.exe: /qt/qml/djay/AppThemeLight.qml
+djayApp.exe: /qt/qml/djay/AppThemeManager.qml
+djayApp.exe: /qt/qml/djay/Appcast.qml
+djayApp.exe: /qt/qml/djay/ApplicationUpdateHandler.qml
+djayApp.exe: /qt/qml/djay/ApplicationUpdatePopup.qml
+djayApp.exe: /qt/qml/djay/AudioDiagnosticsOverlay.qml
+djayApp.exe: /qt/qml/djay/BetaExpiredView.qml
+djayApp.exe: /qt/qml/djay/Constants.qml
+djayApp.exe: /qt/qml/djay/ContentPackMediaItemBrowserView.qml
+djayApp.exe: /qt/qml/djay/ContentStoreSectionView.qml
+djayApp.exe: /qt/qml/djay/ContentStoreView.qml
+djayApp.exe: /qt/qml/djay/CursorManager.qml
+djayApp.exe: /qt/qml/djay/DeckLayoutSettings.qml
+djayApp.exe: /qt/qml/djay/DeckThemeDark.qml
+djayApp.exe: /qt/qml/djay/DeckThemeLight.qml
+djayApp.exe: /qt/qml/djay/DeckThemeManager.qml
+djayApp.exe: /qt/qml/djay/FrameRateOverlay.qml
+djayApp.exe: /qt/qml/djay/LaunchPanel/LaunchPanelBackground.qml
+djayApp.exe: /qt/qml/djay/LaunchPanel/LaunchPanelLayout.qml
+djayApp.exe: /qt/qml/djay/LaunchPanel/LaunchPanelLegalLabel.qml
+djayApp.exe: /qt/qml/djay/LaunchPanel/LaunchPanelOptionButton.qml
+djayApp.exe: /qt/qml/djay/LegacyUnlockView.qml
+djayApp.exe: /qt/qml/djay/Localizer.qml
+djayApp.exe: /qt/qml/djay/MidiConfigurationView.qml
+djayApp.exe: /qt/qml/djay/MidiConfigurationWindow.qml
+djayApp.exe: /qt/qml/djay/OnboardingCoordinator.qml
+djayApp.exe: /qt/qml/djay/RecordingDetailsView.qml
+djayApp.exe: /qt/qml/djay/RecordingView.qml
+djayApp.exe: /qt/qml/djay/Settings/AdvancedSettingsView.qml
+djayApp.exe: /qt/qml/djay/Settings/AppearanceDecksSettingsView.qml
+djayApp.exe: /qt/qml/djay/Settings/AppearanceLibrarySettingsView.qml
+djayApp.exe: /qt/qml/djay/Settings/AppearanceSegmentColorsSettingsView.qml
+djayApp.exe: /qt/qml/djay/Settings/AppearanceSettingsView.qml
+djayApp.exe: /qt/qml/djay/Settings/AppearanceWaveformsSettingsView.qml
+djayApp.exe: /qt/qml/djay/Settings/AudioDeviceSettingsView.qml
+djayApp.exe: /qt/qml/djay/Settings/AudioDiagnosticsSettings.qml
+djayApp.exe: /qt/qml/djay/Settings/AutomixOptionsView.qml
+djayApp.exe: /qt/qml/djay/Settings/DVSSettingsView.qml
+djayApp.exe: /qt/qml/djay/Settings/GeneralSettingsView.qml
+djayApp.exe: /qt/qml/djay/Settings/KeyboardShortcutsSettingsView.qml
+djayApp.exe: /qt/qml/djay/Settings/LibrarySettingsView.qml
+djayApp.exe: /qt/qml/djay/Settings/MagicCuePointsDefinitionCard.qml
+djayApp.exe: /qt/qml/djay/Settings/MagicCuePointsLearningDialog.qml
+djayApp.exe: /qt/qml/djay/Settings/MagicCuePointsOptionsList.qml
+djayApp.exe: /qt/qml/djay/Settings/MagicCuePointsOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Settings/MagicCuePointsPadButton.qml
+djayApp.exe: /qt/qml/djay/Settings/MagicCuePointsRuleEditor.qml
+djayApp.exe: /qt/qml/djay/Settings/MagicCuePointsRuleRow.qml
+djayApp.exe: /qt/qml/djay/Settings/MagicCuePointsSelectButton.qml
+djayApp.exe: /qt/qml/djay/Settings/MagicCuePointsSettingsContent.qml
+djayApp.exe: /qt/qml/djay/Settings/MagicCuePointsSettingsView.qml
+djayApp.exe: /qt/qml/djay/Settings/MagicCuePointsTargetPopup.qml
+djayApp.exe: /qt/qml/djay/Settings/MidiSettingsView.qml
+djayApp.exe: /qt/qml/djay/Settings/SettingsAccountCard.qml
+djayApp.exe: /qt/qml/djay/Settings/SettingsComboBox.qml
+djayApp.exe: /qt/qml/djay/Settings/SettingsControlItem.qml
+djayApp.exe: /qt/qml/djay/Settings/SettingsDescription.qml
+djayApp.exe: /qt/qml/djay/Settings/SettingsHeaderItem.qml
+djayApp.exe: /qt/qml/djay/Settings/SettingsItemDelegate.qml
+djayApp.exe: /qt/qml/djay/Settings/SettingsNavigationBar.qml
+djayApp.exe: /qt/qml/djay/Settings/SettingsPageBackground.qml
+djayApp.exe: /qt/qml/djay/Settings/SettingsSection.qml
+djayApp.exe: /qt/qml/djay/Settings/SettingsSegmentButton.qml
+djayApp.exe: /qt/qml/djay/Settings/SettingsSpinBox.qml
+djayApp.exe: /qt/qml/djay/Settings/SettingsSwitchItem.qml
+djayApp.exe: /qt/qml/djay/Settings/SettingsTextField.qml
+djayApp.exe: /qt/qml/djay/Settings/SettingsView.qml
+djayApp.exe: /qt/qml/djay/Settings/SoundSettingsView.qml
+djayApp.exe: /qt/qml/djay/Settings/StreamingSettingsView.qml
+djayApp.exe: /qt/qml/djay/Settings/SubscriptionInfoView.qml
+djayApp.exe: /qt/qml/djay/Settings/UserAccountSettingsView.qml
+djayApp.exe: /qt/qml/djay/Shared/Bars/Bar.qml
+djayApp.exe: /qt/qml/djay/Shared/Bars/BarSlot.qml
+djayApp.exe: /qt/qml/djay/Shared/DeckDependent/Deck/DeckWaveform.qml
+djayApp.exe: /qt/qml/djay/Shared/ProductionHeights.qml
+djayApp.exe: /qt/qml/djay/Shared/SourceIconHelper.qml
+djayApp.exe: /qt/qml/djay/Shared/ViewMode.qml
+djayApp.exe: /qt/qml/djay/SubscriptionUpsellView.qml
+djayApp.exe: /qt/qml/djay/SystemBarColorScheme.qml
+djayApp.exe: /qt/qml/djay/ToolSizes.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/AR2DPad.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/AR2DPad_desktop.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/ARSlider.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/BarResizeHandle.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/CenteredIconAndTextButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/ConfigurableLayer.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/ConfigurableLayerOptions.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/ConfigurableStateButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/ConfigurableStateButtonOptions.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/DashedRoundedBorder.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/DeckSectionLine.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/DisclosureButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/DisplayImage.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/DisplayImage_desktop.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/DropZone.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/ExternalDropRouter.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/GridButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/GridButtonContainer.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/HandCursorHoverHandler.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/IconButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/MonospacedText.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/OnePointLine.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/OnePointLineHorizontal.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/OnePointLineVertical.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/OptionsButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/PopUpLabel.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/QMLPlaceholder.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/Rotary.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/RotaryWithLabel.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/RotaryWithLabel_desktop.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/Scene.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/SectionTabButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/StateButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/StateButtonV2.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/Stepper.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/StepperArrow.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/StepperButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/TextCursorHoverHandler.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/TightElidedText.qml
+djayApp.exe: /qt/qml/djay/UIElements/CoreElements/WaveformSeparatorLine.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/AutoLoopButtons.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/AutoLoopPad.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/BeatJumpActionButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/BeatJumpButtons.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/BeatJumpLengthButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/BlurredBackground.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/BounceRouteButton_desktop.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/BpmDisplayButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/BpmDisplayButton_desktop.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/ButtonMatrix.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/CueButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/CueButtonTraditional.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/CueButton_desktop.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/CuePadWaveformHighlight.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/DJBPMControls.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/DJFXTypeDropdown.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/DJFader_desktop.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/DJGainKnob.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/DJPitchPlaySettingsDropdown.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/DJSlider.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/DJTKeyLockButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/DVSModeSwitcher.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/DeckActionsButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/EQColumn.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/EQKnob.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/EQNMDropdown.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/EQSlider.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/EndCueButton_desktop.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/EssentialControls_desktop.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/FXBounceButton_desktop.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/FXBounceButton_simple.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/FXManualStepperSlider.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/FilterKnob.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/FilterKnob_desktop.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/HardwarePadButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/LoadSongButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/LoopBounceButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/LoopGridButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/LoopRangeSlider.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/LoopSnapButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/LooperButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/LooperButton_desktop.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/LooperIcon.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/NMCrossfaderIcon.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/NMMuteFXButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/PitchPlayButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/PitchPlayCueDot.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/PlayButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/PlayButton_desktop.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/PulseOpacity.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/QuantizeButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/SamplerButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/SamplerButton_simple.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/SamplerRecordingButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/SavedLoopButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/SavedLoopButton_desktop.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/SavedLoopQuantizeButton_desktop.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/SkipButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/SkippingBeatIntervalStepper.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/SliceButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/SlicerOptionsButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/SongMetadataItem.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/StartButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/StartCueButton_desktop.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/SyncButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/SyncButtonDesktop.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/TriggerModeDisclosure.qml
+djayApp.exe: /qt/qml/djay/UIElements/DJElements/UnmixerDotGrid.qml
+djayApp.exe: /qt/qml/djay/UIElements/GPUWaveforms/AbstractWaveformSidebar.qml
+djayApp.exe: /qt/qml/djay/UIElements/GPUWaveforms/ActiveDetailWaveform.qml
+djayApp.exe: /qt/qml/djay/UIElements/GPUWaveforms/ActiveOverviewWaveform.qml
+djayApp.exe: /qt/qml/djay/UIElements/GPUWaveforms/DeckWaveformSeparator.qml
+djayApp.exe: /qt/qml/djay/UIElements/GPUWaveforms/HorizontalWaveforms.qml
+djayApp.exe: /qt/qml/djay/UIElements/GPUWaveforms/OverviewWaveformWithAutomixRanges.qml
+djayApp.exe: /qt/qml/djay/UIElements/GPUWaveforms/SegmentJumpQuantizeButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/GPUWaveforms/SyncWaveformSidebar.qml
+djayApp.exe: /qt/qml/djay/UIElements/GPUWaveforms/VerticalWaveforms.qml
+djayApp.exe: /qt/qml/djay/UIElements/GPUWaveforms/WaveformSidebar.qml
+djayApp.exe: /qt/qml/djay/UIElements/GPUWaveforms/WaveformSidebarButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/GPUWaveforms/WaveformSidebarStemIcons.qml
+djayApp.exe: /qt/qml/djay/UIElements/GPUWaveforms/WaveformStemIconOverlay.qml
+djayApp.exe: /qt/qml/djay/UIElements/GPUWaveforms/ZoomingWaveform.qml
+djayApp.exe: /qt/qml/djay/UIElements/Jogwheel/JogwheelCompactText.qml
+djayApp.exe: /qt/qml/djay/UIElements/Jogwheel/JogwheelConfiguartion.qml
+djayApp.exe: /qt/qml/djay/UIElements/Jogwheel/JogwheelConfigurationManager.qml
+djayApp.exe: /qt/qml/djay/UIElements/Jogwheel/JogwheelContainer.qml
+djayApp.exe: /qt/qml/djay/UIElements/Jogwheel/JogwheelCornerControls.qml
+djayApp.exe: /qt/qml/djay/UIElements/Jogwheel/JogwheelExtendedText.qml
+djayApp.exe: /qt/qml/djay/UIElements/Jogwheel/JogwheelFace.qml
+djayApp.exe: /qt/qml/djay/UIElements/ThemedButtons/ButtonOptionsColoredPad.qml
+djayApp.exe: /qt/qml/djay/UIElements/ThemedButtons/ButtonOptionsIconOnly.qml
+djayApp.exe: /qt/qml/djay/UIElements/ThemedButtons/ButtonOptionsIconOnlyFullOpacity.qml
+djayApp.exe: /qt/qml/djay/UIElements/ThemedButtons/ButtonOptionsOutline.qml
+djayApp.exe: /qt/qml/djay/UIElements/ThemedButtons/ButtonOptionsOutlineNoActive.qml
+djayApp.exe: /qt/qml/djay/UIElements/ThemedButtons/ButtonOptionsPad.qml
+djayApp.exe: /qt/qml/djay/UIElements/ThemedButtons/ButtonOptionsSimple.qml
+djayApp.exe: /qt/qml/djay/UIElements/ThemedButtons/ButtonOptionsSimpleHighlightIcon.qml
+djayApp.exe: /qt/qml/djay/UIElements/ThemedButtons/OutlineButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/ThemedButtons/SimpleButton.qml
+djayApp.exe: /qt/qml/djay/UIElements/Turntable/NativeVinylConfigurationManager.qml
+djayApp.exe: /qt/qml/djay/UIElements/Turntable/TurntableConfiguration.qml
+djayApp.exe: /qt/qml/djay/UIElements/Turntable/TurntableConfigurationManager.qml
+djayApp.exe: /qt/qml/djay/UIElements/Turntable/TurntableContainer.qml
+djayApp.exe: /qt/qml/djay/UserContentPackMediaItemBrowserView.qml
+djayApp.exe: /qt/qml/djay/ViewLoader.qml
+djayApp.exe: /qt/qml/djay/ViewLoaderSources.qml
+djayApp.exe: /qt/qml/djay/ViewLoaderTiming.qml
+djayApp.exe: /qt/qml/djay/ViewModeSwitchGuard.qml
+djayApp.exe: /qt/qml/djay/ViewModes.qml
+djayApp.exe: /qt/qml/djay/WaveformDebugWindow.qml
+djayApp.exe: /qt/qml/djay/Popups/AutomixOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/BPMOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/BeatGridEditOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/BeatSkippingOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/BeatSkippingOptionsView.qml
+djayApp.exe: /qt/qml/djay/Popups/BounceLoopOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/ContentLibraryPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/CrossfaderAssignmentPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/CrossfaderOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/CuePointRangePopup.qml
+djayApp.exe: /qt/qml/djay/Popups/CueToolSubsectionPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/DVSCalibrationInfoPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/DVSCalibrationPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/DVSControlModePopup.qml
+djayApp.exe: /qt/qml/djay/Popups/DashboardPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/DeckActionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/DeckLayoutPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/DeckToolPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/DeckToolsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/DownbeatOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/DownbeatShiftAmountPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/EQOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/EditCuePointPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/EditLoopRegionPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/EditSegmentPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/EffectsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/EffectsToolbarSingleDeckPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/EssentialDeckToolsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/FXRoutingSection.qml
+djayApp.exe: /qt/qml/djay/Popups/FilterEffectsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/GridOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/HardwarePadDevicePopup.qml
+djayApp.exe: /qt/qml/djay/Popups/InstantEffectsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/InstantEffectsView.qml
+djayApp.exe: /qt/qml/djay/Popups/JumpQuantizeOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/KeyOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/LegacyUnlockPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/LoopRegionQuantizeOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/LoopToolSubsection1Popup.qml
+djayApp.exe: /qt/qml/djay/Popups/LoopToolSubsection2Popup.qml
+djayApp.exe: /qt/qml/djay/Popups/LooperLibraryPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/MagicCuePointPresetsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/MagicStartCuePopup.qml
+djayApp.exe: /qt/qml/djay/Popups/MidiConfigurationPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/MidiConnectivityPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/NMMuteFXOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/PitchPlayOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/PopupHandler.qml
+djayApp.exe: /qt/qml/djay/Popups/PopupManager.qml
+djayApp.exe: /qt/qml/djay/Popups/Popups.qml
+djayApp.exe: /qt/qml/djay/Popups/RecordingPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/SamplePlayerEditorPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/SamplerLibraryPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/SegmentScheduleActionPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/SequencerBPMOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/SequencerRecordingOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/SlicerOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/SubscriptionUpsellPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/TempoOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/ToolboxEffectsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/TriggerModePopup.qml
+djayApp.exe: /qt/qml/djay/Popups/UnmixerCrossfaderOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/UnmixerCrossfaderOptionsView.qml
+djayApp.exe: /qt/qml/djay/Popups/UnmixerToolOptionsPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/UpsellPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/UserFeedbackPopup.qml
+djayApp.exe: /qt/qml/djay/Popups/WaveformOptionsPopup.qml
+djayApp.exe: /qt/qml/Disco/ApplicationWindow.qml
+djayApp.exe: /qt/qml/Disco/BusyIndicator.qml
+djayApp.exe: /qt/qml/Disco/Button.qml
+djayApp.exe: /qt/qml/Disco/CheckBox.qml
+djayApp.exe: /qt/qml/Disco/CheckDelegate.qml
+djayApp.exe: /qt/qml/Disco/ComboBox.qml
+djayApp.exe: /qt/qml/Disco/Dialog.qml
+djayApp.exe: /qt/qml/Disco/DialogButtonBox.qml
+djayApp.exe: /qt/qml/Disco/Disco.qml
+djayApp.exe: /qt/qml/Disco/Drawer.qml
+djayApp.exe: /qt/qml/Disco/Frame.qml
+djayApp.exe: /qt/qml/Disco/GroupBox.qml
+djayApp.exe: /qt/qml/Disco/ItemDelegate.qml
+djayApp.exe: /qt/qml/Disco/Label.qml
+djayApp.exe: /qt/qml/Disco/Menu.qml
+djayApp.exe: /qt/qml/Disco/MenuBar.qml
+djayApp.exe: /qt/qml/Disco/MenuBarItem.qml
+djayApp.exe: /qt/qml/Disco/MenuItem.qml
+djayApp.exe: /qt/qml/Disco/MenuSeparator.qml
+djayApp.exe: /qt/qml/Disco/Page.qml
+djayApp.exe: /qt/qml/Disco/PageIndicator.qml
+djayApp.exe: /qt/qml/Disco/Pane.qml
+djayApp.exe: /qt/qml/Disco/Popup.qml
+djayApp.exe: /qt/qml/Disco/ProgressBar.qml
+djayApp.exe: /qt/qml/Disco/RadioButton.qml
+djayApp.exe: /qt/qml/Disco/RadioDelegate.qml
+djayApp.exe: /qt/qml/Disco/RoundButton.qml
+djayApp.exe: /qt/qml/Disco/ScrollBar.qml
+djayApp.exe: /qt/qml/Disco/ScrollIndicator.qml
+djayApp.exe: /qt/qml/Disco/ScrollView.qml
+djayApp.exe: /qt/qml/Disco/Slider.qml
+djayApp.exe: /qt/qml/Disco/SpinBox.qml
+djayApp.exe: /qt/qml/Disco/SplitView.qml
+djayApp.exe: /qt/qml/Disco/StackView.qml
+djayApp.exe: /qt/qml/Disco/Switch.qml
+djayApp.exe: /qt/qml/Disco/SwitchDelegate.qml
+djayApp.exe: /qt/qml/Disco/TabBar.qml
+djayApp.exe: /qt/qml/Disco/TabButton.qml
+djayApp.exe: /qt/qml/Disco/TextArea.qml
+djayApp.exe: /qt/qml/Disco/TextField.qml
+djayApp.exe: /qt/qml/Disco/ToolBar.qml
+djayApp.exe: /qt/qml/Disco/ToolButton.qml
+djayApp.exe: /qt/qml/Disco/ToolSeparator.qml
+djayApp.exe: /qt/qml/Disco/ToolTip.qml
+djayApp.exe: /qt/qml/Disco/test/Gallery.qml
+djayApp.exe: /qt/qml/MediaLibrary/Mobile/MediaLibraryView.qml
+djayApp.exe: /qt/qml/MediaLibrary/Desktop/MediaGroupBookmarksBarView.qml
+djayApp.exe: /qt/qml/MediaLibrary/Desktop/MediaLibraryView.qml
+djayApp.exe: /qt/qml/MediaLibrary/Desktop/MediaSourceSwitcherBarView.qml
+djayApp.exe: /qt/qml/djay/Desktop/AbletonLinkTitleBarButton.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/CrossfaderBar/CrossfaderBar.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/CrossfaderBar/CrossfaderBarFourDeckSplit.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/CrossfaderBar/CrossfaderBar_fourdeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/CrossfaderBar/CrossfaderBar_onedeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/CrossfaderBar/CrossfaderMiddle.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/CrossfaderBar/EssentialControlsBar.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/CrossfaderBar/FourDeckCrossfaderBar.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/DecksBar/AutomixCoverCard.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/DecksBar/AutomixUpNextStack.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/DecksBar/DeckColumns.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/DecksBar/DecksBar_automix.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/DecksBar/DecksBar_classic.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/DecksBar/DecksBar_fourdeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/DecksBar/DecksBar_onedeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/DecksBar/DecksBar_pro.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/DisplayBar/DisplayBar.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/DisplayBar/DisplayBar_fourdeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/DisplayBar/DisplayBar_onedeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/DisplayBar/DisplayCenter.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/DisplayBar/FourDeckSegmentHub.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/DisplayBar/NarrowSegmentHub.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/DisplayBar/SegmentHub.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/DisplayBar/SegmentHubDeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/ModesToggleBar.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/ToolBars/ToolbarFX.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/ToolBars/ToolbarFXCenter.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/ToolBars/ToolbarFXCenter_onedeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/ToolBars/ToolbarFX_fourdeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/ToolBars/ToolbarFX_onedeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/ToolBars/ToolbarMultiTool.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/ToolBars/ToolbarMultiToolCenter.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/ToolBars/ToolbarMultiTool_fourdeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/ToolBars/ToolbarMultiTool_onedeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/ToolBars/ToolbarNM.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/ToolBars/ToolbarNMCenter.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/ToolBars/ToolbarNMCenter_onedeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/ToolBars/ToolbarNM_fourdeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/ToolBars/ToolbarNM_onedeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/ToolBars/Toolbars.qml
+djayApp.exe: /qt/qml/djay/Desktop/Bars/ToolBars/TwoDeckToolbar.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Automix/AutomixEmptyState.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Automix/AutomixSegmentStrip.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Automix/AutomixSegmentStripPair.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Automix/AutomixTransitionMarker.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/AutomixCueSection.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Deck/Deck_classic.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Deck/Deck_fourdeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Deck/Deck_onedeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Deck/Deck_pro.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Deck/ToolsDeckRow.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Display/Display.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Display/DisplayAutomix.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Display/Display_onedeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Display/Display_twodeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/FourDeckAssignmentControls.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/FourDeckAssignmentDropdown.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/FourDeckAssignmentSection.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Mixer/EQDropdownOrMuteUntilCue.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Mixer/JogwheelSectionMIDICompact.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Mixer/Mixer.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Mixer/MixerImplicitSizes.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Tempo/TempoHorizontal.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Tempo/TempoSection.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Tools/EssentialControls.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Tools/HardwarePadDeviceDropdown.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Tools/MultiTool.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Tools/ToolAccessoryBar.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Tools/ToolAccessoryColumn.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Tools/ToolAccessoryRules.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Tools/ToolSectionContainer.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Tools/ToolSlotAccessory.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Tools/ToolbarQuantizeColumn.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Tools/Tools.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Tools/ToolsHeader.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Tools/UnmixerScheduleModeButton.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Tools/UnmixerStemCountButton.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Transport/StartCueContainer.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Transport/Transport.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Transport/TransportCaption.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Transport/TransportMIDICompact.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Transport/TransportMIDIFourDeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Transport/Transport_automix.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckDependent/Transport/Transport_onedeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckIndependent/Production/Looper.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckIndependent/Production/Production.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckIndependent/Production/Sampler.qml
+djayApp.exe: /qt/qml/djay/Desktop/DeckIndependent/Production/SequencerBeatIndicatorBar.qml
+djayApp.exe: /qt/qml/djay/Desktop/MainView.qml
+djayApp.exe: /qt/qml/djay/Desktop/MainWindow.qml
+djayApp.exe: /qt/qml/djay/Desktop/NotificationBar.qml
+djayApp.exe: /qt/qml/djay/Desktop/SplashScreen.qml
+djayApp.exe: /qt/qml/djay/Desktop/TitleBar.qml
+djayApp.exe: /qt/qml/djay/Desktop/TitleBarButton.qml
+djayApp.exe: /qt/qml/djay/Desktop/TitleBarChrome.qml
+djayApp.exe: /qt/qml/djay/Desktop/ViewModes/AbstractDeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/ViewModes/AbstractFourDeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/ViewModes/AbstractMultiDeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/ViewModes/AbstractTwoDeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/ViewModes/Automix.qml
+djayApp.exe: /qt/qml/djay/Desktop/ViewModes/AutomixBackground.qml
+djayApp.exe: /qt/qml/djay/Desktop/ViewModes/Classic.qml
+djayApp.exe: /qt/qml/djay/Desktop/ViewModes/FourDeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/ViewModes/FourDeckSplit.qml
+djayApp.exe: /qt/qml/djay/Desktop/ViewModes/FourDeckSplitDeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/ViewModes/FourDeckSplitDeckPair.qml
+djayApp.exe: /qt/qml/djay/Desktop/ViewModes/FourDeckSplitMixer.qml
+djayApp.exe: /qt/qml/djay/Desktop/ViewModes/FourDeckSplitMixerChannel.qml
+djayApp.exe: /qt/qml/djay/Desktop/ViewModes/Pro.qml
+djayApp.exe: /qt/qml/djay/Desktop/ViewModes/ProMIDI.qml
+djayApp.exe: /qt/qml/djay/Desktop/ViewModes/SingleDeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/Waveforms/WaveformDeckNumber.qml
+djayApp.exe: /qt/qml/djay/Desktop/Waveforms/WaveformsHorizontal_fourdeck.qml
+djayApp.exe: /qt/qml/djay/Desktop/Waveforms/WaveformsVertical_fourdeck.qml
+djayApp.exe: /qt/qml/djay/Onboarding/AppIntroPage.qml
+djayApp.exe: /qt/qml/djay/Onboarding/LegacyUnlockPage.qml
+djayApp.exe: /qt/qml/djay/Onboarding/OnboardingPage.qml
+djayApp.exe: /qt/qml/djay/Onboarding/OnboardingPopup.qml
+djayApp.exe: /qt/qml/djay/Onboarding/OnboardingRadioButton.qml
+djayApp.exe: /qt/qml/djay/Onboarding/OnboardingView.qml
+djayApp.exe: /qt/qml/djay/Onboarding/SkillLevelPage.qml
+djayApp.exe: /qt/qml/djay/Onboarding/SpotifyWelcomePage.qml
+djayApp.exe: /qt/qml/djay/Onboarding/StreamingServicePickerPage.qml
+djayApp.exe: /qt/qml/djay/Onboarding/SubscriptionUpsellPage.qml
+djayApp.exe: /qt/qml/djay/Onboarding/TrackSensePage.qml
+djayApp.exe: /qt/qml/djay/Onboarding/WelcomePage.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/CrossfaderBar/CrossfaderBar.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/CrossfaderBar/CrossfaderBar_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/CrossfaderBar/CrossfaderBar_phone_portrait.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/CrossfaderBar/CrossfaderBar_simple.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/CrossfaderBar/CrossfaderBar_simple_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/CrossfaderBar/CrossfaderBar_simple_portrait.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/DecksBar/DJTDecksProMaximized.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/DecksBar/DJTToolsBar.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/DecksBar/DecksBar.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/DecksBar/DecksBarMixerMiddleSectionTool_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/DecksBar/DecksBarMixerMiddleSectionTool_pro_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/DecksBar/DecksBarNoMiddleSectionTool_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/DecksBar/DecksBarProductionMiddleSectionTool_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/DecksBar/DecksBarWaveformMiddleSectionTool_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/DecksBar/DecksBarWaveformMiddleSectionTool_pro_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/DecksBar/DecksBar_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/DecksBar/DecksBar_phone_portrait.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/DecksBar/DecksBar_pro_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/DecksBar/DecksBar_pro_phone_portrait.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/DecksBar/DecksBar_simple.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/DecksBar/DecksBar_simple_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/DisplayBar/DisplayBar.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/DisplayBar/DisplayBar_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/DisplayBar/DisplayBar_phone_portrait.qml
+djayApp.exe: /qt/qml/djay/Mobile/Bars/WaveformBar/WaveformBar_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Deck/Deck.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Deck/DeckMixerMiddleSection_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Deck/DeckMixerMiddleSection_pro_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Deck/DeckNoMiddleSection_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Deck/DeckWaveform.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Deck/DeckWaveformMiddleSection_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Deck/Deck_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Deck/Deck_phone_portrait.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Deck/Deck_pro.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Deck/Deck_pro_phone_portrait.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Deck/Deck_production.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Deck/LowerPartProduction.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Deck/LowerPartTools.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Display/Display.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Display/Display_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Display/Display_phone_portrait.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Display/Display_pro.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Mixer/DJTMixerProMax.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/SetCueUnmixerTool.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Tempo/DJTTempoFader.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Tempo/DJTTempoSectionMax.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Tempo/DJTTempoSectionPro.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Tempo/Sync_phone_portrait.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Tempo/Tempo.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Tempo/TempoDefault.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Tempo/Tempo_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Tempo/Tempo_phone_portrait.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Tempo/Tempo_simple.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckDependent/Tempo/Tempo_simple_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/DeckIndependent/Production/Production.qml
+djayApp.exe: /qt/qml/djay/Mobile/MainWindow.qml
+djayApp.exe: /qt/qml/djay/Mobile/ProcessingLibraryView.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/Cue/ToolBeatgrid.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/Cue/ToolsCue.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/Cue/ToolsCueCuepoints.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/Cue/ToolsCueHeader.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/Cue/ToolsCueSkipping.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/EQ/ToolsEQ.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/FX/ToolFXPad_simple.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/FX/ToolsFX.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/FX/ToolsFXBounce.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/FX/ToolsFXHeader.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/FX/ToolsFXInstant.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/FX/ToolsFXManual.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/FX/ToolsFXManual_compact.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/FX/ToolsFXPad.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/Loop/ToolLoopManualSkip.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/Loop/ToolsLoop.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/Loop/ToolsLoopAuto.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/Loop/ToolsLoopBounce.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/Loop/ToolsLoopGrid.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/Loop/ToolsLoopHeader.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/Loop/ToolsLoopPad.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/ToolSectionContainer.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/Tools.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/ToolsFooter.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/ToolsHeader.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/Unmixer/ToolsUnmixer.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/Unmixer/ToolsUnmixerHeader.qml
+djayApp.exe: /qt/qml/djay/Mobile/Tools/Unmixer/ToolsUnmixerInstrument.qml
+djayApp.exe: /qt/qml/djay/Mobile/ViewMode/ViewMode_automix.qml
+djayApp.exe: /qt/qml/djay/Mobile/ViewMode/ViewMode_automix_portrait.qml
+djayApp.exe: /qt/qml/djay/Mobile/ViewMode/ViewMode_classic.qml
+djayApp.exe: /qt/qml/djay/Mobile/ViewMode/ViewMode_classic_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/ViewMode/ViewMode_classic_phone_portrait.qml
+djayApp.exe: /qt/qml/djay/Mobile/ViewMode/ViewMode_pro.qml
+djayApp.exe: /qt/qml/djay/Mobile/ViewMode/ViewMode_pro_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/ViewMode/ViewMode_pro_phone_portrait.qml
+djayApp.exe: /qt/qml/djay/Mobile/ViewMode/ViewMode_simple.qml
+djayApp.exe: /qt/qml/djay/Mobile/ViewMode/ViewMode_simple_phone.qml
+djayApp.exe: /qt/qml/djay/Mobile/ViewMode/ViewMode_simple_portrait.qml
+djayApp.exe: /Controls/Images/icon-disclosure-collapse.png
+djayApp.exe: /P/P
+djayApp.exe: /rss/channel/item
+djayApp.exe: oscSendPort
+djayApp.exe: oscSendIPAddress
+djayApp.exe: oscViewModel
+djayApp.exe: oscProBadgeVisible
+djayApp.exe: oscIsError
+djayApp.exe: oscStatusText
+djayApp.exe: oscActionTitle
+djayApp.exe: oscEnabled
+djayApp.exe: oscHeading
+djayApp.exe: oscEnable
+djayApp.exe: oscEnableDescription
+djayApp.exe: oscIpAddress
+djayApp.exe: oscPort
+djayApp.exe@0x71db8dd:                     title: DJ.Localizer.tr("oscHeading")
+djayApp.exe@0x71db8dd:                         text: DJ.Localizer.tr("oscEnable")
+djayApp.exe@0x71db8dd:                         detailsText: DJ.Localizer.tr("oscEnableDescription")
+djayApp.exe@0x71db8dd:                         checked: oscEnabled.boolValue
+djayApp.exe@0x71db8dd:                         proBadgeVisible: oscProBadgeVisible.boolValue
+djayApp.exe@0x71db8dd:                         onToggled: oscEnabled.boolValue = checked
+djayApp.exe@0x71db8dd:                         visible: oscEnabled.boolValue
+djayApp.exe@0x71db8dd:                         text: DJ.Localizer.tr("oscIpAddress")
+djayApp.exe@0x71db8dd:                         text: oscSendIPAddress.stringValue
+djayApp.exe@0x71db8dd:                         onTextChanged: oscSendIPAddress.stringValue = text
+djayApp.exe@0x71db8dd:                         text: DJ.Localizer.tr("oscPort")
+djayApp.exe@0x71db8dd:                         text: oscSendPort.stringValue
+djayApp.exe@0x71db8dd:                         onTextChanged: oscSendPort.stringValue = text
+djayApp.exe@0x71db8dd:                         text: oscActionTitle.stringValue
+djayApp.exe@0x71db8dd:                         onClicked: oscViewModel.performSelector("performAction:", [null])
+djayApp.exe@0x71db8dd:                         text: oscStatusText.stringValue
+djayApp.exe@0x71db8dd:                         color: oscIsError.boolValue ? "red" : DJ.DeckThemeManager.currentTheme.settingsSecondaryTextColor
+djayApp.exe@0x71db8dd:                 id: oscSendIPAddress
+djayApp.exe@0x71db8dd:                 keyPath: "OSCSendIPAddress"
+djayApp.exe@0x71db8dd:                 id: oscSendPort
+djayApp.exe@0x71db8dd:                 keyPath: "OSCSendPort"
+djayApp.exe@0x71db8dd:         id: oscViewModel
+djayApp.exe@0x71db8dd:                 id: oscEnabled
+djayApp.exe@0x71db8dd:                 id: oscActionTitle
+djayApp.exe@0x71db8dd:                 id: oscStatusText
+djayApp.exe@0x71db8dd:                 id: oscIsError
+djayApp.exe@0x71db8dd:                 id: oscProBadgeVisible
+dxcompiler.dll: /u/H
+dxcompiler.dll: /w/H
+dxcompiler.dll: /lib/Basic
+dxcompiler.dll: /src/tools/clang
+gnustep-base-1_31.dll: /c/GNUstep/x64/Release/share/GNUstep/Makefiles
+gnustep-base-1_31.dll: /etc/timezone
+gnustep-base-1_31.dll: /etc/sysconfig/clock
+gnustep-base-1_31.dll: /etc/localtime
+gnustep-base-1_31.dll: /usr/share/zoneinfo
+gnustep-base-1_31.dll: /usr/lib/zoneinfo
+gnustep-base-1_31.dll: /usr/local/share/zoneinfo
+gnustep-base-1_31.dll: /usr/local/lib/zoneinfo
+gnustep-base-1_31.dll: /etc/zoneinfo
+gnustep-base-1_31.dll: /usr/local/etc/zoneinfo
+gnustep-base-1_31.dll: /DTDs/PropertyList
+gnustep-corebase-0.dll: /usr/share/zoneinfo
+opengl32sw.dll: /tmp/tex%u.l%u.f%u.ppm
+opengl32sw.dll: /tmp/renderbuffer%u.ppm
+Qt6Core.dll: /G/G
+Qt6Core.dll: /packages/freedesktop.org.xml
+Qt6Core.dll: nach Ulan BatorAm Samhraidh Ulan BatorAm Mhosc
+Qt6Core.dll: nach Mhosc
+Qt6Core.dll: Am Samhraidh Mhosc
+Qt6Gui.dll: /u/A
+Qt6Gui.dll: /S/GTS_PDFA1
+Qt6Gui.dll: /S/GTS_PDFX
+Qt6Gui.dll: /Type/Filespec
+Qt6Gui.dll: /Subtype/%s
+Qt6Gui.dll: /usr/share/hwdata/pnp.ids
+Qt6Gui.dll:  nmc SHZ rmc NIQ bnc NIQ hnc NIQ knc NIQ lncNHCC pnc SHZ rnc BRS tncNHCC unc RBB wnc NIQ aoc YLM boc NYM qoc HTA apcNHCC epc PPC fpc PPC ipc PPC xpc SHZ dqc NMH hrc TRC irc PPC prc PPC src PPC ascNHCC hsc NIQ jsc NIQ oscNHCC psc SHZ vsc NIQ ysc NIQ ctc HTA dtc NIQ etcNHCC htc NIQ ltcNHCC stc KIB utc NYM cucNHCC nvcNHCC hzc SHZ ozc SHZ tzc NIQ oad NIQ pad SIN rcd PPC ped PPC rgd HTA dhd WAM bid KND
+Qt6Network.dll: OSCORE
+Qt6Network.dll: oscore
+Qt6QuickControls2FluentWinUI3.dll: FpOsc
+Qt6QuickEffects.dll: /LG/J
+Qt6QuickEffects.dll: /B/l
+Qt6ShaderTools.dll: osCutoff;float constantAttenuation;float linearAttenuation;float quadraticAttenuation;};struct gl_LightModelParameters {vec4  ambient;};uniform gl_LightModelParameters  gl_LightModel;struct gl_LightModelProducts {vec4  sceneColor;};uniform gl_LightModelProducts gl_FrontLightModelProduct;uniform gl_LightModelProducts gl_BackLightModelProduct;struct gl_LightProducts {vec4  ambient;vec4  diffuse;vec4
+plugins\generic\qtuiotouchplugin.dll: /tuio/2Dcur
+plugins\generic\qtuiotouchplugin.dll: /tuio/2Dobj
+qml\Qt5Compat\GraphicalEffects\private\qtgraphicaleffectsprivateplugin.dll: /P/P
+Resources\About.html:   <h2 id="oscpp">oscpp library</h2>
+Resources\de.lproj\Localizable.strings: "oscHeading" = "OSC";
+Resources\de.lproj\Localizable.strings: "oscEnable" = "OSC aktivieren";
+Resources\de.lproj\Localizable.strings: "oscEnableDescription" = "Erm
+Resources\de.lproj\Localizable.strings: ber OSC, etwa f
+Resources\de.lproj\Localizable.strings: "oscIpAddress" = "IP-Adresse";
+Resources\de.lproj\Localizable.strings: "oscPort" = "Port";
+Resources\de.lproj\Localizable.strings: "oscStart" = "Starten";
+Resources\de.lproj\Localizable.strings: "oscStop" = "Stoppen";
+Resources\de.lproj\Localizable.strings: "oscRestart" = "Neustart";
+Resources\de.lproj\Localizable.strings: "oscStopped" = "Gestoppt";
+Resources\de.lproj\Localizable.strings: "oscStatus" = "Status";
+Resources\de.lproj\Localizable.strings: "oscStatusMessage" = "Sendet an %@:%@ mit %.0f Nachrichten/Sekunde.";
+Resources\en.lproj\Localizable.strings: "oscHeading" = "OSC";
+Resources\en.lproj\Localizable.strings: "oscEnable" = "Enable OSC";
+Resources\en.lproj\Localizable.strings: "oscEnableDescription" = "Enables communication with external applications and devices via OSC, for synchronized lighting and live performances.";
+Resources\en.lproj\Localizable.strings: "oscIpAddress" = "IP address";
+Resources\en.lproj\Localizable.strings: "oscPort" = "Port";
+Resources\en.lproj\Localizable.strings: "oscStart" = "Start";
+Resources\en.lproj\Localizable.strings: "oscStop" = "Stop";
+Resources\en.lproj\Localizable.strings: "oscRestart" = "Restart";
+Resources\en.lproj\Localizable.strings: "oscStopped" = "Stopped";
+Resources\en.lproj\Localizable.strings: "oscStatus" = "Status";
+Resources\en.lproj\Localizable.strings: "oscStatusMessage" = "Sending to %@:%@ at %.0f messages/second.";
+Resources\es.lproj\Localizable.strings: "librarySchemeDark" = "Oscuro";
+Resources\es.lproj\Localizable.strings: "oscHeading" = "OSC";
+Resources\es.lproj\Localizable.strings: "oscEnable" = "Activar OSC";
+Resources\es.lproj\Localizable.strings: "oscEnableDescription" = "Permite la comunicaci
+Resources\es.lproj\Localizable.strings: n con aplicaciones y dispositivos externos mediante OSC para iluminaci
+Resources\es.lproj\Localizable.strings: "oscIpAddress" = "Direcci
+Resources\es.lproj\Localizable.strings: "oscPort" = "Puerto";
+Resources\es.lproj\Localizable.strings: "oscStart" = "Iniciar";
+Resources\es.lproj\Localizable.strings: "oscStop" = "Detener";
+Resources\es.lproj\Localizable.strings: "oscRestart" = "Reiniciar";
+Resources\es.lproj\Localizable.strings: "oscStopped" = "Detenido";
+Resources\es.lproj\Localizable.strings: "oscStatus" = "Estado";
+Resources\es.lproj\Localizable.strings: "oscStatusMessage" = "Enviando a %@:%@ a %.0f mensajes/segundo.";
+Resources\es.lproj\Localizable.strings: "jogwheelModeDark" = "Oscuro";
+Resources\es.lproj\Localizable.strings: "SetupWizardJogWheelsStepDark" = "Oscuro";
+Resources\es.lproj\Localizable.strings: "SetupWizardThemeDark" = "Oscuro";
+Resources\es.lproj\Localizable.strings: "SetupJogWheelDark" = "Oscuro";
+Resources\fr.lproj\Localizable.strings: "oscHeading" = "OSC";
+Resources\fr.lproj\Localizable.strings: "oscEnable" = "Activer OSC";
+Resources\fr.lproj\Localizable.strings: "oscEnableDescription" = "Permet de communiquer avec des applications et appareils externes via OSC, pour un 
+Resources\fr.lproj\Localizable.strings: "oscIpAddress" = "Adresse IP";
+Resources\fr.lproj\Localizable.strings: "oscPort" = "Port";
+Resources\fr.lproj\Localizable.strings: "oscStart" = "D
+Resources\fr.lproj\Localizable.strings: "oscStop" = "Arr
+Resources\fr.lproj\Localizable.strings: "oscRestart" = "Red
+Resources\fr.lproj\Localizable.strings: "oscStopped" = "Arr
+Resources\fr.lproj\Localizable.strings: "oscStatus" = "Statut";
+Resources\fr.lproj\Localizable.strings: "oscStatusMessage" = "Envoi vers %@:%@ 
+Resources\it.lproj\Localizable.strings: "oscHeading" = "OSC";
+Resources\it.lproj\Localizable.strings: "oscEnable" = "Attiva OSC";
+Resources\it.lproj\Localizable.strings: "oscEnableDescription" = "Consente la comunicazione con applicazioni e dispositivi esterni tramite OSC, per luci sincronizzate e performance dal vivo.";
+Resources\it.lproj\Localizable.strings: "oscIpAddress" = "Indirizzo IP";
+Resources\it.lproj\Localizable.strings: "oscPort" = "Porta";
+Resources\it.lproj\Localizable.strings: "oscStart" = "Avvia";
+Resources\it.lproj\Localizable.strings: "oscStop" = "Ferma";
+Resources\it.lproj\Localizable.strings: "oscRestart" = "Riavvia";
+Resources\it.lproj\Localizable.strings: "oscStopped" = "Fermato";
+Resources\it.lproj\Localizable.strings: "oscStatus" = "Stato";
+Resources\it.lproj\Localizable.strings: "oscStatusMessage" = "Invio a %@:%@ a %.0f messaggi/secondo.";
+Resources\ja.lproj\Localizable.strings: "oscHeading" = "OSC";
+Resources\ja.lproj\Localizable.strings: "oscEnable" = "OSC
+Resources\ja.lproj\Localizable.strings: "oscEnableDescription" = "OSC
+Resources\ja.lproj\Localizable.strings: "oscIpAddress" = "IP
+Resources\ja.lproj\Localizable.strings: "oscPort" = "
+Resources\ja.lproj\Localizable.strings: "oscStart" = "
+Resources\ja.lproj\Localizable.strings: "oscStop" = "
+Resources\ja.lproj\Localizable.strings: "oscRestart" = "
+Resources\ja.lproj\Localizable.strings: "oscStopped" = "
+Resources\ja.lproj\Localizable.strings: "oscStatus" = "
+Resources\ja.lproj\Localizable.strings: "oscStatusMessage" = "%@:%@ 
+Resources\ja.lproj\Localizable.strings: /sdcard/Music
+Resources\looper-pack-deeper-house-124\Arp 2.flac: /S/]
+Resources\looper-pack-deeper-house-124\Arp 3.flac: QPlX\AOSC
+Resources\looper-pack-deeper-house-124\Bass 2.flac: /S/WV
+Resources\looper-pack-deeper-house-124\Bass 2.flac: /K/OO
+Resources\looper-pack-deeper-house-124\Bass 2.flac: /M/JZR
+Resources\looper-pack-deeper-house-124\Bass 3.flac: /C/.
+Resources\looper-pack-deeper-house-124\Claps 4.flac: /WA/c
+Resources\looper-pack-deeper-house-124\Fx 1.flac: /s/M
+Resources\looper-pack-deeper-house-124\Fx 1.flac: /K/9
+Resources\looper-pack-deeper-house-124\Fx 5.flac: /t/V
+Resources\looper-pack-deeper-house-124\Hats 1.flac: /J/e
+Resources\looper-pack-deeper-house-124\Hats 2.flac: /h/:
+Resources\looper-pack-deeper-house-124\Kicks 5.flac: /M/D
+Resources\looper-pack-deeper-house-124\Pad 1.flac: /M/.S
+Resources\looper-pack-deeper-house-124\Pad 5.flac: /S/WI
+Resources\looper-pack-deeper-house-124\Pad 6.flac: /V/.BX
+Resources\looper-pack-deeper-house-124\Rhodes 2.flac: /ULF_/V
+Resources\looper-pack-deeper-house-124\Rhodes 2.flac: /S/MMMv
+Resources\looper-pack-deeper-house-124\Snares 3.flac: {OsCr
+Resources\looper-pack-deeper-house-124\Synth 4.flac: /S/V
+Resources\looper-pack-deeper-house-124\Synth 6.flac: /ZI/L
+Resources\looper-pack-deeper-house-124\Synth 6.flac: /R/D
+Resources\looper-pack-deeper-house-124\Synth 6.flac: /n/{EZ
+Resources\looper-pack-deeper-house-124\Tops 6.flac: /T/8
+Resources\looper-pack-deeper-house-124\Tops 6.flac: OSc>
+Resources\looper-pack-deeper-house-124\Tops 6.flac: /G/K
+Resources\looper-pack-deeper-house-124\Tops 6.flac: /A/2
+Resources\looper-pack-deeper-house-124\Vocal 1.flac: /W/Ce
+Resources\looper-pack-deeper-house-124\Vocal 4.flac: /G/}
+Resources\looper-pack-deeper-house-124\Vocal 5.flac: /IY/L
+Resources\looper-pack-deeper-house-124\Vocal 5.flac: /A/-
+Resources\looper-pack-deeper-house-124\Vocal 6.flac: /R/C
+Resources\looper-pack-deeper-house-124\Vocals 2.flac: ,OSC$C
+Resources\MediaLibrary.bundle\Resources\es.lproj\Localizable.strings: "Theme" = "Modo claro/oscuro";
+Resources\sampler-pack-essentials\Cymbal.flac: /M/O%
+Resources\sampler-pack-essentials\Drum Kick.flac: /v/:El
+Resources\sampler-pack-essentials\Echo Bleep.flac: /h/hL
+Resources\sampler-pack-essentials\Impact.flac: IosC
+Resources\zh-Hans.lproj\Localizable.strings: "oscHeading" = "OSC";
+Resources\zh-Hans.lproj\Localizable.strings: "oscEnable" = "
+Resources\zh-Hans.lproj\Localizable.strings:  OSC";
+Resources\zh-Hans.lproj\Localizable.strings: "oscEnableDescription" = "
+Resources\zh-Hans.lproj\Localizable.strings:  OSC 
+Resources\zh-Hans.lproj\Localizable.strings: "oscIpAddress" = "IP
+Resources\zh-Hans.lproj\Localizable.strings: "oscPort" = "
+Resources\zh-Hans.lproj\Localizable.strings: "oscStart" = "
+Resources\zh-Hans.lproj\Localizable.strings: "oscStop" = "
+Resources\zh-Hans.lproj\Localizable.strings: "oscRestart" = "
+Resources\zh-Hans.lproj\Localizable.strings: "oscStopped" = "
+Resources\zh-Hans.lproj\Localizable.strings: "oscStatus" = "
+Resources\zh-Hans.lproj\Localizable.strings: "oscStatusMessage" = "
+Resources\zh-Hans.lproj\Localizable.strings: /sdcard/Music

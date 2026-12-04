@@ -1,0 +1,88 @@
+winget v1.11.510
+winget: The `msstore` source requires that you view the following agreements before using.
+winget: Terms of Transaction: https://aka.ms/microsoft-store-terms-of-transaction
+winget: The source requires the current machine's 2-letter geographic region to be sent to the backend service to function properly (ex. "US").
+winget: Found djay Pro - DJ App & AI Mixer [9P9RB7ZF49XK] Version Unknown
+winget: This package is provided through Microsoft Store. winget may need to acquire the package from Microsoft Store on behalf of the current user.
+winget: Agreements for djay Pro - DJ App & AI Mixer [9P9RB7ZF49XK] Version Unknown
+winget: Version: Unknown
+winget: Publisher: Algoriddim
+winget: Publisher Url: https://www.algoriddim.com
+winget: Publisher Support Url: https://www.algoriddim.com/support
+winget: License: This app is licensed to you by Algoriddim GmbH under the djay End User License Agreement, available in full at:
+winget: https://www.algoriddim.com/eula
+winget: By downloading, installing, or using the app, you agree to these terms. The agreement is between you and Algoriddim GmbH, not Microsoft.
+winget: Privacy Url: https://www.algoriddim.com/privacy
+winget: Copyright: Copyright © 2006–2026 Algoriddim GmbH. All rights reserved.
+winget: Agreements:
+winget:   Category: Music
+winget:   Pricing: Free
+winget:   Free Trial: No
+winget:   Age Ratings: 12
+winget:   Terms of Transaction: https://aka.ms/microsoft-store-terms-of-transaction
+winget:   Seizure Warning: https://aka.ms/microsoft-store-seizure-warning
+winget:   Store License Terms: https://aka.ms/microsoft-store-license
+winget: Starting package install...
+winget: Successfully installed
+appx: 59BEBC1A.djay 6.0.2410.0 C:\Program Files\WindowsApps\59BEBC1A.djay_6.0.2410.0_x64__e3tqh12mt5rj6
+tracks: Wave Probe 124 -> C:\Users\runneradmin\Music\Wave Probe 124.wav 31752112 bytes
+tracks: Wave Probe 128 -> C:\Users\runneradmin\Music\Wave Probe 128.wav 31752112 bytes
+sound device: VB-Audio Virtual Cable (OK)
+Windows Audio: Running
+seed: C:\Users\runneradmin\AppData\Local\Packages\59BEBC1A.djay_e3tqh12mt5rj6\LocalCache\Local\Algoriddim\djay\Preferences\com.algoriddim.djay-windows.plist: ARDidShowOnboardingOnLaunch, ARFirstOpenVersion, ARUserHasSeenOnboarding, DJHasSeenAppIntroVersion, DJMainWindowIsFullScreen, OSCEnabled, OSCSendIPAddress, OSCSendPort
+start: nothing left to press at step 1 (No Playlists / Search  / Preview)
+main screen: 208 elements; buttons:  | +00.0% | Bank A | Close | Crossfader FX | Cue Point 1 | Cue Point 2 | Cue Point 3 | Cue Point 4 | Cue Point 5 | Cue Point 6 | Cue Point 7 | Cue Point 8 | Cue points | Cycles the key notation | Decrease Skip Length | Double loop | Edit Cue Points | Effects | EQ / Neural Mix Options | Get Premium | Half loop | Increase Skip Length | Jump to Start Point | KEY | Key Lock | Log In | Loop | Looping | Lower Key | Magic Cue Points | Minimize | Pitch bend - | Pitch bend + | Play / Pause | Presets | Quantize | Quantize Options | Raise Key | Restore | Restore Purchases | Set Start Point | Skip Backward | Skip Forward | Start Cue | Start Free Trial | Try Free and Subscribe | Two Decks | ? | ?
+keys ^, : settings by shortcut
+OSC setting: Button 'Start Free Trial' Button_QMLTYPE_41 463,13 107x24
+OSC setting: Button 'Set Start Point' ConfigurableStateButton_QMLTYPE_777 71,370 38x23
+OSC setting: Button 'Jump to Start Point' ConfigurableStateButton_QMLTYPE_777 109,370 38x23
+OSC setting: Button 'Start Cue' DisclosureButton_QMLTYPE_815 151,376 11x11
+OSC setting: Button 'Set Start Point' ConfigurableStateButton_QMLTYPE_777 862,370 38x23
+OSC setting: Button 'Jump to Start Point' ConfigurableStateButton_QMLTYPE_777 900,370 38x23
+OSC setting: Button 'Start Cue' DisclosureButton_QMLTYPE_815 942,376 11x11
+OSC setting: Text 'Unlock All PRO Features' Label_QMLTYPE_62 264,224 496x37
+keys {ESC} : settings closed
+prefs: LocalCache_Local_Algoriddim_djay_Preferences_com.algoriddim.djay-windows.plist: 97 keys
+prefs:   ARDidShowOnboardingOnLaunch = False
+prefs:   ARFirstOpenTime = datetime.datetime(2026, 12, 4, 5, 36, 50)
+prefs:   ARFirstOpenVersion = '6.0.1'
+prefs:   ARUserHasSeenOnboarding = True
+prefs:   OSCEnabled = True
+prefs:   OSCSendIPAddress = '127.0.0.1'
+prefs:   OSCSendPort = '9000'
+prefs:   OSC set in LocalCache_Local_Algoriddim_djay_Preferences_com.algoriddim.djay-windows.plist: OSCEnabled=True, OSCSendIPAddress='127.0.0.1', OSCSendPort='9000'
+open with djay: activate 80270254 pid 0
+start djay with the file: launch 0 pid 8076
+keys Wave Probe : library search
+test track not in the library
+press 'Play / Pause' (Button) at 36,384: play
+keys ^, : settings again
+OSC now: Text 'Unlock All PRO Features'
+second track to the running djay: launch 0 pid 9748
+third (124 again) to the running djay: launch 0 pid 6460
+press 'Play / Pause' (Button) at 36,384: play the left deck
+press 'Cue Point 1' (Button) at 98,276: hot cue 1
+press 'Cue Point 2' (Button) at 162,276: hot cue 2
+press 'Cue Point 3' (Button) at 226,276: hot cue 3
+press 'Loop' (Button) at 220,384: loop on the left deck
+press 'Play / Pause' (Button) at 36,384: pause the left deck
+library file: MatchEmbeddingVectors.db 4096
+library file: MatchEmbeddingVectors.db-shm 32768
+library file: MatchEmbeddingVectors.db-wal 107152
+library file: MediaLibrary.db 454656
+library file: MediaLibrary.db-shm 32768
+library file: MediaLibrary.db-wal 193672
+metadata: C:\Users\runneradmin\AppData\Local\Packages\59BEBC1A.djay_e3tqh12mt5rj6\LocalCache\Local\Algoriddim\djay\Metadata\36\461755c89a3aa40889935f63a024970b.djayMetadata 107094
+djay folder: C:\Users\runneradmin\Music\djay\Backups 1
+djay folder: C:\Users\runneradmin\Music\djay\djay Media Library 1
+djay folder: C:\Users\runneradmin\Music\djay\Backups\2026-12-04 1
+djay folder: C:\Users\runneradmin\Music\djay\Backups\2026-12-04\djay Media Library 1
+djay folder: C:\Users\runneradmin\Music\djay\djay Media Library\MatchEmbeddingVectors.db 4096
+djay folder: C:\Users\runneradmin\Music\djay\djay Media Library\MatchEmbeddingVectors.db-shm 32768
+djay folder: C:\Users\runneradmin\Music\djay\djay Media Library\MatchEmbeddingVectors.db-wal 107152
+djay folder: C:\Users\runneradmin\Music\djay\djay Media Library\MediaLibrary.db 454656
+djay folder: C:\Users\runneradmin\Music\djay\djay Media Library\MediaLibrary.db-shm 32768
+djay folder: C:\Users\runneradmin\Music\djay\djay Media Library\MediaLibrary.db-wal 193672
+OSC packets: 0
+scan: 1373 strings, 1 resources kept
+probe finished

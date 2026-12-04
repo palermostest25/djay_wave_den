@@ -1,0 +1,1336 @@
+       <dir> \AppxMetadata
+       <dir> \Assets
+       <dir> \plugins
+       <dir> \qml
+       <dir> \Resources
+       <dir> \translations
+      628791 \AppxBlockMap.xml
+        6455 \AppxManifest.xml
+       12189 \AppxSignature.p7x
+      147624 \ARCoreSecureStorageEnclave.dll
+      228864 \ARCoreSecureStorageHost.dll
+     1315328 \crashpad_handler.exe
+       39424 \crashpad_wer.dll
+     4741544 \d3dcompiler_47.dll
+      232448 \dispatch.dll
+   190389760 \djayApp.exe
+    14261192 \dxcompiler.dll
+     1503656 \dxil.dll
+     5476864 \gnustep-base-1_31.dll
+      322048 \gnustep-corebase-0.dll
+      743936 \libcurl.dll
+       99840 \libffi-8.dll
+      954880 \libiconv.dll
+      157160 \libpcon.dll
+      394040 \Microsoft.WindowsAppRuntime.Bootstrap.dll
+      153600 \objc.dll
+    20639888 \opengl32sw.dll
+    10472760 \Qt6Core.dll
+     9683256 \Qt6Gui.dll
+      123704 \Qt6LabsFolderListModel.dll
+      276792 \Qt6LabsPlatform.dll
+      210232 \Qt6LabsQmlModels.dll
+     1780536 \Qt6Network.dll
+     1989944 \Qt6OpenGL.dll
+     5390136 \Qt6Qml.dll
+      130360 \Qt6QmlCore.dll
+      158520 \Qt6QmlMeta.dll
+     1021752 \Qt6QmlModels.dll
+       80184 \Qt6QmlWorkerScript.dll
+      131384 \Qt6QmlXmlListModel.dll
+     6752568 \Qt6Quick.dll
+      102712 \Qt6QuickControls2.dll
+     2539832 \Qt6QuickControls2Basic.dll
+      103736 \Qt6QuickControls2BasicStyleImpl.dll
+     3588920 \Qt6QuickControls2FluentWinUI3.dll
+      286008 \Qt6QuickControls2FluentWinUI3StyleImpl.dll
+     2127160 \Qt6QuickControls2Fusion.dll
+      232248 \Qt6QuickControls2FusionStyleImpl.dll
+     3520312 \Qt6QuickControls2Imagine.dll
+       88888 \Qt6QuickControls2ImagineStyleImpl.dll
+      325944 \Qt6QuickControls2Impl.dll
+     2620216 \Qt6QuickControls2Material.dll
+      390968 \Qt6QuickControls2MaterialStyleImpl.dll
+     2213688 \Qt6QuickControls2Universal.dll
+      180536 \Qt6QuickControls2UniversalStyleImpl.dll
+      956728 \Qt6QuickControls2Windows.dll
+      127800 \Qt6QuickControls2WindowsStyleImpl.dll
+      156984 \Qt6QuickDialogs2.dll
+     3370296 \Qt6QuickDialogs2QuickImpl.dll
+       47416 \Qt6QuickDialogs2Utils.dll
+      445752 \Qt6QuickEffects.dll
+      314168 \Qt6QuickLayouts.dll
+     1200440 \Qt6QuickNativeStyle.dll
+      625976 \Qt6QuickParticles.dll
+      348472 \Qt6QuickShapes.dll
+     2048824 \Qt6QuickTemplates2.dll
+     4480312 \Qt6ShaderTools.dll
+      608056 \Qt6Svg.dll
+      222008 \Qt6WebSockets.dll
+     6520120 \Qt6Widgets.dll
+      117224 \resources.pri
+       40176 \resources.scale-200.pri
+       40176 \resources.scale-400.pri
+      430624 \veil_host.dll
+       35913 \AppxMetadata\CodeIntegrity.cat
+       19707 \Assets\Square150x150Logo.png
+       62843 \Assets\Square150x150Logo.scale-200.png
+      181661 \Assets\Square150x150Logo.scale-400.png
+        2999 \Assets\Square44x44Logo.png
+        8225 \Assets\Square44x44Logo.scale-200.png
+       26166 \Assets\Square44x44Logo.scale-400.png
+         569 \Assets\Square44x44Logo.targetsize-16_altform-unplated.png
+         991 \Assets\Square44x44Logo.targetsize-24_altform-unplated.png
+       29810 \Assets\Square44x44Logo.targetsize-256_altform-unplated.png
+        2496 \Assets\Square44x44Logo.targetsize-48_altform-unplated.png
+        2477 \Assets\StoreLogo.png
+        6586 \Assets\StoreLogo.scale-200.png
+       19583 \Assets\StoreLogo.scale-400.png
+       <dir> \plugins\generic
+       <dir> \plugins\iconengines
+       <dir> \plugins\imageformats
+       <dir> \plugins\networkinformation
+       <dir> \plugins\platforms
+       <dir> \plugins\qmltooling
+       <dir> \plugins\styles
+       <dir> \plugins\tls
+      102712 \plugins\generic\qtuiotouchplugin.dll
+       72504 \plugins\iconengines\qsvgicon.dll
+       48440 \plugins\imageformats\qgif.dll
+       47416 \plugins\imageformats\qico.dll
+      592696 \plugins\imageformats\qjpeg.dll
+       40248 \plugins\imageformats\qsvg.dll
+       79160 \plugins\networkinformation\qnetworklistmanager.dll
+     1001784 \plugins\platforms\qwindows.dll
+      216888 \plugins\qmltooling\qmldbg_debugger.dll
+      101688 \plugins\qmltooling\qmldbg_inspector.dll
+       39736 \plugins\qmltooling\qmldbg_local.dll
+       36152 \plugins\qmltooling\qmldbg_messages.dll
+       49464 \plugins\qmltooling\qmldbg_native.dll
+       71480 \plugins\qmltooling\qmldbg_nativedebugger.dll
+      417592 \plugins\qmltooling\qmldbg_preview.dll
+      120120 \plugins\qmltooling\qmldbg_profiler.dll
+       44856 \plugins\qmltooling\qmldbg_quickeventreplay.dll
+       44344 \plugins\qmltooling\qmldbg_quickprofiler.dll
+      100152 \plugins\qmltooling\qmldbg_server.dll
+       36664 \plugins\qmltooling\qmldbg_tcp.dll
+      241464 \plugins\styles\qmodernwindowsstyle.dll
+      105784 \plugins\tls\qcertonlybackend.dll
+      249144 \plugins\tls\qschannelbackend.dll
+       <dir> \qml\ARCore
+       <dir> \qml\Disco
+       <dir> \qml\djay
+       <dir> \qml\MediaLibrary
+       <dir> \qml\Qt
+       <dir> \qml\Qt5Compat
+       <dir> \qml\QtCore
+       <dir> \qml\QtQml
+       <dir> \qml\QtQuick
+       <dir> \qml\ARCore\Controls
+       <dir> \qml\ARCore\GraphicalEffects
+       <dir> \qml\ARCore\Styles
+       <dir> \qml\ARCore\Templates
+         578 \qml\ARCore\qmldir
+        5605 \qml\ARCore\Controls\qmldir
+         460 \qml\ARCore\GraphicalEffects\qmldir
+         226 \qml\ARCore\Styles\qmldir
+         238 \qml\ARCore\Templates\qmldir
+       <dir> \qml\Disco\impl
+        1466 \qml\Disco\qmldir
+         767 \qml\Disco\impl\qmldir
+       <dir> \qml\djay\Desktop
+       <dir> \qml\djay\Onboarding
+       <dir> \qml\djay\Popups
+       15132 \qml\djay\qmldir
+        8929 \qml\djay\Desktop\qmldir
+         774 \qml\djay\Onboarding\qmldir
+        3570 \qml\djay\Popups\qmldir
+       <dir> \qml\MediaLibrary\Controls
+       <dir> \qml\MediaLibrary\Desktop
+       <dir> \qml\MediaLibrary\Mobile
+       <dir> \qml\MediaLibrary\Styles
+       11684 \qml\MediaLibrary\qmldir
+       <dir> \qml\MediaLibrary\Controls\Styles
+        1895 \qml\MediaLibrary\Controls\qmldir
+         487 \qml\MediaLibrary\Controls\Styles\qmldir
+         412 \qml\MediaLibrary\Desktop\qmldir
+         280 \qml\MediaLibrary\Mobile\qmldir
+         531 \qml\MediaLibrary\Styles\qmldir
+       <dir> \qml\Qt\labs
+       <dir> \qml\Qt\labs\folderlistmodel
+       <dir> \qml\Qt\labs\platform
+       <dir> \qml\Qt\labs\qmlmodels
+         266 \qml\Qt\labs\folderlistmodel\qmldir
+       31032 \qml\Qt\labs\folderlistmodel\qmlfolderlistmodelplugin.dll
+       31032 \qml\Qt\labs\platform\labsplatformplugin.dll
+         263 \qml\Qt\labs\platform\qmldir
+       31032 \qml\Qt\labs\qmlmodels\labsmodelsplugin.dll
+         235 \qml\Qt\labs\qmlmodels\qmldir
+       <dir> \qml\Qt5Compat\GraphicalEffects
+       <dir> \qml\Qt5Compat\GraphicalEffects\private
+        2032 \qml\Qt5Compat\GraphicalEffects\qmldir
+      960824 \qml\Qt5Compat\GraphicalEffects\qtgraphicaleffectsplugin.dll
+         883 \qml\Qt5Compat\GraphicalEffects\private\qmldir
+      510264 \qml\Qt5Compat\GraphicalEffects\private\qtgraphicaleffectsprivateplugin.dll
+         217 \qml\QtCore\qmldir
+       31032 \qml\QtCore\qtqmlcoreplugin.dll
+       <dir> \qml\QtQml\Models
+       <dir> \qml\QtQml\WorkerScript
+       <dir> \qml\QtQml\XmlListModel
+         253 \qml\QtQml\qmldir
+       31032 \qml\QtQml\qmlplugin.dll
+       31032 \qml\QtQml\Models\modelsplugin.dll
+         222 \qml\QtQml\Models\qmldir
+         252 \qml\QtQml\WorkerScript\qmldir
+       31032 \qml\QtQml\WorkerScript\workerscriptplugin.dll
+         242 \qml\QtQml\XmlListModel\qmldir
+       31032 \qml\QtQml\XmlListModel\qmlxmllistmodelplugin.dll
+       <dir> \qml\QtQuick\Controls
+       <dir> \qml\QtQuick\Dialogs
+       <dir> \qml\QtQuick\Effects
+       <dir> \qml\QtQuick\Layouts
+       <dir> \qml\QtQuick\NativeStyle
+       <dir> \qml\QtQuick\Particles
+       <dir> \qml\QtQuick\Shapes
+       <dir> \qml\QtQuick\Templates
+       <dir> \qml\QtQuick\Window
+         215 \qml\QtQuick\qmldir
+       31032 \qml\QtQuick\qtquick2plugin.dll
+       <dir> \qml\QtQuick\Controls\Basic
+       <dir> \qml\QtQuick\Controls\FluentWinUI3
+       <dir> \qml\QtQuick\Controls\Fusion
+       <dir> \qml\QtQuick\Controls\Imagine
+       <dir> \qml\QtQuick\Controls\impl
+       <dir> \qml\QtQuick\Controls\Material
+       <dir> \qml\QtQuick\Controls\Universal
+       <dir> \qml\QtQuick\Controls\Windows
+         584 \qml\QtQuick\Controls\qmldir
+       41272 \qml\QtQuick\Controls\qtquickcontrols2plugin.dll
+       <dir> \qml\QtQuick\Controls\Basic\impl
+        4294 \qml\QtQuick\Controls\Basic\qmldir
+       31544 \qml\QtQuick\Controls\Basic\qtquickcontrols2basicstyleplugin.dll
+         361 \qml\QtQuick\Controls\Basic\impl\qmldir
+       31032 \qml\QtQuick\Controls\Basic\impl\qtquickcontrols2basicstyleimplplugin.dll
+       <dir> \qml\QtQuick\Controls\FluentWinUI3\impl
+        2820 \qml\QtQuick\Controls\FluentWinUI3\qmldir
+       33080 \qml\QtQuick\Controls\FluentWinUI3\qtquickcontrols2fluentwinui3styleplugin.dll
+        1082 \qml\QtQuick\Controls\FluentWinUI3\impl\qmldir
+       31032 \qml\QtQuick\Controls\FluentWinUI3\impl\qtquickcontrols2fluentwinui3styleimplplugin.dll
+       <dir> \qml\QtQuick\Controls\Fusion\impl
+        3644 \qml\QtQuick\Controls\Fusion\qmldir
+       31544 \qml\QtQuick\Controls\Fusion\qtquickcontrols2fusionstyleplugin.dll
+        1097 \qml\QtQuick\Controls\Fusion\impl\qmldir
+       31032 \qml\QtQuick\Controls\Fusion\impl\qtquickcontrols2fusionstyleimplplugin.dll
+       <dir> \qml\QtQuick\Controls\Imagine\impl
+        3679 \qml\QtQuick\Controls\Imagine\qmldir
+       31544 \qml\QtQuick\Controls\Imagine\qtquickcontrols2imaginestyleplugin.dll
+         462 \qml\QtQuick\Controls\Imagine\impl\qmldir
+       31032 \qml\QtQuick\Controls\Imagine\impl\qtquickcontrols2imaginestyleimplplugin.dll
+         533 \qml\QtQuick\Controls\impl\qmldir
+       31032 \qml\QtQuick\Controls\impl\qtquickcontrols2implplugin.dll
+       <dir> \qml\QtQuick\Controls\Material\impl
+        3770 \qml\QtQuick\Controls\Material\qmldir
+       31544 \qml\QtQuick\Controls\Material\qtquickcontrols2materialstyleplugin.dll
+        1130 \qml\QtQuick\Controls\Material\impl\qmldir
+       31032 \qml\QtQuick\Controls\Material\impl\qtquickcontrols2materialstyleimplplugin.dll
+       <dir> \qml\QtQuick\Controls\Universal\impl
+        3631 \qml\QtQuick\Controls\Universal\qmldir
+       31544 \qml\QtQuick\Controls\Universal\qtquickcontrols2universalstyleplugin.dll
+         857 \qml\QtQuick\Controls\Universal\impl\qmldir
+       31032 \qml\QtQuick\Controls\Universal\impl\qtquickcontrols2universalstyleimplplugin.dll
+       <dir> \qml\QtQuick\Controls\Windows\impl
+        2170 \qml\QtQuick\Controls\Windows\qmldir
+       31544 \qml\QtQuick\Controls\Windows\qtquickcontrols2windowsstyleplugin.dll
+         792 \qml\QtQuick\Controls\Windows\impl\qmldir
+       31032 \qml\QtQuick\Controls\Windows\impl\qtquickcontrols2windowsstyleimplplugin.dll
+       <dir> \qml\QtQuick\Dialogs\quickimpl
+         273 \qml\QtQuick\Dialogs\qmldir
+       31032 \qml\QtQuick\Dialogs\qtquickdialogsplugin.dll
+        3152 \qml\QtQuick\Dialogs\quickimpl\qmldir
+       31032 \qml\QtQuick\Dialogs\quickimpl\qtquickdialogs2quickimplplugin.dll
+       31032 \qml\QtQuick\Effects\effectsplugin.dll
+         251 \qml\QtQuick\Effects\qmldir
+         250 \qml\QtQuick\Layouts\qmldir
+       31032 \qml\QtQuick\Layouts\qquicklayoutsplugin.dll
+        2451 \qml\QtQuick\NativeStyle\qmldir
+       33592 \qml\QtQuick\NativeStyle\qtquicknativestyleplugin.dll
+       31032 \qml\QtQuick\Particles\particlesplugin.dll
+         230 \qml\QtQuick\Particles\qmldir
+         207 \qml\QtQuick\Shapes\qmldir
+       31032 \qml\QtQuick\Shapes\qmlshapesplugin.dll
+         237 \qml\QtQuick\Templates\qmldir
+       31544 \qml\QtQuick\Templates\qtquicktemplates2plugin.dll
+         213 \qml\QtQuick\Window\qmldir
+       31544 \qml\QtQuick\Window\quickwindowplugin.dll
+       <dir> \Resources\de.lproj
+       <dir> \Resources\en.lproj
+       <dir> \Resources\es.lproj
+       <dir> \Resources\fr.lproj
+       <dir> \Resources\it.lproj
+       <dir> \Resources\ja.lproj
+       <dir> \Resources\Key Bindings
+       <dir> \Resources\Keyboard Mappings
+       <dir> \Resources\looper-pack-deeper-house-124
+       <dir> \Resources\MediaLibrary.bundle
+       <dir> \Resources\MIDI Mappings
+       <dir> \Resources\NSTimeZones
+       <dir> \Resources\sampler-pack-essentials
+       <dir> \Resources\TurnadoPresets
+       <dir> \Resources\zh-Hans.lproj
+       97888 \Resources\About.html
+      702261 \Resources\DJ Qbert Skratch Tools.m4a
+       10604 \Resources\DJModelParameters.plist
+         950 \Resources\google-services.json
+         965 \Resources\Info.plist
+        1503 \Resources\inMusicHybridModeFolderIcon.jpg
+        1391 \Resources\inMusicHybridModePlaceholderArtwork.jpg
+        2455 \Resources\inMusicHybridModePlaylistIcon.jpg
+        3679 \Resources\inMusicHybridModeSmartPlaylistIcon.jpg
+        9746 \Resources\KeyboardShortcuts.html
+       13966 \Resources\metronomeTik.wav
+       13966 \Resources\metronomeTok.wav
+       15909 \Resources\MidiMappedControlDetail.strings
+        2990 \Resources\MidiMappedControlParameter.strings
+       25897 \Resources\MidiMappedControlTitle.strings
+       63658 \Resources\MidiMappingMenu.plist
+      100605 \Resources\MidiModelKeyPath.strings
+      480590 \Resources\MidiModelMetadata.plist
+      262146 \Resources\Mixtour_Pro_102.syx
+      159621 \Resources\de.lproj\Localizable.strings
+        9873 \Resources\de.lproj\MidiConfiguration.strings
+      149937 \Resources\en.lproj\Localizable.strings
+        9285 \Resources\en.lproj\MidiConfiguration.strings
+      162040 \Resources\es.lproj\Localizable.strings
+        9849 \Resources\es.lproj\MidiConfiguration.strings
+      165794 \Resources\fr.lproj\Localizable.strings
+       10056 \Resources\fr.lproj\MidiConfiguration.strings
+      160258 \Resources\it.lproj\Localizable.strings
+        9810 \Resources\it.lproj\MidiConfiguration.strings
+      181400 \Resources\ja.lproj\Localizable.strings
+       10885 \Resources\ja.lproj\MidiConfiguration.strings
+       13385 \Resources\Key Bindings\KeyBindingsDefault.plist
+        1632 \Resources\Keyboard Mappings\de.plist
+        1518 \Resources\Keyboard Mappings\en.plist
+        1556 \Resources\Keyboard Mappings\es.plist
+        1559 \Resources\Keyboard Mappings\fr.plist
+        1518 \Resources\Keyboard Mappings\it.plist
+      921752 \Resources\looper-pack-deeper-house-124\Arp 1.flac
+      716654 \Resources\looper-pack-deeper-house-124\Arp 2.flac
+     1141117 \Resources\looper-pack-deeper-house-124\Arp 3.flac
+      514545 \Resources\looper-pack-deeper-house-124\Bass 1.flac
+      439032 \Resources\looper-pack-deeper-house-124\Bass 2.flac
+      255654 \Resources\looper-pack-deeper-house-124\Bass 3.flac
+      128627 \Resources\looper-pack-deeper-house-124\Bass 4.flac
+      356022 \Resources\looper-pack-deeper-house-124\Bass 5.flac
+       41832 \Resources\looper-pack-deeper-house-124\Bass 6.flac
+       43515 \Resources\looper-pack-deeper-house-124\Claps 1.flac
+      669027 \Resources\looper-pack-deeper-house-124\Claps 4.flac
+     1850094 \Resources\looper-pack-deeper-house-124\Fx 1.flac
+      360432 \Resources\looper-pack-deeper-house-124\Fx 2.flac
+     1052183 \Resources\looper-pack-deeper-house-124\Fx 4.flac
+      923809 \Resources\looper-pack-deeper-house-124\Fx 5.flac
+      329969 \Resources\looper-pack-deeper-house-124\Hats 1.flac
+      366986 \Resources\looper-pack-deeper-house-124\Hats 2.flac
+       80563 \Resources\looper-pack-deeper-house-124\Hats 3.flac
+      360117 \Resources\looper-pack-deeper-house-124\Hats 4.flac
+      116669 \Resources\looper-pack-deeper-house-124\Hats 5.flac
+       51403 \Resources\looper-pack-deeper-house-124\image.jpg
+        3663 \Resources\looper-pack-deeper-house-124\index.json
+       50392 \Resources\looper-pack-deeper-house-124\Kicks 1.flac
+       91847 \Resources\looper-pack-deeper-house-124\Kicks 2.flac
+      106400 \Resources\looper-pack-deeper-house-124\Kicks 3.flac
+      222814 \Resources\looper-pack-deeper-house-124\Kicks 4.flac
+      200185 \Resources\looper-pack-deeper-house-124\Kicks 5.flac
+      182000 \Resources\looper-pack-deeper-house-124\Kicks 6.flac
+      626843 \Resources\looper-pack-deeper-house-124\Pad 1.flac
+      671431 \Resources\looper-pack-deeper-house-124\Pad 4.flac
+     1010287 \Resources\looper-pack-deeper-house-124\Pad 5.flac
+     1191509 \Resources\looper-pack-deeper-house-124\Pad 6.flac
+      480415 \Resources\looper-pack-deeper-house-124\Rhodes 2.flac
+      473044 \Resources\looper-pack-deeper-house-124\Rhodes 3.flac
+      193782 \Resources\looper-pack-deeper-house-124\Sax Fx 3.flac
+      544923 \Resources\looper-pack-deeper-house-124\Snare Fx 6.flac
+       73924 \Resources\looper-pack-deeper-house-124\Snares 2.flac
+      415479 \Resources\looper-pack-deeper-house-124\Snares 3.flac
+      206939 \Resources\looper-pack-deeper-house-124\Snares 5.flac
+      148236 \Resources\looper-pack-deeper-house-124\Snares 6.flac
+      649815 \Resources\looper-pack-deeper-house-124\Synth 4.flac
+     1472367 \Resources\looper-pack-deeper-house-124\Synth 5.flac
+     1662508 \Resources\looper-pack-deeper-house-124\Synth 6.flac
+     1214112 \Resources\looper-pack-deeper-house-124\Tops 6.flac
+      844105 \Resources\looper-pack-deeper-house-124\Vocal 1.flac
+      699798 \Resources\looper-pack-deeper-house-124\Vocal 3.flac
+      806381 \Resources\looper-pack-deeper-house-124\Vocal 4.flac
+     1043252 \Resources\looper-pack-deeper-house-124\Vocal 5.flac
+      426568 \Resources\looper-pack-deeper-house-124\Vocal 6.flac
+     1030551 \Resources\looper-pack-deeper-house-124\Vocals 2.flac
+       <dir> \Resources\MediaLibrary.bundle\Resources
+         400 \Resources\MediaLibrary.bundle\Info.plist
+       <dir> \Resources\MediaLibrary.bundle\Resources\de.lproj
+       <dir> \Resources\MediaLibrary.bundle\Resources\en.lproj
+       <dir> \Resources\MediaLibrary.bundle\Resources\es.lproj
+       <dir> \Resources\MediaLibrary.bundle\Resources\fr.lproj
+       <dir> \Resources\MediaLibrary.bundle\Resources\it.lproj
+       <dir> \Resources\MediaLibrary.bundle\Resources\ja.lproj
+       <dir> \Resources\MediaLibrary.bundle\Resources\zh-Hans.lproj
+       59734 \Resources\MediaLibrary.bundle\Resources\de.lproj\Localizable.strings
+       54677 \Resources\MediaLibrary.bundle\Resources\en.lproj\Localizable.strings
+       59505 \Resources\MediaLibrary.bundle\Resources\es.lproj\Localizable.strings
+       61615 \Resources\MediaLibrary.bundle\Resources\fr.lproj\Localizable.strings
+       58714 \Resources\MediaLibrary.bundle\Resources\it.lproj\Localizable.strings
+       67574 \Resources\MediaLibrary.bundle\Resources\ja.lproj\Localizable.strings
+       54787 \Resources\MediaLibrary.bundle\Resources\zh-Hans.lproj\Localizable.strings
+        1144 \Resources\MIDI Mappings\Allen and Heath XONE 23C.djayMidiMapping
+        2194 \Resources\MIDI Mappings\Allen and Heath XONE 24C.djayMidiMapping
+        2301 \Resources\MIDI Mappings\Allen and Heath XONE 96.djayMidiMapping
+       72650 \Resources\MIDI Mappings\Allen and Heath XONE K3.djayMidiMapping
+        2091 \Resources\MIDI Mappings\Allen and Heath XONE PX5.djayMidiMapping
+       41412 \Resources\MIDI Mappings\AlphaTheta CDJ-1500X.djayMidiMapping
+       37101 \Resources\MIDI Mappings\AlphaTheta CDJ-3000X.djayMidiMapping
+      121327 \Resources\MIDI Mappings\AlphaTheta DDJ-FLX2.djayMidiMapping
+      297236 \Resources\MIDI Mappings\AlphaTheta DDJ-GRV6.djayMidiMapping
+        3951 \Resources\MIDI Mappings\AlphaTheta DJM-A7.djayMidiMapping
+        2357 \Resources\MIDI Mappings\AlphaTheta DJM-V5.djayMidiMapping
+       86575 \Resources\MIDI Mappings\AlphaTheta Omnis-Duo.djayMidiMapping
+      128451 \Resources\MIDI Mappings\AlphaTheta XDJ-AN.djayMidiMapping
+      443694 \Resources\MIDI Mappings\AlphaTheta XDJ-AZ.djayMidiMapping
+       22109 \Resources\MIDI Mappings\Casio XW-DJ1.djayMidiMapping
+        1303 \Resources\MIDI Mappings\Denon DJ DS1.djayMidiMapping
+         904 \Resources\MIDI Mappings\Denon DJ LC6000 Wheel Display.djayMidiMapping
+       60427 \Resources\MIDI Mappings\Denon DJ LC6000.djayMidiMapping
+      555111 \Resources\MIDI Mappings\Denon DJ MC7000.djayMidiMapping
+         626 \Resources\MIDI Mappings\Denon DJ MCX8000 Display.djayMidiMapping
+      569497 \Resources\MIDI Mappings\Denon DJ MCX8000.djayMidiMapping
+       92299 \Resources\MIDI Mappings\Denon DJ PRIME GO PLUS.djayMidiMapping
+       92175 \Resources\MIDI Mappings\Denon DJ PRIME GO.djayMidiMapping
+         701 \Resources\MIDI Mappings\Denon DJ Prime4 Audio.djayMidiMapping
+      277923 \Resources\MIDI Mappings\Denon DJ Prime4 Control Surface.djayMidiMapping
+         586 \Resources\MIDI Mappings\Denon DJ Prime4 Left Wheel Display.djayMidiMapping
+         587 \Resources\MIDI Mappings\Denon DJ Prime4 Right Wheel Display.djayMidiMapping
+       66805 \Resources\MIDI Mappings\Denon DJ SC5000.djayMidiMapping
+       66561 \Resources\MIDI Mappings\Denon DJ SC6000.djayMidiMapping
+       65170 \Resources\MIDI Mappings\Denon DJ SC6000M.djayMidiMapping
+       69902 \Resources\MIDI Mappings\Denon DN-MC6000.djayMidiMapping
+       49626 \Resources\MIDI Mappings\Denon DN-SC2000.djayMidiMapping
+       41077 \Resources\MIDI Mappings\Denon MC2000.djayMidiMapping
+       68135 \Resources\MIDI Mappings\Denon MC4000.djayMidiMapping
+       78283 \Resources\MIDI Mappings\Denon MC6000MK2.djayMidiMapping
+       61590 \Resources\MIDI Mappings\Denon SC LIVE 2.djayMidiMapping
+      176654 \Resources\MIDI Mappings\Denon SC LIVE 4.djayMidiMapping
+        5458 \Resources\MIDI Mappings\Denon X1850 Prime.djayMidiMapping
+       63481 \Resources\MIDI Mappings\DJ TechTools Midi Fighter Twister.djayMidiMapping
+        5135 \Resources\MIDI Mappings\DJM-V10.djayMidiMapping
+       18305 \Resources\MIDI Mappings\Hercules DJ 4Set.djayMidiMapping
+       23424 \Resources\MIDI Mappings\Hercules DJ Console 4-Mx.djayMidiMapping
+       13299 \Resources\MIDI Mappings\Hercules DJ Console Mk2.djayMidiMapping
+       16219 \Resources\MIDI Mappings\Hercules DJ Console Mk4.djayMidiMapping
+       19840 \Resources\MIDI Mappings\Hercules DJ Console Rmx.djayMidiMapping
+       24648 \Resources\MIDI Mappings\Hercules DJ Control Air.djayMidiMapping
+       49554 \Resources\MIDI Mappings\Hercules DJ Control Inpulse 200 MK2.djayMidiMapping
+       80418 \Resources\MIDI Mappings\Hercules DJ Control Inpulse 200 MK3.djayMidiMapping
+      183920 \Resources\MIDI Mappings\Hercules DJ Control Inpulse 500.djayMidiMapping
+      156882 \Resources\MIDI Mappings\Hercules DJ Control Inpulse T10.djayMidiMapping
+      141776 \Resources\MIDI Mappings\Hercules DJ Control Inpulse T7.djayMidiMapping
+       16259 \Resources\MIDI Mappings\Hercules DJ Control MP3 e2.djayMidiMapping
+       13133 \Resources\MIDI Mappings\Hercules DJ Control MP3.djayMidiMapping
+       26283 \Resources\MIDI Mappings\Hercules DJ Control Steel.djayMidiMapping
+       32841 \Resources\MIDI Mappings\Hercules DJConsole Rmx2.djayMidiMapping
+       28436 \Resources\MIDI Mappings\Hercules DJControl AIR+.djayMidiMapping
+       72151 \Resources\MIDI Mappings\Hercules DJControl Inpulse 200.djayMidiMapping
+      150681 \Resources\MIDI Mappings\Hercules DJControl Inpulse 300 MK2.djayMidiMapping
+      148892 \Resources\MIDI Mappings\Hercules DJControl Inpulse 300.djayMidiMapping
+       21389 \Resources\MIDI Mappings\Hercules DJControl Instinct.djayMidiMapping
+      102321 \Resources\MIDI Mappings\Hercules DJControl Mix Ultra.djayMidiMapping
+       61936 \Resources\MIDI Mappings\Hercules DJControl Mix.djayMidiMapping
+       67975 \Resources\MIDI Mappings\Hercules DJControl Starlight.djayMidiMapping
+       16800 \Resources\MIDI Mappings\index.plist
+        8779 \Resources\MIDI Mappings\Ion Discover DJ.djayMidiMapping
+        7762 \Resources\MIDI Mappings\ION iDJ2GO.djayMidiMapping
+        7583 \Resources\MIDI Mappings\M-Audio X-Session Pro.djayMidiMapping
+       39014 \Resources\MIDI Mappings\M-Audio Xponent.djayMidiMapping
+         549 \Resources\MIDI Mappings\MWM Phase.djayMidiMapping
+      113699 \Resources\MIDI Mappings\NI Traktor Kontrol S2 MK3.djayMidiMapping
+      252246 \Resources\MIDI Mappings\NI Traktor Kontrol S3.djayMidiMapping
+        6103 \Resources\MIDI Mappings\NI Traktor Kontrol Z1.djayMidiMapping
+       20296 \Resources\MIDI Mappings\Novation Dicer.djayMidiMapping
+       30386 \Resources\MIDI Mappings\Novation Launchpad MK2.djayMidiMapping
+        7705 \Resources\MIDI Mappings\Numark DJ2GO.djayMidiMapping
+       39062 \Resources\MIDI Mappings\Numark DJ2GO2 Touch.djayMidiMapping
+       38341 \Resources\MIDI Mappings\Numark DJ2GO2.djayMidiMapping
+         824 \Resources\MIDI Mappings\Numark iAP Bootloader.djayMidiMapping
+        8305 \Resources\MIDI Mappings\Numark iDJ Live II.djayMidiMapping
+        8810 \Resources\MIDI Mappings\Numark iDJ Live.djayMidiMapping
+       26754 \Resources\MIDI Mappings\Numark iDJ Pro.djayMidiMapping
+       40081 \Resources\MIDI Mappings\Numark Mixdeck Quad.djayMidiMapping
+       76308 \Resources\MIDI Mappings\Numark Mixstream Pro Go.djayMidiMapping
+       76472 \Resources\MIDI Mappings\Numark Mixstream Pro.djayMidiMapping
+       44593 \Resources\MIDI Mappings\Numark Mixtrack 3.djayMidiMapping
+       23972 \Resources\MIDI Mappings\Numark Mixtrack Edge.djayMidiMapping
+      156426 \Resources\MIDI Mappings\Numark Mixtrack G5.djayMidiMapping
+       60267 \Resources\MIDI Mappings\Numark Mixtrack GO.djayMidiMapping
+       34823 \Resources\MIDI Mappings\Numark Mixtrack II.djayMidiMapping
+      220886 \Resources\MIDI Mappings\Numark Mixtrack Platinum FX.djayMidiMapping
+      113676 \Resources\MIDI Mappings\Numark Mixtrack Platinum.djayMidiMapping
+      318571 \Resources\MIDI Mappings\Numark Mixtrack Pro Four G5.djayMidiMapping
+      125355 \Resources\MIDI Mappings\Numark Mixtrack Pro FX.djayMidiMapping
+       34887 \Resources\MIDI Mappings\Numark Mixtrack Pro II.djayMidiMapping
+       21828 \Resources\MIDI Mappings\Numark Mixtrack Pro.djayMidiMapping
+       70456 \Resources\MIDI Mappings\Numark Mixtrack Quad.djayMidiMapping
+       19211 \Resources\MIDI Mappings\Numark Mixtrack.djayMidiMapping
+       73754 \Resources\MIDI Mappings\Numark N4.djayMidiMapping
+      244155 \Resources\MIDI Mappings\Numark NS4FX.djayMidiMapping
+       73861 \Resources\MIDI Mappings\Numark NS6.djayMidiMapping
+      323107 \Resources\MIDI Mappings\Numark NS6II.djayMidiMapping
+       22004 \Resources\MIDI Mappings\Numark Omni Control.djayMidiMapping
+       65199 \Resources\MIDI Mappings\Numark Party Mix 2.djayMidiMapping
+       93787 \Resources\MIDI Mappings\Numark Party Mix III.djayMidiMapping
+       37745 \Resources\MIDI Mappings\Numark Party Mix.djayMidiMapping
+       47928 \Resources\MIDI Mappings\Numark Scratch.djayMidiMapping
+       21939 \Resources\MIDI Mappings\Numark Stealth Control.djayMidiMapping
+       21995 \Resources\MIDI Mappings\Numark Total Control.djayMidiMapping
+        9276 \Resources\MIDI Mappings\Philips M1X DJ.djayMidiMapping
+        8210 \Resources\MIDI Mappings\Pioneer CDJ-2000.djayMidiMapping
+        9051 \Resources\MIDI Mappings\Pioneer CDJ-2000nexus.djayMidiMapping
+       30148 \Resources\MIDI Mappings\Pioneer CDJ-2000NXS2.djayMidiMapping
+       36658 \Resources\MIDI Mappings\Pioneer CDJ-3000.djayMidiMapping
+        5122 \Resources\MIDI Mappings\Pioneer CDJ-350.djayMidiMapping
+        6776 \Resources\MIDI Mappings\Pioneer CDJ-400.djayMidiMapping
+        9173 \Resources\MIDI Mappings\Pioneer CDJ-850.djayMidiMapping
+        9932 \Resources\MIDI Mappings\Pioneer CDJ-900.djayMidiMapping
+        9035 \Resources\MIDI Mappings\Pioneer CDJ-900nexus.djayMidiMapping
+      570873 \Resources\MIDI Mappings\Pioneer DDJ-1000.djayMidiMapping
+      416791 \Resources\MIDI Mappings\Pioneer DDJ-1000SRT.djayMidiMapping
+       29694 \Resources\MIDI Mappings\Pioneer DDJ-200.djayMidiMapping
+      130036 \Resources\MIDI Mappings\Pioneer DDJ-400.djayMidiMapping
+      487891 \Resources\MIDI Mappings\Pioneer DDJ-800.djayMidiMapping
+       84274 \Resources\MIDI Mappings\Pioneer DDJ-ERGO.djayMidiMapping
+      523621 \Resources\MIDI Mappings\Pioneer DDJ-FLX10.djayMidiMapping
+      138894 \Resources\MIDI Mappings\Pioneer DDJ-FLX4.djayMidiMapping
+      302258 \Resources\MIDI Mappings\Pioneer DDJ-FLX6.djayMidiMapping
+      161187 \Resources\MIDI Mappings\Pioneer DDJ-RB.djayMidiMapping
+      274289 \Resources\MIDI Mappings\Pioneer DDJ-REV1.djayMidiMapping
+      456770 \Resources\MIDI Mappings\Pioneer DDJ-REV5.djayMidiMapping
+      222484 \Resources\MIDI Mappings\Pioneer DDJ-REV7.djayMidiMapping
+      422918 \Resources\MIDI Mappings\Pioneer DDJ-RR.djayMidiMapping
+      477659 \Resources\MIDI Mappings\Pioneer DDJ-RX.djayMidiMapping
+       84672 \Resources\MIDI Mappings\Pioneer DDJ-SB.djayMidiMapping
+      186651 \Resources\MIDI Mappings\Pioneer DDJ-SB2.djayMidiMapping
+      170973 \Resources\MIDI Mappings\Pioneer DDJ-SB3.djayMidiMapping
+      337035 \Resources\MIDI Mappings\Pioneer DDJ-SP1.djayMidiMapping
+      273071 \Resources\MIDI Mappings\Pioneer DDJ-SR.djayMidiMapping
+      454659 \Resources\MIDI Mappings\Pioneer DDJ-SR2.djayMidiMapping
+      385594 \Resources\MIDI Mappings\Pioneer DDJ-SX.djayMidiMapping
+      452421 \Resources\MIDI Mappings\Pioneer DDJ-SX2.djayMidiMapping
+      460067 \Resources\MIDI Mappings\Pioneer DDJ-SX3.djayMidiMapping
+      456129 \Resources\MIDI Mappings\Pioneer DDJ-SZ.djayMidiMapping
+      459455 \Resources\MIDI Mappings\Pioneer DDJ-SZ2.djayMidiMapping
+       68379 \Resources\MIDI Mappings\Pioneer DDJ-WeGO.djayMidiMapping
+       68382 \Resources\MIDI Mappings\Pioneer DDJ-WeGO2.djayMidiMapping
+       42758 \Resources\MIDI Mappings\Pioneer DDJ-WeGO3.djayMidiMapping
+       43662 \Resources\MIDI Mappings\Pioneer DDJ-WeGO4.djayMidiMapping
+      581121 \Resources\MIDI Mappings\Pioneer DDJ-XP1.djayMidiMapping
+      607211 \Resources\MIDI Mappings\Pioneer DDJ-XP2.djayMidiMapping
+        1946 \Resources\MIDI Mappings\Pioneer DJM-450.djayMidiMapping
+       10268 \Resources\MIDI Mappings\Pioneer DJM-900NXS2.djayMidiMapping
+       10685 \Resources\MIDI Mappings\Pioneer DJM-900NXS2MidiOnly.djayMidiMapping
+       33312 \Resources\MIDI Mappings\Pioneer DJM-A9.djayMidiMapping
+      282887 \Resources\MIDI Mappings\Pioneer DJM-S11.djayMidiMapping
+        2085 \Resources\MIDI Mappings\Pioneer DJM-S3.djayMidiMapping
+      225499 \Resources\MIDI Mappings\Pioneer DJM-S5.djayMidiMapping
+      200570 \Resources\MIDI Mappings\Pioneer DJM-S7.djayMidiMapping
+      340722 \Resources\MIDI Mappings\Pioneer DJM-S9.djayMidiMapping
+      102410 \Resources\MIDI Mappings\Pioneer OPUS-QUAD.djayMidiMapping
+      330651 \Resources\MIDI Mappings\Pioneer PLX-CRSS12.djayMidiMapping
+       10930 \Resources\MIDI Mappings\Pioneer XDJ-1000.djayMidiMapping
+       16184 \Resources\MIDI Mappings\Pioneer XDJ-1000MK2.djayMidiMapping
+       10125 \Resources\MIDI Mappings\Pioneer XDJ-700.djayMidiMapping
+      169327 \Resources\MIDI Mappings\Pioneer XDJ-RX.djayMidiMapping
+      171757 \Resources\MIDI Mappings\Pioneer XDJ-RX2.djayMidiMapping
+      193850 \Resources\MIDI Mappings\Pioneer XDJ-RX3.djayMidiMapping
+        3313 \Resources\MIDI Mappings\Pioneer XDJ-XZ (Mixer).djayMidiMapping
+      355068 \Resources\MIDI Mappings\Pioneer XDJ-XZ.djayMidiMapping
+         581 \Resources\MIDI Mappings\RANE Four LCD.djayMidiMapping
+      376333 \Resources\MIDI Mappings\RANE Four.djayMidiMapping
+        1867 \Resources\MIDI Mappings\Rane MP2015.djayMidiMapping
+      276464 \Resources\MIDI Mappings\RANE One MK2.djayMidiMapping
+      182956 \Resources\MIDI Mappings\RANE One.djayMidiMapping
+         780 \Resources\MIDI Mappings\RANE Performer LCD.djayMidiMapping
+      378110 \Resources\MIDI Mappings\RANE Performer.djayMidiMapping
+      128205 \Resources\MIDI Mappings\RANE Seventy-Two.djayMidiMapping
+      260342 \Resources\MIDI Mappings\RANE Seventy.djayMidiMapping
+         552 \Resources\MIDI Mappings\Rane SYSTEM ONE Display.djayMidiMapping
+      176942 \Resources\MIDI Mappings\Rane SYSTEM ONE.djayMidiMapping
+       44074 \Resources\MIDI Mappings\RANE Twelve MKII.djayMidiMapping
+       60244 \Resources\MIDI Mappings\Reloop BeatMix 2.djayMidiMapping
+      117507 \Resources\MIDI Mappings\Reloop BeatMix 4.djayMidiMapping
+       31669 \Resources\MIDI Mappings\Reloop BeatMix.djayMidiMapping
+       86489 \Resources\MIDI Mappings\Reloop Beatpad.djayMidiMapping
+      164304 \Resources\MIDI Mappings\Reloop Beatpad2.djayMidiMapping
+      145491 \Resources\MIDI Mappings\Reloop Buddy.djayMidiMapping
+       25640 \Resources\MIDI Mappings\Reloop Digital Jockey IE2.djayMidiMapping
+      222271 \Resources\MIDI Mappings\Reloop ELITE.djayMidiMapping
+        1181 \Resources\MIDI Mappings\Reloop FLUX GO.djayMidiMapping
+        1176 \Resources\MIDI Mappings\Reloop FLUX.djayMidiMapping
+       26241 \Resources\MIDI Mappings\Reloop Mixage IE.djayMidiMapping
+      438255 \Resources\MIDI Mappings\Reloop Mixon 8 Pro.djayMidiMapping
+      443853 \Resources\MIDI Mappings\Reloop Mixon4.djayMidiMapping
+      297105 \Resources\MIDI Mappings\Reloop MIXTOUR PRO.djayMidiMapping
+       31340 \Resources\MIDI Mappings\Reloop MIXTOUR.djayMidiMapping
+        1229 \Resources\MIDI Mappings\Reloop PTB-2.djayMidiMapping
+      209708 \Resources\MIDI Mappings\Reloop Ready.djayMidiMapping
+        5725 \Resources\MIDI Mappings\Reloop RMX-95.djayMidiMapping
+      153135 \Resources\MIDI Mappings\Reloop RP8000.djayMidiMapping
+      269004 \Resources\MIDI Mappings\Reloop RP8000MK2.djayMidiMapping
+       98990 \Resources\MIDI Mappings\Reloop Terminal Mix 2.djayMidiMapping
+      102261 \Resources\MIDI Mappings\Reloop Terminal Mix 4.djayMidiMapping
+       58048 \Resources\MIDI Mappings\Reloop TURBO.djayMidiMapping
+       32358 \Resources\MIDI Mappings\Spin 2.djayMidiMapping
+       21985 \Resources\MIDI Mappings\Spin.djayMidiMapping
+         996 \Resources\MIDI Mappings\Teenage Engineering EP-136 KO Sidekick.djayMidiMapping
+      132667 \Resources\MIDI Mappings\THE NEXT BEAT.djayMidiMapping
+       38525 \Resources\MIDI Mappings\Vestax VCI-100 (Default Plate).djayMidiMapping
+       35776 \Resources\MIDI Mappings\Vestax VCI-100 (djay Plate).djayMidiMapping
+       28704 \Resources\MIDI Mappings\Vestax VCI-100MK2.djayMidiMapping
+       30362 \Resources\MIDI Mappings\Vestax VCI-300.djayMidiMapping
+       70236 \Resources\MIDI Mappings\Vestax VCI-400.djayMidiMapping
+       22578 \Resources\MIDI Mappings\Vestax VCM-100 (Default Plate).djayMidiMapping
+       16285 \Resources\MIDI Mappings\Vestax VCM-100 (djay Plate).djayMidiMapping
+       <dir> \Resources\NSTimeZones\zones
+       12288 \Resources\NSTimeZones\.preferred_abbreviations.plist.swp
+       51462 \Resources\NSTimeZones\abbreviations
+        1655 \Resources\NSTimeZones\abbreviations.plist
+       11501 \Resources\NSTimeZones\regions
+       <dir> \Resources\NSTimeZones\zones\Africa
+       <dir> \Resources\NSTimeZones\zones\America
+       <dir> \Resources\NSTimeZones\zones\Antarctica
+       <dir> \Resources\NSTimeZones\zones\Arctic
+       <dir> \Resources\NSTimeZones\zones\Asia
+       <dir> \Resources\NSTimeZones\zones\Atlantic
+       <dir> \Resources\NSTimeZones\zones\Australia
+       <dir> \Resources\NSTimeZones\zones\Brazil
+       <dir> \Resources\NSTimeZones\zones\Canada
+       <dir> \Resources\NSTimeZones\zones\Chile
+       <dir> \Resources\NSTimeZones\zones\Etc
+       <dir> \Resources\NSTimeZones\zones\Europe
+       <dir> \Resources\NSTimeZones\zones\Indian
+       <dir> \Resources\NSTimeZones\zones\Mexico
+       <dir> \Resources\NSTimeZones\zones\Pacific
+       <dir> \Resources\NSTimeZones\zones\root
+       <dir> \Resources\NSTimeZones\zones\US
+        1103 \Resources\NSTimeZones\zones\CET
+         922 \Resources\NSTimeZones\zones\CST6CDT
+        1369 \Resources\NSTimeZones\zones\Cuba
+         682 \Resources\NSTimeZones\zones\EET
+        1309 \Resources\NSTimeZones\zones\Egypt
+        1496 \Resources\NSTimeZones\zones\Eire
+         149 \Resources\NSTimeZones\zones\EST
+         922 \Resources\NSTimeZones\zones\EST5EDT
+        1599 \Resources\NSTimeZones\zones\GB
+        1599 \Resources\NSTimeZones\zones\GB-Eire
+         111 \Resources\NSTimeZones\zones\GMT
+         111 \Resources\NSTimeZones\zones\GMT+0
+         118 \Resources\NSTimeZones\zones\GMT+1
+         121 \Resources\NSTimeZones\zones\GMT+10
+         121 \Resources\NSTimeZones\zones\GMT+11
+         121 \Resources\NSTimeZones\zones\GMT+12
+         121 \Resources\NSTimeZones\zones\GMT+13
+         121 \Resources\NSTimeZones\zones\GMT+14
+         118 \Resources\NSTimeZones\zones\GMT+2
+         118 \Resources\NSTimeZones\zones\GMT+3
+         118 \Resources\NSTimeZones\zones\GMT+4
+         118 \Resources\NSTimeZones\zones\GMT+5
+         118 \Resources\NSTimeZones\zones\GMT+6
+         118 \Resources\NSTimeZones\zones\GMT+7
+         118 \Resources\NSTimeZones\zones\GMT+8
+         118 \Resources\NSTimeZones\zones\GMT+9
+         111 \Resources\NSTimeZones\zones\GMT-0
+         117 \Resources\NSTimeZones\zones\GMT-1
+         120 \Resources\NSTimeZones\zones\GMT-10
+         120 \Resources\NSTimeZones\zones\GMT-11
+         120 \Resources\NSTimeZones\zones\GMT-12
+         120 \Resources\NSTimeZones\zones\GMT-13
+         120 \Resources\NSTimeZones\zones\GMT-14
+         117 \Resources\NSTimeZones\zones\GMT-2
+         117 \Resources\NSTimeZones\zones\GMT-3
+         117 \Resources\NSTimeZones\zones\GMT-4
+         117 \Resources\NSTimeZones\zones\GMT-5
+         117 \Resources\NSTimeZones\zones\GMT-6
+         117 \Resources\NSTimeZones\zones\GMT-7
+         117 \Resources\NSTimeZones\zones\GMT-8
+         117 \Resources\NSTimeZones\zones\GMT-9
+         111 \Resources\NSTimeZones\zones\GMT0
+         111 \Resources\NSTimeZones\zones\Greenwich
+         775 \Resources\NSTimeZones\zones\Hongkong
+         221 \Resources\NSTimeZones\zones\HST
+         130 \Resources\NSTimeZones\zones\Iceland
+         812 \Resources\NSTimeZones\zones\Iran
+        1074 \Resources\NSTimeZones\zones\Israel
+         339 \Resources\NSTimeZones\zones\Jamaica
+         213 \Resources\NSTimeZones\zones\Japan
+         219 \Resources\NSTimeZones\zones\Kwajalein
+         431 \Resources\NSTimeZones\zones\Libya
+        1103 \Resources\NSTimeZones\zones\MET
+         240 \Resources\NSTimeZones\zones\MST
+         922 \Resources\NSTimeZones\zones\MST7MDT
+        1042 \Resources\NSTimeZones\zones\Navajo
+        1043 \Resources\NSTimeZones\zones\NZ
+         808 \Resources\NSTimeZones\zones\NZ-CHAT
+         923 \Resources\NSTimeZones\zones\Poland
+        1463 \Resources\NSTimeZones\zones\Portugal
+         393 \Resources\NSTimeZones\zones\PRC
+         922 \Resources\NSTimeZones\zones\PST8PDT
+         511 \Resources\NSTimeZones\zones\ROC
+         415 \Resources\NSTimeZones\zones\ROK
+         256 \Resources\NSTimeZones\zones\Singapore
+        1200 \Resources\NSTimeZones\zones\Turkey
+         111 \Resources\NSTimeZones\zones\UCT
+         111 \Resources\NSTimeZones\zones\Universal
+         111 \Resources\NSTimeZones\zones\UTC
+         908 \Resources\NSTimeZones\zones\W-SU
+        1463 \Resources\NSTimeZones\zones\WET
+        8727 \Resources\NSTimeZones\zones\zonenow.tab
+         111 \Resources\NSTimeZones\zones\Zulu
+         130 \Resources\NSTimeZones\zones\Africa\Abidjan
+         130 \Resources\NSTimeZones\zones\Africa\Accra
+         191 \Resources\NSTimeZones\zones\Africa\Addis_Ababa
+         470 \Resources\NSTimeZones\zones\Africa\Algiers
+         191 \Resources\NSTimeZones\zones\Africa\Asmara
+         191 \Resources\NSTimeZones\zones\Africa\Asmera
+         130 \Resources\NSTimeZones\zones\Africa\Bamako
+         180 \Resources\NSTimeZones\zones\Africa\Bangui
+         130 \Resources\NSTimeZones\zones\Africa\Banjul
+         149 \Resources\NSTimeZones\zones\Africa\Bissau
+         131 \Resources\NSTimeZones\zones\Africa\Blantyre
+         180 \Resources\NSTimeZones\zones\Africa\Brazzaville
+         131 \Resources\NSTimeZones\zones\Africa\Bujumbura
+        1309 \Resources\NSTimeZones\zones\Africa\Cairo
+         793 \Resources\NSTimeZones\zones\Africa\Casablanca
+         562 \Resources\NSTimeZones\zones\Africa\Ceuta
+         130 \Resources\NSTimeZones\zones\Africa\Conakry
+         130 \Resources\NSTimeZones\zones\Africa\Dakar
+         191 \Resources\NSTimeZones\zones\Africa\Dar_es_Salaam
+         191 \Resources\NSTimeZones\zones\Africa\Djibouti
+         180 \Resources\NSTimeZones\zones\Africa\Douala
+         704 \Resources\NSTimeZones\zones\Africa\El_Aaiun
+         130 \Resources\NSTimeZones\zones\Africa\Freetown
+         131 \Resources\NSTimeZones\zones\Africa\Gaborone
+         131 \Resources\NSTimeZones\zones\Africa\Harare
+         190 \Resources\NSTimeZones\zones\Africa\Johannesburg
+         458 \Resources\NSTimeZones\zones\Africa\Juba
+         191 \Resources\NSTimeZones\zones\Africa\Kampala
+         458 \Resources\NSTimeZones\zones\Africa\Khartoum
+         131 \Resources\NSTimeZones\zones\Africa\Kigali
+         180 \Resources\NSTimeZones\zones\Africa\Kinshasa
+         180 \Resources\NSTimeZones\zones\Africa\Lagos
+         180 \Resources\NSTimeZones\zones\Africa\Libreville
+         130 \Resources\NSTimeZones\zones\Africa\Lome
+         180 \Resources\NSTimeZones\zones\Africa\Luanda
+         131 \Resources\NSTimeZones\zones\Africa\Lubumbashi
+         131 \Resources\NSTimeZones\zones\Africa\Lusaka
+         180 \Resources\NSTimeZones\zones\Africa\Malabo
+         131 \Resources\NSTimeZones\zones\Africa\Maputo
+         190 \Resources\NSTimeZones\zones\Africa\Maseru
+         190 \Resources\NSTimeZones\zones\Africa\Mbabane
+         191 \Resources\NSTimeZones\zones\Africa\Mogadishu
+         164 \Resources\NSTimeZones\zones\Africa\Monrovia
+         191 \Resources\NSTimeZones\zones\Africa\Nairobi
+         160 \Resources\NSTimeZones\zones\Africa\Ndjamena
+         180 \Resources\NSTimeZones\zones\Africa\Niamey
+         130 \Resources\NSTimeZones\zones\Africa\Nouakchott
+         130 \Resources\NSTimeZones\zones\Africa\Ouagadougou
+         180 \Resources\NSTimeZones\zones\Africa\Porto-Novo
+         173 \Resources\NSTimeZones\zones\Africa\Sao_Tome
+         130 \Resources\NSTimeZones\zones\Africa\Timbuktu
+         431 \Resources\NSTimeZones\zones\Africa\Tripoli
+         449 \Resources\NSTimeZones\zones\Africa\Tunis
+         638 \Resources\NSTimeZones\zones\Africa\Windhoek
+       <dir> \Resources\NSTimeZones\zones\America\Argentina
+       <dir> \Resources\NSTimeZones\zones\America\Indiana
+       <dir> \Resources\NSTimeZones\zones\America\Kentucky
+       <dir> \Resources\NSTimeZones\zones\America\North_Dakota
+         969 \Resources\NSTimeZones\zones\America\Adak
+         977 \Resources\NSTimeZones\zones\America\Anchorage
+         177 \Resources\NSTimeZones\zones\America\Anguilla
+         177 \Resources\NSTimeZones\zones\America\Antigua
+         592 \Resources\NSTimeZones\zones\America\Araguaina
+         177 \Resources\NSTimeZones\zones\America\Aruba
+        1085 \Resources\NSTimeZones\zones\America\Asuncion
+         149 \Resources\NSTimeZones\zones\America\Atikokan
+         969 \Resources\NSTimeZones\zones\America\Atka
+         682 \Resources\NSTimeZones\zones\America\Bahia
+         700 \Resources\NSTimeZones\zones\America\Bahia_Banderas
+         278 \Resources\NSTimeZones\zones\America\Barbados
+         394 \Resources\NSTimeZones\zones\America\Belem
+        1045 \Resources\NSTimeZones\zones\America\Belize
+         177 \Resources\NSTimeZones\zones\America\Blanc-Sablon
+         430 \Resources\NSTimeZones\zones\America\Boa_Vista
+         179 \Resources\NSTimeZones\zones\America\Bogota
+         999 \Resources\NSTimeZones\zones\America\Boise
+         708 \Resources\NSTimeZones\zones\America\Buenos_Aires
+         883 \Resources\NSTimeZones\zones\America\Cambridge_Bay
+         952 \Resources\NSTimeZones\zones\America\Campo_Grande
+         538 \Resources\NSTimeZones\zones\America\Cancun
+         190 \Resources\NSTimeZones\zones\America\Caracas
+         708 \Resources\NSTimeZones\zones\America\Catamarca
+         151 \Resources\NSTimeZones\zones\America\Cayenne
+         149 \Resources\NSTimeZones\zones\America\Cayman
+        1754 \Resources\NSTimeZones\zones\America\Chicago
+         691 \Resources\NSTimeZones\zones\America\Chihuahua
+         718 \Resources\NSTimeZones\zones\America\Ciudad_Juarez
+         149 \Resources\NSTimeZones\zones\America\Coral_Harbour
+         708 \Resources\NSTimeZones\zones\America\Cordoba
+         232 \Resources\NSTimeZones\zones\America\Costa_Rica
+        1362 \Resources\NSTimeZones\zones\America\Coyhaique
+         240 \Resources\NSTimeZones\zones\America\Creston
+         934 \Resources\NSTimeZones\zones\America\Cuiaba
+         177 \Resources\NSTimeZones\zones\America\Curacao
+         447 \Resources\NSTimeZones\zones\America\Danmarkshavn
+        1029 \Resources\NSTimeZones\zones\America\Dawson
+         683 \Resources\NSTimeZones\zones\America\Dawson_Creek
+        1042 \Resources\NSTimeZones\zones\America\Denver
+         899 \Resources\NSTimeZones\zones\America\Detroit
+         177 \Resources\NSTimeZones\zones\America\Dominica
+        1313 \Resources\NSTimeZones\zones\America\Edmonton
+         436 \Resources\NSTimeZones\zones\America\Eirunepe
+         176 \Resources\NSTimeZones\zones\America\El_Salvador
+        1367 \Resources\NSTimeZones\zones\America\Ensenada
+         484 \Resources\NSTimeZones\zones\America\Fortaleza
+        1448 \Resources\NSTimeZones\zones\America\Fort_Nelson
+         531 \Resources\NSTimeZones\zones\America\Fort_Wayne
+         880 \Resources\NSTimeZones\zones\America\Glace_Bay
+         965 \Resources\NSTimeZones\zones\America\Godthab
+        1580 \Resources\NSTimeZones\zones\America\Goose_Bay
+         853 \Resources\NSTimeZones\zones\America\Grand_Turk
+         177 \Resources\NSTimeZones\zones\America\Grenada
+         177 \Resources\NSTimeZones\zones\America\Guadeloupe
+         212 \Resources\NSTimeZones\zones\America\Guatemala
+         179 \Resources\NSTimeZones\zones\America\Guayaquil
+         181 \Resources\NSTimeZones\zones\America\Guyana
+        1672 \Resources\NSTimeZones\zones\America\Halifax
+        1369 \Resources\NSTimeZones\zones\America\Havana
+         258 \Resources\NSTimeZones\zones\America\Hermosillo
+         531 \Resources\NSTimeZones\zones\America\Indianapolis
+        1160 \Resources\NSTimeZones\zones\America\Inuvik
+         855 \Resources\NSTimeZones\zones\America\Iqaluit
+         339 \Resources\NSTimeZones\zones\America\Jamaica
+         690 \Resources\NSTimeZones\zones\America\Jujuy
+         966 \Resources\NSTimeZones\zones\America\Juneau
+        1016 \Resources\NSTimeZones\zones\America\Knox_IN
+         177 \Resources\NSTimeZones\zones\America\Kralendijk
+         170 \Resources\NSTimeZones\zones\America\La_Paz
+         283 \Resources\NSTimeZones\zones\America\Lima
+        1294 \Resources\NSTimeZones\zones\America\Los_Angeles
+        1242 \Resources\NSTimeZones\zones\America\Louisville
+         177 \Resources\NSTimeZones\zones\America\Lower_Princes
+         502 \Resources\NSTimeZones\zones\America\Maceio
+         295 \Resources\NSTimeZones\zones\America\Managua
+         412 \Resources\NSTimeZones\zones\America\Manaus
+         177 \Resources\NSTimeZones\zones\America\Marigot
+         178 \Resources\NSTimeZones\zones\America\Martinique
+         437 \Resources\NSTimeZones\zones\America\Matamoros
+         690 \Resources\NSTimeZones\zones\America\Mazatlan
+         708 \Resources\NSTimeZones\zones\America\Mendoza
+         917 \Resources\NSTimeZones\zones\America\Menominee
+         654 \Resources\NSTimeZones\zones\America\Merida
+         586 \Resources\NSTimeZones\zones\America\Metlakatla
+         773 \Resources\NSTimeZones\zones\America\Mexico_City
+         550 \Resources\NSTimeZones\zones\America\Miquelon
+        1493 \Resources\NSTimeZones\zones\America\Moncton
+         709 \Resources\NSTimeZones\zones\America\Monterrey
+         969 \Resources\NSTimeZones\zones\America\Montevideo
+        1717 \Resources\NSTimeZones\zones\America\Montreal
+         177 \Resources\NSTimeZones\zones\America\Montserrat
+        1717 \Resources\NSTimeZones\zones\America\Nassau
+        1744 \Resources\NSTimeZones\zones\America\New_York
+        1717 \Resources\NSTimeZones\zones\America\Nipigon
+         975 \Resources\NSTimeZones\zones\America\Nome
+         484 \Resources\NSTimeZones\zones\America\Noronha
+         965 \Resources\NSTimeZones\zones\America\Nuuk
+         718 \Resources\NSTimeZones\zones\America\Ojinaga
+         149 \Resources\NSTimeZones\zones\America\Panama
+         855 \Resources\NSTimeZones\zones\America\Pangnirtung
+         187 \Resources\NSTimeZones\zones\America\Paramaribo
+         240 \Resources\NSTimeZones\zones\America\Phoenix
+         565 \Resources\NSTimeZones\zones\America\Port-au-Prince
+         418 \Resources\NSTimeZones\zones\America\Porto_Acre
+         394 \Resources\NSTimeZones\zones\America\Porto_Velho
+         177 \Resources\NSTimeZones\zones\America\Port_of_Spain
+         177 \Resources\NSTimeZones\zones\America\Puerto_Rico
+        1218 \Resources\NSTimeZones\zones\America\Punta_Arenas
+        1637 \Resources\NSTimeZones\zones\America\Rainy_River
+         807 \Resources\NSTimeZones\zones\America\Rankin_Inlet
+         484 \Resources\NSTimeZones\zones\America\Recife
+         638 \Resources\NSTimeZones\zones\America\Regina
+         807 \Resources\NSTimeZones\zones\America\Resolute
+         418 \Resources\NSTimeZones\zones\America\Rio_Branco
+         708 \Resources\NSTimeZones\zones\America\Rosario
+         409 \Resources\NSTimeZones\zones\America\Santarem
+        1367 \Resources\NSTimeZones\zones\America\Santa_Isabel
+        1354 \Resources\NSTimeZones\zones\America\Santiago
+         317 \Resources\NSTimeZones\zones\America\Santo_Domingo
+         952 \Resources\NSTimeZones\zones\America\Sao_Paulo
+         984 \Resources\NSTimeZones\zones\America\Scoresbysund
+        1042 \Resources\NSTimeZones\zones\America\Shiprock
+         956 \Resources\NSTimeZones\zones\America\Sitka
+         177 \Resources\NSTimeZones\zones\America\St_Barthelemy
+        1878 \Resources\NSTimeZones\zones\America\St_Johns
+         177 \Resources\NSTimeZones\zones\America\St_Kitts
+         177 \Resources\NSTimeZones\zones\America\St_Lucia
+         177 \Resources\NSTimeZones\zones\America\St_Thomas
+         177 \Resources\NSTimeZones\zones\America\St_Vincent
+         368 \Resources\NSTimeZones\zones\America\Swift_Current
+         194 \Resources\NSTimeZones\zones\America\Tegucigalpa
+         455 \Resources\NSTimeZones\zones\America\Thule
+        1717 \Resources\NSTimeZones\zones\America\Thunder_Bay
+        1367 \Resources\NSTimeZones\zones\America\Tijuana
+        1717 \Resources\NSTimeZones\zones\America\Toronto
+         177 \Resources\NSTimeZones\zones\America\Tortola
+        1673 \Resources\NSTimeZones\zones\America\Vancouver
+         177 \Resources\NSTimeZones\zones\America\Virgin
+        1029 \Resources\NSTimeZones\zones\America\Whitehorse
+        1637 \Resources\NSTimeZones\zones\America\Winnipeg
+         946 \Resources\NSTimeZones\zones\America\Yakutat
+        1313 \Resources\NSTimeZones\zones\America\Yellowknife
+         708 \Resources\NSTimeZones\zones\America\Argentina\Buenos_Aires
+         708 \Resources\NSTimeZones\zones\America\Argentina\Catamarca
+         708 \Resources\NSTimeZones\zones\America\Argentina\ComodRivadavia
+         708 \Resources\NSTimeZones\zones\America\Argentina\Cordoba
+         690 \Resources\NSTimeZones\zones\America\Argentina\Jujuy
+         717 \Resources\NSTimeZones\zones\America\Argentina\La_Rioja
+         708 \Resources\NSTimeZones\zones\America\Argentina\Mendoza
+         708 \Resources\NSTimeZones\zones\America\Argentina\Rio_Gallegos
+         690 \Resources\NSTimeZones\zones\America\Argentina\Salta
+         717 \Resources\NSTimeZones\zones\America\Argentina\San_Juan
+         717 \Resources\NSTimeZones\zones\America\Argentina\San_Luis
+         726 \Resources\NSTimeZones\zones\America\Argentina\Tucuman
+         708 \Resources\NSTimeZones\zones\America\Argentina\Ushuaia
+         531 \Resources\NSTimeZones\zones\America\Indiana\Indianapolis
+        1016 \Resources\NSTimeZones\zones\America\Indiana\Knox
+         567 \Resources\NSTimeZones\zones\America\Indiana\Marengo
+         683 \Resources\NSTimeZones\zones\America\Indiana\Petersburg
+         522 \Resources\NSTimeZones\zones\America\Indiana\Tell_City
+         369 \Resources\NSTimeZones\zones\America\Indiana\Vevay
+         558 \Resources\NSTimeZones\zones\America\Indiana\Vincennes
+         603 \Resources\NSTimeZones\zones\America\Indiana\Winamac
+        1242 \Resources\NSTimeZones\zones\America\Kentucky\Louisville
+         972 \Resources\NSTimeZones\zones\America\Kentucky\Monticello
+        1043 \Resources\NSTimeZones\zones\America\North_Dakota\Beulah
+         990 \Resources\NSTimeZones\zones\America\North_Dakota\Center
+         990 \Resources\NSTimeZones\zones\America\North_Dakota\New_Salem
+         287 \Resources\NSTimeZones\zones\Antarctica\Casey
+         197 \Resources\NSTimeZones\zones\Antarctica\Davis
+         154 \Resources\NSTimeZones\zones\Antarctica\DumontDUrville
+         976 \Resources\NSTimeZones\zones\Antarctica\Macquarie
+         152 \Resources\NSTimeZones\zones\Antarctica\Mawson
+        1043 \Resources\NSTimeZones\zones\Antarctica\McMurdo
+         887 \Resources\NSTimeZones\zones\Antarctica\Palmer
+         132 \Resources\NSTimeZones\zones\Antarctica\Rothera
+        1043 \Resources\NSTimeZones\zones\Antarctica\South_Pole
+         133 \Resources\NSTimeZones\zones\Antarctica\Syowa
+         158 \Resources\NSTimeZones\zones\Antarctica\Troll
+         170 \Resources\NSTimeZones\zones\Antarctica\Vostok
+         705 \Resources\NSTimeZones\zones\Arctic\Longyearbyen
+         133 \Resources\NSTimeZones\zones\Asia\Aden
+         618 \Resources\NSTimeZones\zones\Asia\Almaty
+         928 \Resources\NSTimeZones\zones\Asia\Amman
+         743 \Resources\NSTimeZones\zones\Asia\Anadyr
+         606 \Resources\NSTimeZones\zones\Asia\Aqtau
+         615 \Resources\NSTimeZones\zones\Asia\Aqtobe
+         375 \Resources\NSTimeZones\zones\Asia\Ashgabat
+         375 \Resources\NSTimeZones\zones\Asia\Ashkhabad
+         616 \Resources\NSTimeZones\zones\Asia\Atyrau
+         630 \Resources\NSTimeZones\zones\Asia\Baghdad
+         152 \Resources\NSTimeZones\zones\Asia\Bahrain
+         744 \Resources\NSTimeZones\zones\Asia\Baku
+         152 \Resources\NSTimeZones\zones\Asia\Bangkok
+         753 \Resources\NSTimeZones\zones\Asia\Barnaul
+         732 \Resources\NSTimeZones\zones\Asia\Beirut
+         618 \Resources\NSTimeZones\zones\Asia\Bishkek
+         320 \Resources\NSTimeZones\zones\Asia\Brunei
+         220 \Resources\NSTimeZones\zones\Asia\Calcutta
+         750 \Resources\NSTimeZones\zones\Asia\Chita
+         594 \Resources\NSTimeZones\zones\Asia\Choibalsan
+         393 \Resources\NSTimeZones\zones\Asia\Chongqing
+         393 \Resources\NSTimeZones\zones\Asia\Chungking
+         247 \Resources\NSTimeZones\zones\Asia\Colombo
+         231 \Resources\NSTimeZones\zones\Asia\Dacca
+        1234 \Resources\NSTimeZones\zones\Asia\Damascus
+         231 \Resources\NSTimeZones\zones\Asia\Dhaka
+         170 \Resources\NSTimeZones\zones\Asia\Dili
+         133 \Resources\NSTimeZones\zones\Asia\Dubai
+         366 \Resources\NSTimeZones\zones\Asia\Dushanbe
+         940 \Resources\NSTimeZones\zones\Asia\Famagusta
+        2950 \Resources\NSTimeZones\zones\Asia\Gaza
+         393 \Resources\NSTimeZones\zones\Asia\Harbin
+        2968 \Resources\NSTimeZones\zones\Asia\Hebron
+         775 \Resources\NSTimeZones\zones\Asia\Hong_Kong
+         594 \Resources\NSTimeZones\zones\Asia\Hovd
+         232 \Resources\NSTimeZones\zones\Asia\Ho_Chi_Minh
+         760 \Resources\NSTimeZones\zones\Asia\Irkutsk
+        1200 \Resources\NSTimeZones\zones\Asia\Istanbul
+         248 \Resources\NSTimeZones\zones\Asia\Jakarta
+         171 \Resources\NSTimeZones\zones\Asia\Jayapura
+        1074 \Resources\NSTimeZones\zones\Asia\Jerusalem
+         159 \Resources\NSTimeZones\zones\Asia\Kabul
+         727 \Resources\NSTimeZones\zones\Asia\Kamchatka
+         266 \Resources\NSTimeZones\zones\Asia\Karachi
+         133 \Resources\NSTimeZones\zones\Asia\Kashgar
+         161 \Resources\NSTimeZones\zones\Asia\Kathmandu
+         161 \Resources\NSTimeZones\zones\Asia\Katmandu
+         775 \Resources\NSTimeZones\zones\Asia\Khandyga
+         220 \Resources\NSTimeZones\zones\Asia\Kolkata
+         741 \Resources\NSTimeZones\zones\Asia\Krasnoyarsk
+         256 \Resources\NSTimeZones\zones\Asia\Kuala_Lumpur
+         320 \Resources\NSTimeZones\zones\Asia\Kuching
+         133 \Resources\NSTimeZones\zones\Asia\Kuwait
+         791 \Resources\NSTimeZones\zones\Asia\Macao
+         791 \Resources\NSTimeZones\zones\Asia\Macau
+         751 \Resources\NSTimeZones\zones\Asia\Magadan
+         190 \Resources\NSTimeZones\zones\Asia\Makassar
+         274 \Resources\NSTimeZones\zones\Asia\Manila
+         133 \Resources\NSTimeZones\zones\Asia\Muscat
+         597 \Resources\NSTimeZones\zones\Asia\Nicosia
+         726 \Resources\NSTimeZones\zones\Asia\Novokuznetsk
+         753 \Resources\NSTimeZones\zones\Asia\Novosibirsk
+         741 \Resources\NSTimeZones\zones\Asia\Omsk
+         625 \Resources\NSTimeZones\zones\Asia\Oral
+         152 \Resources\NSTimeZones\zones\Asia\Phnom_Penh
+         247 \Resources\NSTimeZones\zones\Asia\Pontianak
+         183 \Resources\NSTimeZones\zones\Asia\Pyongyang
+         152 \Resources\NSTimeZones\zones\Asia\Qatar
+         624 \Resources\NSTimeZones\zones\Asia\Qostanay
+         624 \Resources\NSTimeZones\zones\Asia\Qyzylorda
+         187 \Resources\NSTimeZones\zones\Asia\Rangoon
+         133 \Resources\NSTimeZones\zones\Asia\Riyadh
+         232 \Resources\NSTimeZones\zones\Asia\Saigon
+         755 \Resources\NSTimeZones\zones\Asia\Sakhalin
+         366 \Resources\NSTimeZones\zones\Asia\Samarkand
+         415 \Resources\NSTimeZones\zones\Asia\Seoul
+         393 \Resources\NSTimeZones\zones\Asia\Shanghai
+         256 \Resources\NSTimeZones\zones\Asia\Singapore
+         742 \Resources\NSTimeZones\zones\Asia\Srednekolymsk
+         511 \Resources\NSTimeZones\zones\Asia\Taipei
+         366 \Resources\NSTimeZones\zones\Asia\Tashkent
+         620 \Resources\NSTimeZones\zones\Asia\Tbilisi
+         812 \Resources\NSTimeZones\zones\Asia\Tehran
+        1074 \Resources\NSTimeZones\zones\Asia\Tel_Aviv
+         154 \Resources\NSTimeZones\zones\Asia\Thimbu
+         154 \Resources\NSTimeZones\zones\Asia\Thimphu
+         213 \Resources\NSTimeZones\zones\Asia\Tokyo
+         753 \Resources\NSTimeZones\zones\Asia\Tomsk
+         190 \Resources\NSTimeZones\zones\Asia\Ujung_Pandang
+         594 \Resources\NSTimeZones\zones\Asia\Ulaanbaatar
+         594 \Resources\NSTimeZones\zones\Asia\Ulan_Bator
+         133 \Resources\NSTimeZones\zones\Asia\Urumqi
+         771 \Resources\NSTimeZones\zones\Asia\Ust-Nera
+         152 \Resources\NSTimeZones\zones\Asia\Vientiane
+         742 \Resources\NSTimeZones\zones\Asia\Vladivostok
+         741 \Resources\NSTimeZones\zones\Asia\Yakutsk
+         187 \Resources\NSTimeZones\zones\Asia\Yangon
+         760 \Resources\NSTimeZones\zones\Asia\Yekaterinburg
+         708 \Resources\NSTimeZones\zones\Asia\Yerevan
+        1401 \Resources\NSTimeZones\zones\Atlantic\Azores
+        1024 \Resources\NSTimeZones\zones\Atlantic\Bermuda
+         478 \Resources\NSTimeZones\zones\Atlantic\Canary
+         175 \Resources\NSTimeZones\zones\Atlantic\Cape_Verde
+         441 \Resources\NSTimeZones\zones\Atlantic\Faeroe
+         441 \Resources\NSTimeZones\zones\Atlantic\Faroe
+         705 \Resources\NSTimeZones\zones\Atlantic\Jan_Mayen
+        1372 \Resources\NSTimeZones\zones\Atlantic\Madeira
+         130 \Resources\NSTimeZones\zones\Atlantic\Reykjavik
+         132 \Resources\NSTimeZones\zones\Atlantic\South_Georgia
+         789 \Resources\NSTimeZones\zones\Atlantic\Stanley
+         130 \Resources\NSTimeZones\zones\Atlantic\St_Helena
+         904 \Resources\NSTimeZones\zones\Australia\ACT
+         921 \Resources\NSTimeZones\zones\Australia\Adelaide
+         289 \Resources\NSTimeZones\zones\Australia\Brisbane
+         941 \Resources\NSTimeZones\zones\Australia\Broken_Hill
+         904 \Resources\NSTimeZones\zones\Australia\Canberra
+        1003 \Resources\NSTimeZones\zones\Australia\Currie
+         234 \Resources\NSTimeZones\zones\Australia\Darwin
+         314 \Resources\NSTimeZones\zones\Australia\Eucla
+        1003 \Resources\NSTimeZones\zones\Australia\Hobart
+         692 \Resources\NSTimeZones\zones\Australia\LHI
+         325 \Resources\NSTimeZones\zones\Australia\Lindeman
+         692 \Resources\NSTimeZones\zones\Australia\Lord_Howe
+         904 \Resources\NSTimeZones\zones\Australia\Melbourne
+         234 \Resources\NSTimeZones\zones\Australia\North
+         904 \Resources\NSTimeZones\zones\Australia\NSW
+         306 \Resources\NSTimeZones\zones\Australia\Perth
+         289 \Resources\NSTimeZones\zones\Australia\Queensland
+         921 \Resources\NSTimeZones\zones\Australia\South
+         904 \Resources\NSTimeZones\zones\Australia\Sydney
+        1003 \Resources\NSTimeZones\zones\Australia\Tasmania
+         904 \Resources\NSTimeZones\zones\Australia\Victoria
+         306 \Resources\NSTimeZones\zones\Australia\West
+         941 \Resources\NSTimeZones\zones\Australia\Yancowinna
+         418 \Resources\NSTimeZones\zones\Brazil\Acre
+         484 \Resources\NSTimeZones\zones\Brazil\DeNoronha
+         952 \Resources\NSTimeZones\zones\Brazil\East
+         412 \Resources\NSTimeZones\zones\Brazil\West
+        1672 \Resources\NSTimeZones\zones\Canada\Atlantic
+        1637 \Resources\NSTimeZones\zones\Canada\Central
+        1717 \Resources\NSTimeZones\zones\Canada\Eastern
+        1313 \Resources\NSTimeZones\zones\Canada\Mountain
+        1878 \Resources\NSTimeZones\zones\Canada\Newfoundland
+        1673 \Resources\NSTimeZones\zones\Canada\Pacific
+         638 \Resources\NSTimeZones\zones\Canada\Saskatchewan
+        1029 \Resources\NSTimeZones\zones\Canada\Yukon
+        1354 \Resources\NSTimeZones\zones\Chile\Continental
+        1174 \Resources\NSTimeZones\zones\Chile\EasterIsland
+         111 \Resources\NSTimeZones\zones\Etc\GMT
+         111 \Resources\NSTimeZones\zones\Etc\GMT+0
+         113 \Resources\NSTimeZones\zones\Etc\GMT+1
+         114 \Resources\NSTimeZones\zones\Etc\GMT+10
+         114 \Resources\NSTimeZones\zones\Etc\GMT+11
+         114 \Resources\NSTimeZones\zones\Etc\GMT+12
+         113 \Resources\NSTimeZones\zones\Etc\GMT+2
+         113 \Resources\NSTimeZones\zones\Etc\GMT+3
+         113 \Resources\NSTimeZones\zones\Etc\GMT+4
+         113 \Resources\NSTimeZones\zones\Etc\GMT+5
+         113 \Resources\NSTimeZones\zones\Etc\GMT+6
+         113 \Resources\NSTimeZones\zones\Etc\GMT+7
+         113 \Resources\NSTimeZones\zones\Etc\GMT+8
+         113 \Resources\NSTimeZones\zones\Etc\GMT+9
+         111 \Resources\NSTimeZones\zones\Etc\GMT-0
+         114 \Resources\NSTimeZones\zones\Etc\GMT-1
+         115 \Resources\NSTimeZones\zones\Etc\GMT-10
+         115 \Resources\NSTimeZones\zones\Etc\GMT-11
+         115 \Resources\NSTimeZones\zones\Etc\GMT-12
+         115 \Resources\NSTimeZones\zones\Etc\GMT-13
+         115 \Resources\NSTimeZones\zones\Etc\GMT-14
+         114 \Resources\NSTimeZones\zones\Etc\GMT-2
+         114 \Resources\NSTimeZones\zones\Etc\GMT-3
+         114 \Resources\NSTimeZones\zones\Etc\GMT-4
+         114 \Resources\NSTimeZones\zones\Etc\GMT-5
+         114 \Resources\NSTimeZones\zones\Etc\GMT-6
+         114 \Resources\NSTimeZones\zones\Etc\GMT-7
+         114 \Resources\NSTimeZones\zones\Etc\GMT-8
+         114 \Resources\NSTimeZones\zones\Etc\GMT-9
+         111 \Resources\NSTimeZones\zones\Etc\GMT0
+         111 \Resources\NSTimeZones\zones\Etc\Greenwich
+         111 \Resources\NSTimeZones\zones\Etc\UCT
+         111 \Resources\NSTimeZones\zones\Etc\Universal
+         111 \Resources\NSTimeZones\zones\Etc\UTC
+         111 \Resources\NSTimeZones\zones\Etc\Zulu
+        1103 \Resources\NSTimeZones\zones\Europe\Amsterdam
+         389 \Resources\NSTimeZones\zones\Europe\Andorra
+         726 \Resources\NSTimeZones\zones\Europe\Astrakhan
+         682 \Resources\NSTimeZones\zones\Europe\Athens
+        1599 \Resources\NSTimeZones\zones\Europe\Belfast
+         478 \Resources\NSTimeZones\zones\Europe\Belgrade
+         705 \Resources\NSTimeZones\zones\Europe\Berlin
+         723 \Resources\NSTimeZones\zones\Europe\Bratislava
+        1103 \Resources\NSTimeZones\zones\Europe\Brussels
+         661 \Resources\NSTimeZones\zones\Europe\Bucharest
+         766 \Resources\NSTimeZones\zones\Europe\Budapest
+         497 \Resources\NSTimeZones\zones\Europe\Busingen
+        1207 \Resources\NSTimeZones\zones\Europe\Chisinau
+         705 \Resources\NSTimeZones\zones\Europe\Copenhagen
+        1496 \Resources\NSTimeZones\zones\Europe\Dublin
+        1220 \Resources\NSTimeZones\zones\Europe\Gibraltar
+        1599 \Resources\NSTimeZones\zones\Europe\Guernsey
+         481 \Resources\NSTimeZones\zones\Europe\Helsinki
+        1599 \Resources\NSTimeZones\zones\Europe\Isle_of_Man
+        1200 \Resources\NSTimeZones\zones\Europe\Istanbul
+        1599 \Resources\NSTimeZones\zones\Europe\Jersey
+         904 \Resources\NSTimeZones\zones\Europe\Kaliningrad
+         558 \Resources\NSTimeZones\zones\Europe\Kiev
+         735 \Resources\NSTimeZones\zones\Europe\Kirov
+         558 \Resources\NSTimeZones\zones\Europe\Kyiv
+        1463 \Resources\NSTimeZones\zones\Europe\Lisbon
+         478 \Resources\NSTimeZones\zones\Europe\Ljubljana
+        1599 \Resources\NSTimeZones\zones\Europe\London
+        1103 \Resources\NSTimeZones\zones\Europe\Luxembourg
+         897 \Resources\NSTimeZones\zones\Europe\Madrid
+         928 \Resources\NSTimeZones\zones\Europe\Malta
+         481 \Resources\NSTimeZones\zones\Europe\Mariehamn
+         808 \Resources\NSTimeZones\zones\Europe\Minsk
+        1105 \Resources\NSTimeZones\zones\Europe\Monaco
+         908 \Resources\NSTimeZones\zones\Europe\Moscow
+         597 \Resources\NSTimeZones\zones\Europe\Nicosia
+         705 \Resources\NSTimeZones\zones\Europe\Oslo
+        1105 \Resources\NSTimeZones\zones\Europe\Paris
+         478 \Resources\NSTimeZones\zones\Europe\Podgorica
+         723 \Resources\NSTimeZones\zones\Europe\Prague
+         694 \Resources\NSTimeZones\zones\Europe\Riga
+         947 \Resources\NSTimeZones\zones\Europe\Rome
+         732 \Resources\NSTimeZones\zones\Europe\Samara
+         947 \Resources\NSTimeZones\zones\Europe\San_Marino
+         478 \Resources\NSTimeZones\zones\Europe\Sarajevo
+         726 \Resources\NSTimeZones\zones\Europe\Saratov
+         865 \Resources\NSTimeZones\zones\Europe\Simferopol
+         478 \Resources\NSTimeZones\zones\Europe\Skopje
+         592 \Resources\NSTimeZones\zones\Europe\Sofia
+         705 \Resources\NSTimeZones\zones\Europe\Stockholm
+         675 \Resources\NSTimeZones\zones\Europe\Tallinn
+         604 \Resources\NSTimeZones\zones\Europe\Tirane
+        1207 \Resources\NSTimeZones\zones\Europe\Tiraspol
+         760 \Resources\NSTimeZones\zones\Europe\Ulyanovsk
+         558 \Resources\NSTimeZones\zones\Europe\Uzhgorod
+         497 \Resources\NSTimeZones\zones\Europe\Vaduz
+         947 \Resources\NSTimeZones\zones\Europe\Vatican
+         658 \Resources\NSTimeZones\zones\Europe\Vienna
+         676 \Resources\NSTimeZones\zones\Europe\Vilnius
+         753 \Resources\NSTimeZones\zones\Europe\Volgograd
+         923 \Resources\NSTimeZones\zones\Europe\Warsaw
+         478 \Resources\NSTimeZones\zones\Europe\Zagreb
+         558 \Resources\NSTimeZones\zones\Europe\Zaporozhye
+         497 \Resources\NSTimeZones\zones\Europe\Zurich
+         191 \Resources\NSTimeZones\zones\Indian\Antananarivo
+         152 \Resources\NSTimeZones\zones\Indian\Chagos
+         152 \Resources\NSTimeZones\zones\Indian\Christmas
+         187 \Resources\NSTimeZones\zones\Indian\Cocos
+         191 \Resources\NSTimeZones\zones\Indian\Comoro
+         152 \Resources\NSTimeZones\zones\Indian\Kerguelen
+         133 \Resources\NSTimeZones\zones\Indian\Mahe
+         152 \Resources\NSTimeZones\zones\Indian\Maldives
+         179 \Resources\NSTimeZones\zones\Indian\Mauritius
+         191 \Resources\NSTimeZones\zones\Indian\Mayotte
+         133 \Resources\NSTimeZones\zones\Indian\Reunion
+        1367 \Resources\NSTimeZones\zones\Mexico\BajaNorte
+         690 \Resources\NSTimeZones\zones\Mexico\BajaSur
+         773 \Resources\NSTimeZones\zones\Mexico\General
+         407 \Resources\NSTimeZones\zones\Pacific\Apia
+        1043 \Resources\NSTimeZones\zones\Pacific\Auckland
+         201 \Resources\NSTimeZones\zones\Pacific\Bougainville
+         808 \Resources\NSTimeZones\zones\Pacific\Chatham
+         154 \Resources\NSTimeZones\zones\Pacific\Chuuk
+        1174 \Resources\NSTimeZones\zones\Pacific\Easter
+         342 \Resources\NSTimeZones\zones\Pacific\Efate
+         172 \Resources\NSTimeZones\zones\Pacific\Enderbury
+         153 \Resources\NSTimeZones\zones\Pacific\Fakaofo
+         396 \Resources\NSTimeZones\zones\Pacific\Fiji
+         134 \Resources\NSTimeZones\zones\Pacific\Funafuti
+         175 \Resources\NSTimeZones\zones\Pacific\Galapagos
+         132 \Resources\NSTimeZones\zones\Pacific\Gambier
+         134 \Resources\NSTimeZones\zones\Pacific\Guadalcanal
+         350 \Resources\NSTimeZones\zones\Pacific\Guam
+         221 \Resources\NSTimeZones\zones\Pacific\Honolulu
+         221 \Resources\NSTimeZones\zones\Pacific\Johnston
+         172 \Resources\NSTimeZones\zones\Pacific\Kanton
+         174 \Resources\NSTimeZones\zones\Pacific\Kiritimati
+         242 \Resources\NSTimeZones\zones\Pacific\Kosrae
+         219 \Resources\NSTimeZones\zones\Pacific\Kwajalein
+         134 \Resources\NSTimeZones\zones\Pacific\Majuro
+         139 \Resources\NSTimeZones\zones\Pacific\Marquesas
+         146 \Resources\NSTimeZones\zones\Pacific\Midway
+         183 \Resources\NSTimeZones\zones\Pacific\Nauru
+         154 \Resources\NSTimeZones\zones\Pacific\Niue
+         237 \Resources\NSTimeZones\zones\Pacific\Norfolk
+         198 \Resources\NSTimeZones\zones\Pacific\Noumea
+         146 \Resources\NSTimeZones\zones\Pacific\Pago_Pago
+         148 \Resources\NSTimeZones\zones\Pacific\Palau
+         153 \Resources\NSTimeZones\zones\Pacific\Pitcairn
+         134 \Resources\NSTimeZones\zones\Pacific\Pohnpei
+         134 \Resources\NSTimeZones\zones\Pacific\Ponape
+         154 \Resources\NSTimeZones\zones\Pacific\Port_Moresby
+         406 \Resources\NSTimeZones\zones\Pacific\Rarotonga
+         350 \Resources\NSTimeZones\zones\Pacific\Saipan
+         146 \Resources\NSTimeZones\zones\Pacific\Samoa
+         133 \Resources\NSTimeZones\zones\Pacific\Tahiti
+         134 \Resources\NSTimeZones\zones\Pacific\Tarawa
+         237 \Resources\NSTimeZones\zones\Pacific\Tongatapu
+         154 \Resources\NSTimeZones\zones\Pacific\Truk
+         134 \Resources\NSTimeZones\zones\Pacific\Wake
+         134 \Resources\NSTimeZones\zones\Pacific\Wallis
+         154 \Resources\NSTimeZones\zones\Pacific\Yap
+       <dir> \Resources\NSTimeZones\zones\root\etc
+         113 \Resources\NSTimeZones\zones\root\etc\localtime
+         977 \Resources\NSTimeZones\zones\US\Alaska
+         969 \Resources\NSTimeZones\zones\US\Aleutian
+         240 \Resources\NSTimeZones\zones\US\Arizona
+        1754 \Resources\NSTimeZones\zones\US\Central
+         531 \Resources\NSTimeZones\zones\US\East-Indiana
+        1744 \Resources\NSTimeZones\zones\US\Eastern
+         221 \Resources\NSTimeZones\zones\US\Hawaii
+        1016 \Resources\NSTimeZones\zones\US\Indiana-Starke
+         899 \Resources\NSTimeZones\zones\US\Michigan
+        1042 \Resources\NSTimeZones\zones\US\Mountain
+        1294 \Resources\NSTimeZones\zones\US\Pacific
+         146 \Resources\NSTimeZones\zones\US\Samoa
+      291963 \Resources\sampler-pack-essentials\Air Horn.flac
+       91904 \Resources\sampler-pack-essentials\Chord 1.flac
+      116102 \Resources\sampler-pack-essentials\Chord 2.flac
+       66932 \Resources\sampler-pack-essentials\Cymbal.flac
+      120517 \Resources\sampler-pack-essentials\DJ.flac
+        6678 \Resources\sampler-pack-essentials\Drum Hat.flac
+       79680 \Resources\sampler-pack-essentials\Drum Kick.flac
+       84848 \Resources\sampler-pack-essentials\Drum Snare.flac
+      187803 \Resources\sampler-pack-essentials\Echo Bleep.flac
+       48645 \Resources\sampler-pack-essentials\House Clap.flac
+       25411 \Resources\sampler-pack-essentials\House Kick.flac
+       45038 \Resources\sampler-pack-essentials\image.jpg
+      319550 \Resources\sampler-pack-essentials\Impact.flac
+        1221 \Resources\sampler-pack-essentials\index.json
+       54527 \Resources\sampler-pack-essentials\Radiobytes.flac
+      276344 \Resources\sampler-pack-essentials\Spaceship.flac
+       61248 \Resources\sampler-pack-essentials\Uhh.flac
+      201857 \Resources\sampler-pack-essentials\Vox 1.flac
+         496 \Resources\TurnadoPresets\Addverb.sbt
+         652 \Resources\TurnadoPresets\AutoDouble.sbt
+         636 \Resources\TurnadoPresets\AutoFreeze.sbt
+         644 \Resources\TurnadoPresets\AutoMat.sbt
+         668 \Resources\TurnadoPresets\BassGun.sbt
+         504 \Resources\TurnadoPresets\BeatfollowVerb.sbt
+         668 \Resources\TurnadoPresets\BitchLooper.sbt
+         668 \Resources\TurnadoPresets\BumbleBee.sbt
+         500 \Resources\TurnadoPresets\cavedrop.sbt
+         668 \Resources\TurnadoPresets\complexer.sbt
+         636 \Resources\TurnadoPresets\Decay.sbt
+         492 \Resources\TurnadoPresets\Dictator Voice.sbt
+         328 \Resources\TurnadoPresets\DoinkIt.sbt
+         476 \Resources\TurnadoPresets\DynaDrive.sbt
+         520 \Resources\TurnadoPresets\FilterMachine.sbt
+         484 \Resources\TurnadoPresets\GateLooper.sbt
+         648 \Resources\TurnadoPresets\gressor.sbt
+         504 \Resources\TurnadoPresets\HighPassX1.sbt
+         524 \Resources\TurnadoPresets\HinkNHonk.sbt
+         484 \Resources\TurnadoPresets\JaiJaiJaJa.sbt
+         520 \Resources\TurnadoPresets\JumpALotNoFadeOut.sbt
+         664 \Resources\TurnadoPresets\Listen Ring.sbt
+         496 \Resources\TurnadoPresets\Loopdown.sbt
+         512 \Resources\TurnadoPresets\LooperDefault.sbt
+         520 \Resources\TurnadoPresets\LooperDefaultMoreRange.sbt
+         504 \Resources\TurnadoPresets\LowPassX1.sbt
+         524 \Resources\TurnadoPresets\Octavius.sbt
+         528 \Resources\TurnadoPresets\Pitch DelayXX3.sbt
+         528 \Resources\TurnadoPresets\PitchDownUltraLowLat.sbt
+         496 \Resources\TurnadoPresets\PitchLooper.sbt
+         500 \Resources\TurnadoPresets\Pitchpass.sbt
+         528 \Resources\TurnadoPresets\PitchUpUltraLowLat.sbt
+         508 \Resources\TurnadoPresets\powercontrol.sbt
+         512 \Resources\TurnadoPresets\powercontrolX1.sbt
+         508 \Resources\TurnadoPresets\QuackQuack.sbt
+         668 \Resources\TurnadoPresets\Raumzeit.sbt
+         496 \Resources\TurnadoPresets\Reactor.sbt
+         668 \Resources\TurnadoPresets\Retrigga.sbt
+         496 \Resources\TurnadoPresets\Scratch.sbt
+         644 \Resources\TurnadoPresets\Siren.sbt
+         684 \Resources\TurnadoPresets\Slow Up.sbt
+         512 \Resources\TurnadoPresets\slowstopvariabelLinear.sbt
+         668 \Resources\TurnadoPresets\SnareGun.sbt
+         524 \Resources\TurnadoPresets\SpacedIllusion.sbt
+         512 \Resources\TurnadoPresets\Standarte.sbt
+         512 \Resources\TurnadoPresets\StutterDelay.sbt
+         504 \Resources\TurnadoPresets\Sylvester.sbt
+         668 \Resources\TurnadoPresets\Toleranz.sbt
+         500 \Resources\TurnadoPresets\Tonalizer.sbt
+         668 \Resources\TurnadoPresets\TripppleTrap.sbt
+         684 \Resources\TurnadoPresets\Turnaround.sbt
+         636 \Resources\TurnadoPresets\TurnItOff.sbt
+         680 \Resources\TurnadoPresets\UngUng.sbt
+         328 \Resources\TurnadoPresets\UpToHold.sbt
+         496 \Resources\TurnadoPresets\vowelLfo.sbt
+         508 \Resources\TurnadoPresets\WakeUp.sbt
+         488 \Resources\TurnadoPresets\Wobbelbass.sbt
+         492 \Resources\TurnadoPresets\WobbelPass.sbt
+      148599 \Resources\zh-Hans.lproj\Localizable.strings
+        8941 \Resources\zh-Hans.lproj\MidiConfiguration.strings
+      346738 \translations\qt_de.qm
+          33 \translations\qt_en.qm
+      234638 \translations\qt_es.qm
+      223497 \translations\qt_fr.qm
+      161133 \translations\qt_it.qm
+      182415 \translations\qt_ja.qm
+      216984 \translations\qt_zh_CN.qm

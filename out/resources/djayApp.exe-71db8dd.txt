@@ -1,0 +1,270 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import ARCore
+import ARCore.Controls as ARC
+import djay as DJ
+
+ARC.View {
+    id: view
+
+    function isARM() {
+        var platformInfo = Qt.platform.pluginInformation;
+        for (var key in platformInfo) {
+            if (platformInfo[key].toString().toLowerCase().includes("arm")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    Page {
+        background: SettingsPageBackground {}
+
+        anchors.fill: parent
+
+        header: SettingsNavigationBar {
+            title: DJ.Localizer.tr("Advanced")
+
+            leftBarItems: [
+                ARC.ToolButton {
+                    visible: view.StackView.index > 0
+                    text: FontIcon.arrowBack
+                    font.family: FontIcon.fontFamily
+                    font.pixelSize: FontIcon.fontPixelSize
+                    onClicked: view.StackView.view.pop()
+                }
+            ]
+        }
+
+        ARC.VerticalFlickable {
+            id: flickable
+
+            contentHeight: contentViewLayout.height + 24
+            anchors.fill: parent
+
+            ColumnLayout {
+                id: contentViewLayout
+
+                anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 24; rightMargin: 24 }
+                spacing: 0
+
+                SettingsSection {
+                    visible: Qt.platform.os === "windows" || Qt.platform.os === "osx"
+                    title: DJ.Localizer.tr("oscHeading")
+
+                    SettingsSwitchItem {
+                        text: DJ.Localizer.tr("oscEnable")
+                        detailsText: DJ.Localizer.tr("oscEnableDescription")
+                        checked: oscEnabled.boolValue
+                        proBadgeVisible: oscProBadgeVisible.boolValue
+
+                        onToggled: oscEnabled.boolValue = checked
+
+                        Layout.fillWidth: true
+                    }
+
+                    Label {
+                        visible: oscEnabled.boolValue
+                        text: DJ.Localizer.tr("oscIpAddress")
+
+                        Layout.fillWidth: true
+                    }
+
+                    SettingsTextField {
+                        visible: oscEnabled.boolValue
+                        text: oscSendIPAddress.stringValue
+                        onTextChanged: oscSendIPAddress.stringValue = text
+
+                        Layout.fillWidth: true
+                    }
+
+                    Label {
+                        visible: oscEnabled.boolValue
+                        text: DJ.Localizer.tr("oscPort")
+
+                        Layout.fillWidth: true
+                    }
+
+                    SettingsTextField {
+                        visible: oscEnabled.boolValue
+                        text: oscSendPort.stringValue
+                        onTextChanged: oscSendPort.stringValue = text
+
+                        Layout.fillWidth: true
+                    }
+
+                    Button {
+                        visible: oscEnabled.boolValue
+                        text: oscActionTitle.stringValue
+                        onClicked: oscViewModel.performSelector("performAction:", [null])
+                    }
+
+                    SettingsDescription {
+                        visible: oscEnabled.boolValue
+                        text: oscStatusText.stringValue
+                        color: oscIsError.boolValue ? "red" : DJ.DeckThemeManager.currentTheme.settingsSecondaryTextColor
+                    }
+                }
+
+                SettingsSection {
+                    visible: Qt.platform.os === "windows" || purchaseDebugOptionsEnabled.boolValue
+                    title: DJ.Localizer.tr("PerformanceHeading")
+
+                    SettingsControlItem {
+                        visible: Qt.platform.os === "windows"
+                        text: DJ.Localizer.tr("WaveformQuality")
+
+                        Layout.fillWidth: true
+
+                        SettingsComboBox {
+                            id: waveformQualityBox
+
+                            model: [
+                                {text: DJ.Localizer.tr("WaveformQualityHigh"), value: 0},
+                                {text: DJ.Localizer.tr("WaveformQualityMedium"), value: 1},
+                            ]
+                            textRole: "text"
+                            onActivated: waveformQuality.intValue = model[currentIndex].value
+
+                            function syncFromModel() {
+                                for (var i = 0; i < model.length; i++) {
+                                    if (waveformQuality.intValue === model[i].value) {
+                                        currentIndex = i
+                                        return
+                                    }
+                                }
+                            }
+
+                            Component.onCompleted: syncFromModel()
+
+                            Connections {
+                                target: waveformQuality
+                                function onValueChanged() { waveformQualityBox.syncFromModel() }
+                            }
+                        }
+                    }
+
+                    SettingsSwitchItem {
+                        visible: purchaseDebugOptionsEnabled.boolValue
+                        text: DJ.Localizer.tr("ShowFPS")
+                        checked: showFrameRate.boolValue
+
+                        onCheckedChanged: if (showFrameRate.boolValue != checked) showFrameRate.boolValue = checked
+
+                        Layout.fillWidth: true
+                    }
+
+                    Loader {
+                        active: purchaseDebugOptionsEnabled.boolValue && applicationController.isAudioDiagnosticsAvailable
+                        visible: active
+                        sourceComponent: AudioDiagnosticsSettings {}
+
+                        Layout.fillWidth: true
+                    }
+
+                    // Windows counterpart of the Mac Debug menu's hint: Debug builds have no dropout tooling.
+                    // Not in Store betas: they have the debug options (AdHoc) but are optimized already.
+                    SettingsDescription {
+                        visible: Qt.platform.os === "windows" && purchaseDebugOptionsEnabled.boolValue && applicationController.isDebugBuild && !applicationController.isAudioDiagnosticsAvailable
+                        text: DJ.Localizer.tr("AudioDropoutToolsNeedOptimizedBuildWindows")
+                    }
+                }
+
+                SettingsSection {
+                    visible: purchaseDebugOptionsEnabled.boolValue
+                    title: DJ.Localizer.tr("SegmentsHeading")
+
+                    SettingsSwitchItem {
+                        visible: purchaseDebugOptionsEnabled.boolValue
+                        text: DJ.Localizer.tr("DisableSegmentsProcessor")
+                        checked: segmentProcessorDisabled.boolValue
+
+                        onCheckedChanged: if (segmentProcessorDisabled.boolValue != checked) segmentProcessorDisabled.boolValue = checked
+
+                        Layout.fillWidth: true
+                    }
+                }
+
+                // spacer to match side margins
+                Item {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 10
+                }
+            }
+        }
+    }
+
+    ObjCObject {
+        className: "ARCLicenseManager"
+        singletonSelector: "sharedInstance"
+        bindings: [
+            ObjCObjectBinding {
+                id: purchaseDebugOptionsEnabled
+                keyPath: "purchaseDebugOptionsEnabled"
+            }
+        ]
+    }
+
+    ObjCObject {
+        id: defaults
+
+        className: "NSUserDefaults"
+        singletonSelector: "standardUserDefaults"
+
+        bindings: [
+            ObjCObjectBinding {
+                id: neuralMixComputeDevice
+                keyPath: "ARUnmixerComputeDevice"
+            },
+            ObjCObjectBinding {
+                id: oscSendIPAddress
+                keyPath: "OSCSendIPAddress"
+            },
+            ObjCObjectBinding {
+                id: oscSendPort
+                keyPath: "OSCSendPort"
+            },
+            ObjCObjectBinding {
+                id: segmentProcessorDisabled
+                keyPath: "DJSegmentProcessorDisabled"
+            },
+            ObjCObjectBinding {
+                id: showFrameRate
+                keyPath: "DJShowFrameRate"
+            },
+            ObjCObjectBinding {
+                id: waveformQuality
+                keyPath: "DJWaveformQuality"
+            }
+        ]
+    }
+
+    ObjCObject {
+        id: oscViewModel
+        className: "AROSCSettingsUIModel"
+        initSelector: "init"
+        bindings: [
+            ObjCObjectBinding {
+                id: oscEnabled
+                keyPath: "enabled"
+            },
+            ObjCObjectBinding {
+                id: oscActionTitle
+                keyPath: "actionButtonTitle"
+            },
+            ObjCObjectBinding {
+                id: oscStatusText
+                keyPath: "formattedStatusString"
+            },
+            ObjCObjectBinding {
+                id: oscIsError
+                keyPath: "isError"
+            },
+            ObjCObjectBinding {
+                id: oscProBadgeVisible
+                keyPath: "proBadgeVisible"
+            }
+        ]
+    }
+}
