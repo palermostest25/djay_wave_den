@@ -5,6 +5,7 @@
 
 #include <cstdarg>
 #include <cstdio>
+#pragma warning(disable : 4505)
 #include <share.h>
 #include <cstring>
 #include <string>
@@ -149,14 +150,14 @@ void dumpClass(const char *name, const char *filter) {
     }
 }
 
-void dumps(void *) {
+void dumpsUnused(void *) {
     dumpClass("TimeMarker", "");
     dumpClass("CMWMediaLibrary", "ediaObject");
     dumpClass("ALCMediaLibrary", "ediaObject");
     dumpClass("DJMediaObjectTrack", "");
 }
 
-void cues(void *) {
+void cuesUnused(void *) {
     Id t = g_turntable[1];
     for (long long pad = 1; pad <= 3; ++pad) {
         Id cue = send<Id>(t, "cuePointForPad:", pad);
@@ -168,58 +169,88 @@ void cues(void *) {
     say("beatsArray count %llu", send<unsigned long long>(beats, "count"));
 }
 
-void press(Id m, const char *sel) {
-    send<void>(m, sel, 1);
-    Sleep(120);
-    send<void>(m, sel, 0);
+void pads(const char *label, Id t) {
+    char line[200];
+    int n = 0;
+    for (long long pad = 1; pad <= 4; ++pad) {
+        Id cue = send<Id>(t, "cuePointForPad:", pad);
+        n += std::snprintf(line + n, sizeof line - n, " pad%lld:%d@%.2f", pad, send<int>(t, "cuePointPadIsSet:", pad), cue ? double(send<float>(cue, "startTime")) : -1.0);
+    }
+    say("%s:%s | playing %d time %.2f loop %d [%.2f..%.2f] sync %d master %d", label, line, send<int>(t, "isPlaying"), double(send<float>(t, "currentAudioTime")),
+        send<int>(t, "looping"), double(send<float>(t, "loopStart")), double(send<float>(t, "loopEnd")), send<int>(t, "syncMode"), send<int>(t, "isSyncMaster"));
 }
 
-// The button actions, where djay calls them (its main thread).
-void buttons(void *) {
+// One action, as a key goes down and as it comes up, looking after each.
+void action(const char *sel) {
     Id t = g_turntable[1], m = g_midi[1];
-    say("buttons run on thread %lu (main thread %lu)", GetCurrentThreadId(), g_mainThread);
-    state("start", t);
-    press(m, "setPlayPause:"); Sleep(700); state("after PLAY/PAUSE (main)", t);
-    press(m, "setPlayPause:"); Sleep(700); state("after PLAY/PAUSE again (main)", t);
-    press(m, "setCueOrJumpIfAlreadySet1:"); Sleep(700); state("after HOT CUE 1 (main)", t);
-    press(m, "setStartPoint:"); Sleep(700); state("after START POINT (main)", t);
-    press(m, "setAutoLoopOnOff:"); Sleep(1200); state("after AUTO LOOP (main)", t);
-    press(m, "setAutoLoopOnOff:"); Sleep(700); state("after AUTO LOOP off (main)", t);
-    press(m, "setBpmSync:"); Sleep(700); state("after SYNC (main)", t);
-    press(m, "setSkipForward8Beats:"); Sleep(700); state("after SKIP 8 BEATS (main)", t);
+    say("-- %s: responds %d", sel, can(m, sel));
+    if (!can(m, sel)) return;
+    pads("   before", t);
+    send<void>(m, sel, 1);
+    Sleep(400);
+    pads("   key down", t);
+    send<void>(m, sel, 0);
+    Sleep(600);
+    pads("   key up", t);
+}
+
+void buttons(void *) {
+    say("on thread %lu (main thread %lu)", GetCurrentThreadId(), g_mainThread);
+    action("setPlayPause:");
+    action("setPlayPause:");
+    action("setCueOrJumpIfAlreadySet1:");
+    action("setCueOrJumpIfAlreadySet2:");
+    action("setCuePoint:keyDownValue:");
+    action("setStartPoint:");
+    action("setAutoLoopOnOff:");
+    action("setAutoLoopOnOff:");
+    action("setBpmSync:");
+    action("setReloop:");
+}
+
+void buttonsViaTurntable(void *) {
+    // The real model's own button-state properties, which djay's UI sets.
+    Id t = g_turntable[1];
+    say("-- Turntable button-state properties on thread %lu", GetCurrentThreadId());
+    for (const char *sel : {"setIsPlayingButtonPressed:", "setLoopInOrMoveInPointButtonState:", "setLoopOutOrMoveOutPointButtonState:", "setIsGatedCueEnabled:"})
+        say("   Turntable responds %s: %d", sel, can(t, sel));
+    pads("   before", t);
+    send<void>(t, "setIsPlayingButtonPressed:", 1);
+    Sleep(400);
+    pads("   play button down", t);
+    send<void>(t, "setIsPlayingButtonPressed:", 0);
+    Sleep(600);
+    pads("   play button up", t);
 }
 
 void library(void *) {
     Id lib = send<Id>(cls("ALCMediaLibrary"), "sharedLibrary");
     say("library %p (%s) on thread %lu", lib, nameOf(lib), GetCurrentThreadId());
-    const char *uris[] = {"file:///C:%5CUsers%5Crunneradmin%5CMusic%5CWave%20Probe%20128.wav", "file:///C:%5CUsers%5Crunneradmin%5CMusic%5CWave%20Probe%20124.wav"};
+    const char *uris[] = {"file:///C:%5CUsers%5Crunneradmin%5CMusic%5CWave%20Probe%20128.wav", "file:///C:/Users/runneradmin/Music/Wave%20Probe%20128.wav"};
     for (const char *u : uris) {
-        Id media = send<Id>(lib, "mediaObjectForURI:", str(u));
-        say("mediaObjectForURI(string %s) -> %p (%s)", u, media, nameOf(media));
-        if (media) {
-            say("    title '%s' artist '%s' class %s", can(media, "title") ? utf8(send<Id>(media, "title")) : "?", can(media, "artist") ? utf8(send<Id>(media, "artist")) : "?", nameOf(media));
-            Id t = g_turntable[2];
-            Id loader = send<Id>(cls("ARSongLoader"), "sharedInstance");
-            say("    loadMediaObject -> %d", send<int>(loader, "loadMediaObject:onTurntable:showingErrors:", media, t, 1));
-            for (int i = 0; i < 30; ++i) { Sleep(500); if (!send<int>(t, "loading") && send<float>(t, "songDuration") > 1) break; }
-            Id track = send<Id>(t, "songTrack");
-            say("    deck 3 now: %s name '%s' artist '%s' dur %.2f", nameOf(track), track ? utf8(send<Id>(track, "name")) : "", track ? utf8(send<Id>(track, "artist")) : "",
-                double(send<float>(t, "songDuration")));
-            break;
-        }
+        Id url = send<Id>(cls("NSURL"), "URLWithString:", str(u));
+        Id media = send<Id>(lib, "mediaObjectForURI:", url);
+        say("mediaObjectForURI(NSURL %s) -> %p (%s)", u, media, nameOf(media));
+        if (!media) { media = send<Id>(lib, "cachedMediaObjectForURI:", url); say("cachedMediaObjectForURI -> %p (%s)", media, nameOf(media)); }
+        if (!media) continue;
+        for (const char *p : {"title", "artist", "name", "titleID", "duration", "BPM", "persistentID", "nativeID"})
+            if (can(media, p)) say("    media %s", p);
+        Id track = send<Id>(send<Id>(cls("DJMediaObjectTrack"), "alloc"), "initWithMediaObject:", media);
+        say("    DJMediaObjectTrack %p name '%s' artist '%s'", track, utf8(send<Id>(track, "name")), utf8(send<Id>(track, "artist")));
+        Id t = g_turntable[2];
+        Id loader = send<Id>(cls("ARSongLoader"), "sharedInstance");
+        say("    loadTrack -> %d", send<int>(loader, "loadTrack:onTurntable:undoable:userInfo:", track, t, 0, static_cast<Id>(nullptr)));
+        break;
     }
 }
 
-void tryFileTrack(void *) {
-    // The other way: a track from a file, with the library asked to describe it afterwards.
-    Id t = g_turntable[3];
-    Id url = send<Id>(cls("NSURL"), "fileURLWithPath:", str("C:\\Users\\runneradmin\\Music\\Wave Probe 128.wav"));
-    Id track = send<Id>(send<Id>(cls("ARFileTrack"), "alloc"), "initWithURL:", url);
-    Id loader = send<Id>(cls("ARSongLoader"), "sharedInstance");
-    say("ARFileTrack load (main thread) -> %d", send<int>(loader, "loadTrack:onTurntable:undoable:userInfo:", track, t, 0, static_cast<Id>(nullptr)));
-    for (int i = 0; i < 30; ++i) { Sleep(500); if (!send<int>(t, "loading") && send<float>(t, "songDuration") > 1) break; }
-    Id st = send<Id>(t, "songTrack");
-    say("    deck 4 now: %s name '%s' artist '%s' dur %.2f", nameOf(st), st ? utf8(send<Id>(st, "name")) : "", st ? utf8(send<Id>(st, "artist")) : "", double(send<float>(t, "songDuration")));
+void libraryResult(void *) {
+    Id t = g_turntable[2];
+    Id track = send<Id>(t, "songTrack");
+    say("deck 3 now: %s name '%s' artist '%s' dur %.2f loading %d", nameOf(track), track ? utf8(send<Id>(track, "name")) : "", track ? utf8(send<Id>(track, "artist")) : "",
+        double(send<float>(t, "songDuration")), send<int>(t, "loading"));
+    Id data = track ? send<Id>(track, "mediaObjectAnalysisData") : nullptr;
+    say("    analysis data %p (%s)", data, nameOf(data));
 }
 
 DWORD WINAPI worker(void *) {
@@ -247,19 +278,16 @@ DWORD WINAPI worker(void *) {
         g_oldProc = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(g_main, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(subclass)));
         say("main window %p thread %lu subclassed (old proc %p, error %lu)", static_cast<void *>(g_main), g_mainThread, reinterpret_cast<void *>(g_oldProc), GetLastError());
     }
-    guarded("dumps", dumps, nullptr);
-    guarded("cues", cues, nullptr);
     say("PLAYING-NOW");
-    say("-- buttons from the worker thread");
+    say("== button actions from the worker thread");
     guarded("buttons (worker)", buttons, nullptr);
-    say("-- buttons on the main thread");
-    say("posted: %d", onMain(buttons));
-    say("-- the media library on the main thread");
-    say("posted: %d", onMain(library));
-    say("-- the media library on the worker thread");
-    guarded("library (worker)", library, nullptr);
-    say("-- a file track on the main thread");
-    say("posted: %d", onMain(tryFileTrack));
+    say("== button actions on the main thread");
+    onMain(buttons);
+    guarded("turntable buttons (worker)", buttonsViaTurntable, nullptr);
+    say("== the media library on the main thread (not waiting there)");
+    onMain(library);
+    Sleep(8000);
+    guarded("library result", libraryResult, nullptr);
     Sleep(2000);
     say("done");
     std::fclose(g_log);
