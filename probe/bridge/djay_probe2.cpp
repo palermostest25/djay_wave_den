@@ -40,20 +40,54 @@ const char *nameOf(Id o) { return o && g_objectGetClass && g_className ? g_class
 Id g_turntable[4] = {};
 Id g_midi[4] = {};
 
-void objects(void *) {
+bool can(Id o, const char *sel) { return o && send<int>(o, "respondsToSelector:", g_selRegister(sel)); }
+
+bool guarded(const char *what, void (*fn)(void *), void *ctx);
+
+void audioObjects(void *) {
     Id controller = send<Id>(cls("ARAudioController"), "sharedInstance");
     const char *getters[4] = {"turntable1", "turntable2", "turntable3", "turntable4"};
     for (int i = 0; i < 4; ++i) {
         Id audio = send<Id>(controller, getters[i]);
         g_turntable[i] = audio ? send<Id>(audio, "turntable") : nullptr;
+        say("deck %d: Turntable %p (%s)", i + 1, g_turntable[i], nameOf(g_turntable[i]));
     }
-    Id model = send<Id>(cls("ARMidiModelComponent"), "applicationMidiModel");
-    say("applicationMidiModel %p (%s)", model, nameOf(model));
+}
+
+Id g_model = nullptr;
+
+void midiViaBinder(void *) {
+    Id binder = send<Id>(cls("ARMidiModelBinder"), "defaultBinder");
+    say("defaultBinder %p (%s) responds midiModel: %d", binder, nameOf(binder), can(binder, "midiModel"));
+    g_model = can(binder, "midiModel") ? send<Id>(binder, "midiModel") : nullptr;
+    say("binder.midiModel %p (%s)", g_model, nameOf(g_model));
+}
+
+void midiViaApplication(void *) {
+    Id c = cls("ARMidiModelComponent");
+    say("applicationMidiModel: class responds %d", can(c, "applicationMidiModel"));
+    if (can(c, "applicationMidiModel")) {
+        g_model = send<Id>(c, "applicationMidiModel");
+        say("applicationMidiModel %p (%s)", g_model, nameOf(g_model));
+    }
+}
+
+void midiTurntables(void *) {
+    const char *getters[4] = {"turntable1", "turntable2", "turntable3", "turntable4"};
     for (int i = 0; i < 4; ++i) {
-        g_midi[i] = model ? send<Id>(model, getters[i]) : nullptr;
-        say("deck %d: turntable %p (%s) midiTurntable %p (%s) its turntable %p", i + 1, g_turntable[i], nameOf(g_turntable[i]), g_midi[i], nameOf(g_midi[i]),
-            g_midi[i] ? send<Id>(g_midi[i], "turntable") : nullptr);
+        say("model responds %s: %d", getters[i], can(g_model, getters[i]));
+        g_midi[i] = can(g_model, getters[i]) ? send<Id>(g_model, getters[i]) : nullptr;
+        say("deck %d: ARMidiTurntable %p (%s) its Turntable %p (same %d)", i + 1, g_midi[i], nameOf(g_midi[i]),
+            can(g_midi[i], "turntable") ? send<Id>(g_midi[i], "turntable") : nullptr,
+            can(g_midi[i], "turntable") && send<Id>(g_midi[i], "turntable") == g_turntable[i]);
     }
+}
+
+void objects(void *) {
+    guarded("audioObjects", audioObjects, nullptr);
+    guarded("midiViaBinder", midiViaBinder, nullptr);
+    if (!g_model) guarded("midiViaApplication", midiViaApplication, nullptr);
+    if (g_model) guarded("midiTurntables", midiTurntables, nullptr);
 }
 
 void describe(const char *label, Id t) {
@@ -191,7 +225,8 @@ DWORD WINAPI worker(void *) {
     say("pid %lu msgSend %p getClass %p sel %p", GetCurrentProcessId(), g_msgSend, reinterpret_cast<void *>(g_getClass), reinterpret_cast<void *>(g_selRegister));
     if (!g_msgSend || !g_getClass || !g_selRegister) return 3;
     Sleep(3000);
-    if (!guarded("objects", objects, nullptr)) { say("done"); return 4; }
+    objects(nullptr);
+    if (!g_turntable[1]) { say("done"); return 4; }
     char path[MAX_PATH];
     GetEnvironmentVariableA("DJW_TRACK", path, MAX_PATH);
     guarded("analysis", analysis, nullptr);
