@@ -62,10 +62,6 @@ private:
     std::list<std::pair<QString, QImage>> covers_;
     std::map<int, QRectF> clocks_;                      // deck -> its big time readout
     std::map<int, std::pair<QRectF, double>> overviewsAt_;  // deck -> (overview, track length)
-    enum class Action { Play, Cue, Sync, Loop, HotCue };
-    struct Control { QRectF box; int deck; Action action; int arg; };
-    std::vector<Control> controls_;                     // the touch buttons drawn this frame
-    void press(const Control &control);
     std::optional<int> previewing_;
     bool needsFrames_ = false;
 };

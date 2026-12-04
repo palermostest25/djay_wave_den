@@ -82,7 +82,6 @@ private slots:
         QCOMPARE(o.songBpm, 124.0);
         QVERIFY(o.playing);
         QCOMPARE(o.time, 12.5);
-        QVERIFY(session.syncOn(1));
         QCOMPARE(session.bridgePath(1), QString("C:\\x\\Wave Probe 124.wav"));
         QVERIFY(session.connected());
         // emptied deck

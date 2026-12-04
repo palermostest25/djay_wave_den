@@ -261,7 +261,6 @@ void Session::bridgeState(const QJsonArray &decks) {
             }
             prev.name = name; prev.artist = artist; prev.path = path; prev.duration = duration; prev.loaded = loaded;
         }
-        sync_[size_t(n - 1)] = o.value(QStringLiteral("sync")).toInt() > 0;
         if (!loaded) continue;
         add(n, QStringLiteral("playback/playing"), o.value(QStringLiteral("playing")).toBool() ? 1.0 : 0.0);
         if (bpm > 0) add(n, QStringLiteral("playback/bpm"), bpm);
@@ -276,13 +275,6 @@ void Session::bridgeState(const QJsonArray &decks) {
     if (!out.empty()) receive(osc::bundle(out), now());
 }
 
-void Session::setPlaying(int deck, bool on) { if (bridge_) bridge_->send(QStringLiteral("%1 %2").arg(on ? "play" : "pause").arg(deck + 1)); }
-void Session::seek(int deck, double seconds) { if (bridge_) bridge_->send(QStringLiteral("seek %1 %2").arg(deck + 1).arg(qMax(0.0, seconds), 0, 'f', 3)); }
-void Session::setSync(int deck, bool on) { if (bridge_) bridge_->send(QStringLiteral("sync %1 %2").arg(deck + 1).arg(on ? 1 : 0)); }
-void Session::setLoop(int deck, double from, double to) {
-    if (bridge_ && to > from) bridge_->send(QStringLiteral("loop %1 %2 %3").arg(deck + 1).arg(from, 0, 'f', 3).arg(to, 0, 'f', 3));
-}
-void Session::clearLoop(int deck) { if (bridge_) bridge_->send(QStringLiteral("loopoff %1").arg(deck + 1)); }
 
 void Session::receive(const QByteArray &packet, double when) {
     const bool wasConnected = osc_.lastPacket >= 0 && when - osc_.lastPacket < kQuiet;
