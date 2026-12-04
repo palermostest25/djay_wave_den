@@ -39,12 +39,14 @@ static std::string latest() {
     return l;
 }
 
+// A deck with a song starts with its cues, an empty one with its number: both have "n":N, followed by "at" or "loaded".
 static std::string deckOf(const std::string &line, int n) {
-    std::string key = "{\"n\":" + std::to_string(n) + ",";
-    size_t a = line.find(key);
+    const std::string number = "\"n\":" + std::to_string(n) + ",";
+    size_t a = line.find(number + "\"at\":");
+    if (a == std::string::npos) a = line.find(number + "\"loaded\":");
     if (a == std::string::npos) return "(no deck)";
-    size_t b = line.find("{\"n\":", a + 1);
-    return line.substr(a, b == std::string::npos ? std::string::npos : b - a);
+    size_t b = line.find('}', a);
+    return "{" + line.substr(a, b == std::string::npos ? std::string::npos : b - a + 1);
 }
 
 static void send(const char *text) {

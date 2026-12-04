@@ -235,6 +235,12 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
         if (session_->loadTrack(t, deck)) reclaimUntil_ = now() + 4;  // djay comes forward to load it: Wave takes the screen back
     });
     connect(session_, &Session::loadStatus, browser_, &BrowserPage::showLoadStatus);
+    connect(session_, &Session::loaded, this, [this](int deck) {   // the track is on its deck: back to the waveforms
+        qCInfo(lcWindow) << "Loaded on deck" << deck + 1 << (pages_->currentWidget() == browser_ ? ": closing the browser" : "");
+        if (pages_->currentWidget() != browser_) return;
+        browser_->hideKeyboard();
+        toggleBrowser();
+    });
     connect(browser_, &BrowserPage::tracksRead, session_, &Session::setKnownTracks);
     connect(session_, &Session::notice, this, [this](const QString &message) { showBanner(message, "warn", {}, {}, 8000, "notice"); });
     connect(session_, &Session::trackLoaded, this, [this] { syncLoadTargets(); });
@@ -511,6 +517,7 @@ void MainWindow::showDjay() {
     }
     syncNav();
     showBackButton(true);
+    grabController();
     qCInfo(lcWindow) << "djay shown";
 }
 
@@ -536,6 +543,7 @@ void MainWindow::showBackButton(bool on) {
             showBackButton(false);
             comeBack();
             syncNav();
+            grabController();
         });
     }
     backButton_->setGeometry(QRect(djayButton_->mapToGlobal(QPoint(0, 0)), djayButton_->size()));
@@ -557,6 +565,8 @@ void MainWindow::comeBack() {
 void MainWindow::useController(midi::Listener *listener) {
     midi_ = listener;
     connect(midi_, &midi::Listener::controller, this, &MainWindow::onController, Qt::QueuedConnection);
+    connect(session_, &Session::controlsViaDjay, midi_, &midi::Listener::setViaDjay);
+    connect(session_, &Session::controllerEvents, midi_, &midi::Listener::fromDjay);
     connect(midi_, &midi::Listener::heard, this, [this](int status, int data1, int value) {
         if (!learning_) return;
         const midi::Kind kind = *learning_;
@@ -624,6 +634,8 @@ void MainWindow::onController(midi::Kind kind, int value, int deck) {
         controllerSeen_ = true;
         qCInfo(lcWindow) << "The browse controls are read from the controller";
     }
+    if (kind != midi::Kind::Browse)
+        qCInfo(lcWindow) << "Controller:" << midi::kindName(kind) << (deck < 0 ? QString() : QStringLiteral("deck %1").arg(deck + 1));
     if (kind == midi::Kind::View) {
         browse(true);
         return;
@@ -634,7 +646,8 @@ void MainWindow::onController(midi::Kind kind, int value, int deck) {
         return;
     }
     if (kind == midi::Kind::Browse) {
-        browser_->step(value);
+        const int row = browser_->step(value);
+        qCInfo(lcWindow) << "Controller: browse" << value << "-> row" << row << (browser_->selectedTrack() ? browser_->selectedTrack()->title : QString());
     } else if (kind == midi::Kind::Press) {
         if (browser_->showsList()) browser_->enter();
         else browser_->loadHighlighted(deck);
@@ -656,7 +669,8 @@ void MainWindow::syncLoadTargets() {
 QString MainWindow::controllerSummary() const {
     if (!midi_) return QStringLiteral("Wave can't read the controller here.");
     const QString status = midi_->status();
-    const QStringList inputs = midi_->inputs(), mapped = midi_->controllers();
+    const bool viaDjay = midi_->viaDjay();
+    const QStringList inputs = viaDjay ? QStringList() : midi_->inputs(), mapped = viaDjay ? QStringList() : midi_->controllers();
     QStringList parts;
     if (!inputs.isEmpty()) parts << QStringLiteral("MIDI inputs: %1.").arg(inputs.join(", "));
     if (!mapped.isEmpty()) parts << QStringLiteral("Rekordbox's map for %1.").arg(mapped.join(", "));
@@ -668,8 +682,15 @@ QString MainWindow::controllerSummary() const {
 
 // --- djay --------------------------------------------------------------------------------------------------
 
+void MainWindow::grabController() {
+    // The browse knob and LOAD are Wave's while it is in front; with djay shown, or Wave away, they are djay's again.
+    if (!midi_) return;
+    session_->grabController(djayShown_ || isMinimized() || !isVisible() ? 0 : midi_->wantsEveryMessage() ? 2 : 1);
+}
+
 void MainWindow::watch() {
     if (session_->demo()) return;
+    grabController();
     const double t = now();
     // Back in front after djay took the screen to load a track.
     if (t < reclaimUntil_ && !isActiveWindow() && !djayShown_) comeBack();

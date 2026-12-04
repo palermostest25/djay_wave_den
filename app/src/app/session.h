@@ -114,6 +114,8 @@ public:
     // The bridge inside djay (Windows): live decks from djay itself. The controller plays djay; Wave only shows it and loads tracks.
     host::Bridge *bridge() const { return bridge_; }
     bool bridgeConnected() const { return bridge_ && bridge_->connected(); }
+    // The controller's browser controls: 1 to Wave (it is in front), 2 with every knob (learning), 0 to djay.
+    void grabController(int level);
     void bridgeState(const QJsonArray &decks);
     const SongStructure &structure(int deck) const { return structure_[size_t(deck)]; }
     void bridgeAnalysis(const QJsonObject &analysis);
@@ -143,6 +145,9 @@ signals:
     void loadStatus(const QString &message);
     void notice(const QString &message);
     void trackLoaded(int deck);    // a deck got a new song from djay
+    void loaded(int deck);         // the track Wave asked djay for is on a deck
+    void controlsViaDjay(bool on);                       // the bridge passes the controller on (Windows)
+    void controllerEvents(const QJsonArray &events);
 
 private:
     void receive(const QByteArray &packet, double when);
@@ -172,6 +177,8 @@ private:
     std::array<QImage, 4> captured_;
     QString captureProblem_;
     host::Bridge *bridge_ = nullptr;
+    int grab_ = 0, grabSent_ = -1;   // grabController's, and what the bridge was last told
+    bool controls_ = false;          // the connected bridge can grab
     std::array<QString, 4> pathHint_;
     std::map<QString, std::pair<QString, QString>> knownFiles_;  // lower-case path -> title, artist
     std::array<SongStructure, 4> structure_;

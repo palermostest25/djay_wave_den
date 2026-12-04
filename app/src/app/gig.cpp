@@ -66,6 +66,16 @@ void handler(QtMsgType type, const QMessageLogContext &context, const QString &m
 }
 
 #ifdef Q_OS_WIN
+// "Qt6Gui.dll+1119c8": a crash address that still means something on another computer.
+QString codeAt(const void *address) {
+    HMODULE module = nullptr;
+    wchar_t path[MAX_PATH] = {};
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            static_cast<LPCWSTR>(address), &module) || !GetModuleFileNameW(module, path, MAX_PATH))
+        return QString::number(quintptr(address), 16);
+    return QFileInfo(QString::fromWCharArray(path)).fileName() + '+' + QString::number(quintptr(address) - quintptr(module), 16);
+}
+
 LONG WINAPI crashed(EXCEPTION_POINTERS *info) {
     // The last words of a crash, where the DJ's bug report will find them.
     QFile crash(QDir(QFileInfo(logPath).absolutePath()).filePath("crash.log"));
@@ -75,6 +85,12 @@ LONG WINAPI crashed(EXCEPTION_POINTERS *info) {
                         .arg(info->ExceptionRecord->ExceptionCode, 8, 16, QChar('0'))
                         .arg(quintptr(info->ExceptionRecord->ExceptionAddress), 16, 16, QChar('0'))
                         .toUtf8());
+        crash.write(("  in " + codeAt(info->ExceptionRecord->ExceptionAddress) + "\n").toUtf8());
+        void *frames[48];
+        const USHORT n = CaptureStackBackTrace(0, 48, frames, nullptr);
+        QStringList chain;
+        for (USHORT i = 0; i < n; ++i) chain << codeAt(frames[i]);
+        crash.write(("  called from " + chain.join(' ') + "\n").toUtf8());
     }
     return EXCEPTION_CONTINUE_SEARCH;
 }

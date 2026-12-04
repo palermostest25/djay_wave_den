@@ -173,6 +173,7 @@ void Bridge::readLoop() {
     }
     commandPipe_ = cmd == INVALID_HANDLE_VALUE ? nullptr : cmd;
     keyFormat_ = -1;
+    controlsSaid_ = false;
     QMetaObject::invokeMethod(this, [this] { setConnected(true, {}); }, Qt::QueuedConnection);
     QByteArray buffer;
     char chunk[16384];
@@ -184,6 +185,15 @@ void Bridge::readLoop() {
         while ((nl = buffer.indexOf('\n')) >= 0) {
             const QJsonObject o = QJsonDocument::fromJson(buffer.left(nl)).object();
             buffer.remove(0, nl + 1);
+            if (o.contains(QStringLiteral("ctl"))) {   // the controller: at once, ahead of the decks
+                const QJsonArray events = o.value(QStringLiteral("ctl")).toArray();
+                QMetaObject::invokeMethod(this, [this, events] { emit controls(events); }, Qt::QueuedConnection);
+                continue;
+            }
+            if (!controlsSaid_ && o.value(QStringLiteral("controls")).toInt() == 1) {
+                controlsSaid_ = true;
+                QMetaObject::invokeMethod(this, [this] { emit controlsReady(); }, Qt::QueuedConnection);
+            }
             if (const int format = o.value(QStringLiteral("keyFormat")).toInt(-1); format >= 0 && format != keyFormat_) {
                 keyFormat_ = format;
                 QMetaObject::invokeMethod(this, [this, format] { emit keyFormat(format); }, Qt::QueuedConnection);

@@ -9,6 +9,7 @@
 #include <QPixmap>
 #include <QWidget>
 
+#include <array>
 #include <list>
 #include <map>
 
@@ -47,7 +48,7 @@ private:
     void drawPanel(QPainter &p, int idx, const QRectF &r);
     bool previewAt(const QPointF &at, std::optional<int> deck = std::nullopt);
     const QPixmap &scaledTile(const DeckView &deck, int tile, int reduction, int width, int height);
-    const QPixmap &overview(const DeckView &deck, const QSize &size);
+    const QPixmap &overview(int idx, const DeckView &deck, const QSize &size);
     QImage cover(const QString &path);
     Palette palette() const;
     Levels levels() const;
@@ -58,7 +59,8 @@ private:
     std::list<std::pair<Scaled, QPixmap>> scaled_;     // most recent at the front
     struct Ahead { std::shared_ptr<const Analysis> analysis; int tile, reduction; };
     std::vector<Ahead> upcoming_;
-    std::map<uint64_t, std::pair<QSize, QPixmap>> overviews_;
+    struct Overview { uint64_t generation = 0; QSize size; QPixmap pixmap; };
+    std::array<Overview, 4> overviews_;                // one per deck: nothing to throw out while it is drawn
     std::list<std::pair<QString, QImage>> covers_;
     std::map<int, QRectF> clocks_;                      // deck -> its big time readout
     std::map<int, std::pair<QRectF, double>> overviewsAt_;  // deck -> (overview, track length)

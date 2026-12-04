@@ -329,8 +329,8 @@ void SettingsPage::build() {
            QStringLiteral("Double tap lets a finger scroll the list and pick without opening anything by accident."));
     p->card(QStringLiteral("Controller"));
     p->row(QStringLiteral("Teach Wave your controller"), nullptr,
-           QStringLiteral("Tap a control's button below, then turn or press it on the controller. Wave hears the controller only where "
-                          "Windows shares it with djay (Windows MIDI Services); Rekordbox's own maps are used too if Rekordbox is installed."));
+           QStringLiteral("Only needed if a control doesn't work by itself. Tap its button below, then turn or press it on the "
+                          "controller. Wave hears the controller through djay."));
     learn_ = p->row(QStringLiteral("Learn"), buttons({action(QStringLiteral("KNOB"), [this] { window_->learn(midi::Kind::Browse); }),
                                                     action(QStringLiteral("PUSH"), [this] { window_->learn(midi::Kind::Press); }),
                                                     action(QStringLiteral("BACK"), [this] { window_->learn(midi::Kind::Back); }),

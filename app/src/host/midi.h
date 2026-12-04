@@ -2,8 +2,10 @@
 // zoom (SHIFT + BROWSE) and the sampler volume knob as a zoom. Decoded with Rekordbox's own MIDI maps where Rekordbox
 // is installed too, and with what the DJ taught Wave in Settings (MIDI learn). Nothing is ever sent to the controller.
 //
-// djay holds the controller. Wave opens it too only where Windows shares a controller between apps (Windows MIDI
-// Services, on current Windows 11), never taking it from djay. On macOS CoreMIDI always shares it.
+// djay holds the controller. On Windows Wave's bridge inside djay passes the browser controls on (fromDjay): djay's own
+// map for the controller says what is what, and nothing needs sharing or Rekordbox. Without the bridge Wave opens the
+// controller too, only where Windows shares one between apps (Windows MIDI Services), never taking it from djay. On
+// macOS CoreMIDI always shares it.
 #pragma once
 
 #include <QJsonArray>
@@ -51,6 +53,14 @@ public:
     QString status() const;
     void setLearned(const QJsonArray &learned);
     void setLearning(bool on) { learning_ = on; }  // every message reported (heard), none acted on
+    // The bridge reads the controller through djay: Wave doesn't open it itself then (it would hear everything twice).
+    void setViaDjay(bool on) { viaDjay_ = on; }
+    bool viaDjay() const { return viaDjay_; }
+    // The bridge's events: djay's library actions {"a":name,"v":value,"s":status,"d":data1} and raw messages
+    // {"dev":name,"m":hex}. A message Wave has its own job for (taught, or a DDJ's push and BACK) is read raw, and what
+    // djay does with the same control is left out.
+    void fromDjay(const QJsonArray &events);
+    bool wantsEveryMessage() const;   // learning, or taught a knob the bridge only passes on when asked
     void setForce(bool on) { force_ = on; }        // open the controller even where Windows doesn't share it
     // For trying controller buttons with no controller: raw MIDI sent to the local socket "djay_wave_virtual_midi" is
     // decoded with ``mapFile`` (a Rekordbox .midi.csv) as a controller's would be. Only on when asked for.
@@ -81,7 +91,8 @@ private:
     QStringList inputs_;
     QString status_;
     QThread *thread_ = nullptr;
-    std::atomic<bool> stop_{false}, learning_{false}, force_{false};
+    std::atomic<bool> stop_{false}, learning_{false}, force_{false}, viaDjay_{false};
+    std::set<std::pair<int, int>> claimed_;   // (status, data1) read raw from the bridge
 #ifdef Q_OS_MACOS
 public:
     void macPackets(const void *list, quintptr source);

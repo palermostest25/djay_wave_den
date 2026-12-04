@@ -48,6 +48,10 @@ were done there.
 
 ## State of the app
 
-**Read START_HERE.md: it is the current task and state.** `main` has v1.2.1 (released, never tested on a real PC):
-the bridge in djay, Wave's client for it, Rekordbox and USB in the browser, sections/tempo/key markers, the screen-copy
-waveform. The old note about `claude/mac-bookmarks` is obsolete: it is merged.
+**Read START_HERE.md for the task.** v1.3.1: the bridge in djay (decks, djay's own waveforms, loading, the controller's
+browse controls), Rekordbox and USB sticks in the browser, sections/tempo/key markers.
+
+- Everything the bridge does with djay's objects runs on djay's main thread (`onDjay` in `native/djay_bridge/bridge.cpp`).
+- The controller was only tested with a simulated Pioneer DDJ-FLX10 (djay's own packet processor fed bytes), not hardware.
+- `crash.log` in Wave's log folder names the module+offset and call chain of a crash.
+- Not looked at yet: Beatport in Wave's own browser.

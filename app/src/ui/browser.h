@@ -68,7 +68,7 @@ public:
 
 signals:
     void loadRequested(const wave::DjayTrack &track, int deck);
-    void tracksRead(const std::vector<wave::DjayTrack> &files);   // every track with a file and an artist
+    void tracksRead(const std::vector<wave::DjayTrack> &files);   // every track with a file and a name beyond the file's
 
 private:
     struct View {
@@ -87,13 +87,14 @@ private:
     void selectionChanged();
     void load(int deck);
     void syncDeckButtons();
+    void checkSticks();   // a stick plugged in, pulled or rewritten: the libraries are read again
     QString lockedBecause(int deck) const;
     void toggleKeyboard();
 
     std::shared_ptr<std::unique_ptr<DjayLibrary>> library_;
     std::shared_ptr<const LibrarySnapshot> snapshot_;
-    QThreadPool worker_;
-    bool reading_ = false, closed_ = false;
+    QThreadPool worker_, stickPool_;
+    bool reading_ = false, closed_ = false, checkingSticks_ = false;
     QString openOn_ = "double", keyboardMode_ = "wave", kind_ = "TRACK", title_ = "TRACKS", unavailable_;
     View view_{"tracks", {}};
     std::vector<std::pair<QString, View>> trail_;
@@ -118,6 +119,7 @@ private:
     std::vector<int> deckOrder_;
     std::set<int> playing_;
     QTimer *debounce_;
+    QTimer *sticks_;
 };
 
 }  // namespace wave
