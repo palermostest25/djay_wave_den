@@ -36,113 +36,128 @@ const char *utf8(Id s) { return s ? send<const char *>(s, "UTF8String") : "(nil)
 const char *nameOf(Id o) { return o && g_objectGetClass && g_className ? g_className(g_objectGetClass(o)) : "(nil)"; }
 
 Id g_turntable[4] = {};
-Id g_track = nullptr;
+Id g_midi[4] = {};
 
 void objects(void *) {
     Id controller = send<Id>(cls("ARAudioController"), "sharedInstance");
-    say("ARAudioController %p (%s)", controller, nameOf(controller));
     const char *getters[4] = {"turntable1", "turntable2", "turntable3", "turntable4"};
     for (int i = 0; i < 4; ++i) {
         Id audio = send<Id>(controller, getters[i]);
-        Id t = audio ? send<Id>(audio, "turntable") : nullptr;
-        g_turntable[i] = t;
-        say("deck %d: audio %p (%s) turntable %p (%s) number %d playing %d loading %d duration %.2f bpm %.2f", i + 1, audio, nameOf(audio), t,
-            nameOf(t), t ? send<int>(t, "turntableNumber") : -1, t ? send<int>(t, "isPlaying") : -1, t ? send<int>(t, "loading") : -1,
-            t ? double(send<float>(t, "songDuration")) : -1.0, t ? double(send<float>(t, "displayBPM")) : -1.0);
-        if (t) {
-            Id song = send<Id>(t, "songTrack");
-            say("   songTrack %p (%s) name '%s' artist '%s'", song, nameOf(song), song ? utf8(send<Id>(song, "name")) : "", song ? utf8(send<Id>(song, "artist")) : "");
-        }
+        g_turntable[i] = audio ? send<Id>(audio, "turntable") : nullptr;
+    }
+    Id model = send<Id>(cls("ARMidiModelComponent"), "applicationMidiModel");
+    say("applicationMidiModel %p (%s)", model, nameOf(model));
+    for (int i = 0; i < 4; ++i) {
+        g_midi[i] = model ? send<Id>(model, getters[i]) : nullptr;
+        say("deck %d: turntable %p (%s) midiTurntable %p (%s) its turntable %p", i + 1, g_turntable[i], nameOf(g_turntable[i]), g_midi[i], nameOf(g_midi[i]),
+            g_midi[i] ? send<Id>(g_midi[i], "turntable") : nullptr);
     }
 }
 
-void readState(const char *label, Id t) {
-    say("%s: playing %d audiblePlaying %d needle %.3f startPosition %.3f positionOffset %.3f precise %.3f duration %.2f bpm %.2f loading %d", label,
-        send<int>(t, "isPlaying"), send<int>(t, "isAudibleAndPlaying"), double(send<float>(t, "needlePosition")), double(send<float>(t, "startPosition")),
-        double(send<float>(t, "positionOffset")), double(send<float>(t, "positionOffsetPrecise")), double(send<float>(t, "songDuration")),
-        double(send<float>(t, "displayBPM")), send<int>(t, "loading"));
+void describe(const char *label, Id t) {
+    Id song = send<Id>(t, "songTrack");
+    say("%s: songTrack %p (%s) name '%s' artist '%s' album '%s' url '%s' duration %.2f titleID '%s'", label, song, nameOf(song), song ? utf8(send<Id>(song, "name")) : "",
+        song ? utf8(send<Id>(song, "artist")) : "", song ? utf8(send<Id>(song, "album")) : "", song ? utf8(send<Id>(send<Id>(song, "URL"), "absoluteString")) : "",
+        song ? double(send<float>(song, "duration")) : 0.0, song ? utf8(send<Id>(song, "titleID")) : "");
 }
 
-void load(void *path) {
-    Id t = g_turntable[1];
-    if (!t) { say("load: no deck 2"); return; }
-    Id url = send<Id>(cls("NSURL"), "fileURLWithPath:", str(static_cast<const char *>(path)));
-    say("load: url %p %s", url, utf8(send<Id>(url, "absoluteString")));
-    Id track = send<Id>(send<Id>(cls("ARFileTrack"), "alloc"), "initWithURL:", url);
-    say("load: track %p (%s) name '%s'", track, nameOf(track), utf8(send<Id>(track, "name")));
-    Id loader = send<Id>(cls("ARSongLoader"), "sharedInstance");
-    say("load: loader %p (%s)", loader, nameOf(loader));
-    const int ok = send<int>(loader, "loadTrack:onTurntable:undoable:userInfo:", track, t, 0, static_cast<Id>(nullptr));
-    say("load: loadTrack returned %d", ok);
-    for (int i = 0; i < 40; ++i) {
-        Sleep(500);
-        if (!send<int>(t, "loading") && send<float>(t, "songDuration") > 1) break;
+void state(const char *label, Id t) {
+    say("%s: playing %d time %.3f cont %.3f rate %.3f phase %.3f barbeat %lld seg %llu start %.3f dur %.2f bpm %.2f display %.2f key %lld loop %d [%.3f..%.3f] sync %d master %d",
+        label, send<int>(t, "isPlaying"), double(send<float>(t, "currentAudioTime")), double(send<float>(t, "currentContinuousAudioTime")),
+        double(send<float>(t, "currentAudioRate")), double(send<float>(t, "currentAudioPhase")), send<long long>(t, "currentBarBeatCount"),
+        send<unsigned long long>(t, "currentSegmentType"), double(send<float>(t, "startPosition")), double(send<float>(t, "songDuration")),
+        double(send<float>(t, "bpm")), double(send<float>(t, "displayBPM")), send<long long>(t, "displayKeyIndex"), send<int>(t, "looping"),
+        double(send<float>(t, "loopStart")), double(send<float>(t, "loopEnd")), send<int>(t, "syncMode"), send<int>(t, "isSyncMaster"));
+}
+
+void dictionary(Id data, int depth) {
+    Id keys = send<Id>(data, "allKeys");
+    const unsigned long long n = send<unsigned long long>(keys, "count");
+    for (unsigned long long i = 0; i < n; ++i) {
+        Id k = send<Id>(keys, "objectAtIndex:", i);
+        Id v = send<Id>(data, "objectForKey:", k);
+        if (std::strstr(nameOf(v), "Data")) say("%*s%s -> %s %llu bytes", depth * 2, "", utf8(k), nameOf(v), send<unsigned long long>(v, "length"));
+        else say("%*s%s -> %s", depth * 2, "", utf8(k), nameOf(v));
+        if (depth < 2 && std::strstr(nameOf(v), "Dictionary")) dictionary(v, depth + 1);
     }
-    readState("loaded", t);
-    g_track = send<Id>(t, "songTrack");
-    say("load: songTrack %p name '%s'", g_track, g_track ? utf8(send<Id>(g_track, "name")) : "");
-}
-
-void play(void *) {
-    Id t = g_turntable[1];
-    send<void>(t, "setIsPlaying:", 1);
-    Sleep(1500);
-    readState("1.5 s after play", t);
-    Sleep(1500);
-    readState("3 s after play", t);
-    say("PLAYING-NOW");
-    Sleep(4000);
-}
-
-void seek(void *) {
-    Id t = g_turntable[1];
-    send<void>(t, "setStartPosition:", 60.0f);
-    Sleep(1000);
-    readState("after seek to 60 (playing)", t);
-    send<void>(t, "setIsPlaying:", 0);
-    Sleep(800);
-    readState("paused", t);
-    send<void>(t, "setStartPosition:", 20.0f);
-    Sleep(800);
-    readState("paused, seek to 20", t);
 }
 
 void analysis(void *) {
-    if (!g_track) { say("analysis: no track"); return; }
-    Id data = send<Id>(g_track, "mediaObjectAnalysisData");
+    Id t = g_turntable[1];
+    describe("preloaded deck 2", t);
+    Id track = send<Id>(t, "songTrack");
+    Id data = track ? send<Id>(track, "mediaObjectAnalysisData") : nullptr;
     say("analysis: %p (%s)", data, nameOf(data));
-    if (!data) return;
-    Id keys = send<Id>(data, "allKeys");
-    const unsigned long n = send<unsigned long>(keys, "count");
-    say("analysis: %lu top-level keys", n);
-    for (unsigned long i = 0; i < n; ++i) {
-        Id k = send<Id>(keys, "objectAtIndex:", i);
-        Id v = send<Id>(data, "objectForKey:", k);
-        say("  %s -> %s", utf8(k), nameOf(v));
-        if (std::strcmp(nameOf(v), "NSMutableDictionary") == 0 || std::strstr(nameOf(v), "Dictionary")) {
-            Id ks = send<Id>(v, "allKeys");
-            const unsigned long m = send<unsigned long>(ks, "count");
-            for (unsigned long j = 0; j < m; ++j) {
-                Id kk = send<Id>(ks, "objectAtIndex:", j);
-                Id vv = send<Id>(v, "objectForKey:", kk);
-                if (std::strstr(nameOf(vv), "Data"))
-                    say("      %s -> %s %lu bytes", utf8(kk), nameOf(vv), send<unsigned long>(vv, "length"));
-                else
-                    say("      %s -> %s", utf8(kk), nameOf(vv));
-            }
+    if (data) dictionary(data, 1);
+    Id beats = send<Id>(t, "beatsArray");
+    say("beatsArray %p (%s) count %llu", beats, nameOf(beats), beats ? send<unsigned long long>(beats, "count") : 0ull);
+    if (beats && send<unsigned long long>(beats, "count") > 3)
+        for (unsigned long long i = 0; i < 3; ++i) {
+            Id e = send<Id>(beats, "objectAtIndex:", i);
+            say("  beat %llu: %s %.4f", i, nameOf(e), double(send<float>(e, "floatValue")));
         }
+    for (long long pad = 1; pad <= 4; ++pad) {
+        Id cue = send<Id>(t, "cuePointForPad:", pad);
+        say("cue pad %lld: set %d (%s) time %.3f", pad, send<int>(t, "cuePointPadIsSet:", pad), nameOf(cue), cue ? double(send<float>(cue, "time")) : -1.0);
+    }
+    state("deck 2 now", t);
+}
+
+void position(void *) {
+    Id t = g_turntable[1];
+    for (int i = 0; i < 100; ++i) {
+        if (i < 5 || i % 20 == 0)
+            say("t+%3d ms: currentAudioTime %.4f rate %.3f phase %.3f", i * 20, double(send<float>(t, "currentAudioTime")),
+                double(send<float>(t, "currentAudioRate")), double(send<float>(t, "currentAudioPhase")));
+        Sleep(20);
     }
 }
 
-void hotcue(void *) {
-    // What the cue pads hold, and one jump to one.
-    Id t = g_turntable[1];
-    for (int pad = 1; pad <= 3; ++pad) {
-        Id cue = send<Id>(t, "cuePointForPad:", long(pad));
-        say("cue pad %d: %p (%s) set %d", pad, cue, nameOf(cue), send<int>(t, "cuePointPadIsSet:", long(pad)));
+void press(Id m, const char *sel) {
+    send<void>(m, sel, 1);
+    Sleep(150);
+    send<void>(m, sel, 0);
+}
+
+void control(void *) {
+    Id t = g_turntable[1], m = g_midi[1];
+    if (!m) { say("control: no midi turntable"); return; }
+    state("before", t);
+    press(m, "setPlayPause:"); Sleep(900); state("after PLAY/PAUSE press", t);
+    press(m, "setPlayPause:"); Sleep(900); state("after PLAY/PAUSE press 2", t);
+    press(m, "setCueOrJumpIfAlreadySet1:"); Sleep(900); state("after HOT CUE 1", t);
+    press(m, "setStartPoint:"); Sleep(900); state("after START POINT", t);
+    press(m, "setAutoLoopOnOff:"); Sleep(1500); state("after AUTO LOOP", t);
+    press(m, "setAutoLoopOnOff:"); Sleep(900); state("after AUTO LOOP again", t);
+    press(m, "setBpmSync:"); Sleep(900); state("after SYNC", t);
+    send<void>(m, "setSpeed:", 1.05f); Sleep(600); state("after SPEED 1.05", t);
+    press(m, "setSkipForward8Beats:"); Sleep(900); state("after SKIP FORWARD 8 BEATS", t);
+    send<void>(t, "setStartPosition:", 100.0f); Sleep(600); state("after Turntable setStartPosition 100", t);
+}
+
+void loadByLibrary(void *path) {
+    Id library = send<Id>(cls("ALCMediaLibrary"), "sharedLibrary");
+    say("ALCMediaLibrary %p (%s)", library, nameOf(library));
+    std::string uri = "file:///C:%5CUsers%5Crunneradmin%5CMusic%5CWave%20Probe%20128.wav";
+    Id media = send<Id>(library, "mediaObjectForURI:", str(uri.c_str()));
+    say("mediaObjectForURI(%s) -> %p (%s)", uri.c_str(), media, nameOf(media));
+    if (!media) {
+        uri = std::string("file:///") + static_cast<const char *>(path);
+        for (char &c : uri) if (c == '\\') c = '/';
+        media = send<Id>(library, "mediaObjectForURI:", str(uri.c_str()));
+        say("mediaObjectForURI(%s) -> %p (%s)", uri.c_str(), media, nameOf(media));
     }
-    say("sync mode %d master %d looping %d loopStart %.3f loopEnd %.3f", send<int>(t, "syncMode"), send<int>(t, "isSyncMaster"), send<int>(t, "looping"),
-        double(send<float>(t, "loopStart")), double(send<float>(t, "loopEnd")));
+    if (!media) return;
+    Id t = g_turntable[2];  // deck 3
+    Id loader = send<Id>(cls("ARSongLoader"), "sharedInstance");
+    const int ok = send<int>(loader, "loadMediaObject:onTurntable:showingErrors:", media, t, 1);
+    say("loadMediaObject returned %d", ok);
+    for (int i = 0; i < 40; ++i) { Sleep(500); if (!send<int>(t, "loading") && send<float>(t, "songDuration") > 1) break; }
+    describe("deck 3 after library load", t);
+    state("deck 3", t);
+    Id track = send<Id>(t, "songTrack");
+    Id data = track ? send<Id>(track, "mediaObjectAnalysisData") : nullptr;
+    say("deck 3 analysis data %p (%s)", data, nameOf(data));
 }
 
 bool guarded(const char *what, void (*fn)(void *), void *ctx) {
@@ -175,11 +190,12 @@ DWORD WINAPI worker(void *) {
     if (!guarded("objects", objects, nullptr)) { say("done"); return 4; }
     char path[MAX_PATH];
     GetEnvironmentVariableA("DJW_TRACK", path, MAX_PATH);
-    guarded("load", load, path);
-    guarded("play", play, nullptr);
-    guarded("seek", seek, nullptr);
     guarded("analysis", analysis, nullptr);
-    guarded("hotcue", hotcue, nullptr);
+    guarded("position", position, nullptr);
+    say("PLAYING-NOW");
+    guarded("control", control, nullptr);
+    guarded("loadByLibrary", loadByLibrary, path);
+    Sleep(2000);
     say("done");
     std::fclose(g_log);
     return 0;
