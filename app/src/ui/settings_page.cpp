@@ -362,7 +362,7 @@ void SettingsPage::build() {
                           "(it can be behind Wave, but not minimised). Off: Wave draws its own waveforms."));
     auto *rects = new QLineEdit(s.text("capture_rects"));
     rects->setMinimumHeight(44);
-    rects->setMinimumWidth(420);
+    rects->setMinimumWidth(200);
     connect(rects, &QLineEdit::editingFinished, this, [this, rects] { window_->setView("capture_rects", rects->text()); });
     p->row(QStringLiteral("Where the strips are"), rects,
            QStringLiteral("One per deck, separated by ;. Each is left,top,width,height as fractions of djay's window (0 to 1). "
