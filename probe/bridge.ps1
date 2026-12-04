@@ -101,15 +101,25 @@ $p = Djay
 Start-Sleep 3
 $r = & $Injector $p.Id "$folder\djay_probe2.dll" 2>&1
 $r | ForEach-Object { Note "inject: $_" }
+function ReadLog([string]$path) {
+    try {
+        $fs = [System.IO.File]::Open($path, 'Open', 'Read', 'ReadWrite')
+        $sr = New-Object System.IO.StreamReader($fs)
+        $t = $sr.ReadToEnd(); $sr.Close(); $fs.Close(); return $t
+    } catch { return '' }
+}
 $shot = $false
 for ($i = 0; $i -lt 90; $i++) {
     $log = "$folder\out\bridge-log.txt"
-    if ((Test-Path $log) -and -not $shot -and (Select-String -Path $log -Pattern 'PLAYING-NOW' -Quiet)) { Shot 'playing-deck2'; $shot = $true }
-    if ((Test-Path $log) -and (Select-String -Path $log -Pattern '^done' -Quiet)) { Start-Sleep 3; break }
+    $text = ReadLog $log
+    if (-not $shot -and $text -match 'PLAYING-NOW') { Shot 'playing-deck2'; $shot = $true }
+    if ($text -match '(?m)^done') { Start-Sleep 3; break }
     Start-Sleep 2
 }
 Note ("djay still running: {0}" -f [bool](Get-Process djayApp -ErrorAction SilentlyContinue))
 Shot 'after-bridge'
+ReadLog "$folder\out\bridge-log.txt" | Set-Content (Join-Path $out 'bridge-log.txt')
+Shot 'end-state'
 Copy-Item "$folder\out\*" $out -ErrorAction SilentlyContinue
 Get-ChildItem $out | ForEach-Object { Note ("out: {0} {1}" -f $_.Name, $_.Length) }
 Note 'probe finished'

@@ -3,7 +3,9 @@
 // guarded (an access violation is logged, not fatal) and logged to DJW_OUT\bridge-log.txt.
 #include <windows.h>
 
+#include <cstdarg>
 #include <cstdio>
+#include <share.h>
 #include <cstring>
 #include <string>
 
@@ -60,6 +62,8 @@ void describe(const char *label, Id t) {
         song ? utf8(send<Id>(song, "artist")) : "", song ? utf8(send<Id>(song, "album")) : "", song ? utf8(send<Id>(send<Id>(song, "URL"), "absoluteString")) : "",
         song ? double(send<float>(song, "duration")) : 0.0, song ? utf8(send<Id>(song, "titleID")) : "");
 }
+
+void step(const char *what) { say("-- %s", what); }
 
 void state(const char *label, Id t) {
     say("%s: playing %d time %.3f cont %.3f rate %.3f phase %.3f barbeat %lld seg %llu start %.3f dur %.2f bpm %.2f display %.2f key %lld loop %d [%.3f..%.3f] sync %d master %d",
@@ -175,7 +179,7 @@ DWORD WINAPI worker(void *) {
     wchar_t buf[MAX_PATH];
     const DWORD n = GetEnvironmentVariableW(L"DJW_OUT", buf, MAX_PATH);
     std::wstring out = n && n < MAX_PATH ? std::wstring(buf) : std::wstring(L"C:\\djw\\out");
-    _wfopen_s(&g_log, (out + L"\\bridge-log.txt").c_str(), L"w");
+    g_log = _wfsopen((out + L"\\bridge-log.txt").c_str(), L"w", _SH_DENYNO);
     if (!g_log) return 1;
     HMODULE objc = GetModuleHandleW(L"objc.dll");
     if (!objc) { say("no objc.dll"); return 2; }
