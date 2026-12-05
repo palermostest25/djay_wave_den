@@ -23,8 +23,9 @@ public:
     static bool supported();         // Windows only
     void start();                    // keeps looking for djay, loading the bridge into it, and connecting
     bool connected() const { return connected_; }
+    bool canShowSources() const { return connected_ && sources_; }   // this bridge knows "source ..."
     QString problem() const { return problem_; }   // why it is not connected, in words
-    void send(const QString &command);              // "play 2", "seek 2 31.5", "load 3 C:\\music\\a.mp3"...
+    void send(const QString &command);              // "play 2", "seek 2 31.5", "load 3 C:\\music\\a.mp3", "source beatport"...
 
 signals:
     void state(const QJsonArray &decks);            // one entry per deck, ~30 times a second
@@ -44,6 +45,7 @@ private:
     QTimer timer_;
     std::atomic<bool> connected_{false};
     std::atomic<bool> stop_{false};
+    std::atomic<bool> sources_{false};
     QString problem_;
     QThread *reader_ = nullptr;
     void *commandPipe_ = nullptr;     // HANDLE

@@ -69,6 +69,7 @@ public:
 signals:
     void loadRequested(const wave::DjayTrack &track, int deck);
     void tracksRead(const std::vector<wave::DjayTrack> &files);   // every track with a file and a name beyond the file's
+    void streamingRequested(const QString &source);               // BEATPORT or SPOTIFY: "beatport", "spotify"
 
 private:
     struct View {

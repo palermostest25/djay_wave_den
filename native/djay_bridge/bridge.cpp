@@ -650,7 +650,7 @@ void readDjay(void *with) {
     Reading &r = *static_cast<Reading *>(with);
     static long long keyFormat = -1;
     if (keyFormat < 0 || r.tick % 50 == 0) keyFormat = djayKeyFormat();
-    size_t n = static_cast<size_t>(std::snprintf(r.line, sizeof r.line, "{\"v\":1,\"keyFormat\":%lld,\"controls\":%d,\"decks\":[", keyFormat, g_controlsHooked ? 1 : 0));
+    size_t n = static_cast<size_t>(std::snprintf(r.line, sizeof r.line, "{\"v\":1,\"keyFormat\":%lld,\"controls\":%d,\"sources\":1,\"decks\":[", keyFormat, g_controlsHooked ? 1 : 0));
     for (int i = 0; i < 4; ++i) {
         char d[5600];
         deckJson(i, d, sizeof d);
@@ -765,8 +765,30 @@ DWORD WINAPI stateThread(void *) {
 }
 
 // ---- commands
+// djay's own library, opened large on one of its streaming services (Wave's BEATPORT and SPOTIFY buttons: signing in and
+// streaming are djay's own). "back" gives the library its size from before.
+int g_wasExpanded = -1;
+bool showSource(const char *want) {
+    Id controller = send<Id>(cls("CMQMediaLibraryController"), "sharedMediaLibraryController");
+    Id panel = controller && can(controller, "showMediaSourceWithIdentifier:") ? send<Id>(controller, "delegate") : nullptr;
+    if (!panel || !can(panel, "setLibraryExpanded:")) { say("source: djay's library was not found"); return false; }
+    if (!std::strcmp(want, "back")) {
+        if (g_wasExpanded == 0) send<void>(panel, "setLibraryExpanded:", 0);
+        g_wasExpanded = -1;
+        return true;
+    }
+    if (std::strcmp(want, "beatport") && std::strcmp(want, "spotify")) return false;
+    if (g_wasExpanded < 0) g_wasExpanded = send<signed char>(panel, "isLibraryExpanded") ? 1 : 0;
+    send<void>(controller, "showMediaSourceWithIdentifier:", send<Id>(cls("NSString"), "stringWithUTF8String:", want));
+    send<void>(panel, "presentLibrary");
+    send<void>(panel, "setLibraryExpanded:", 1);
+    say("source: djay's library on %s", want);
+    return true;
+}
+
 bool runCommand(const char *line) {
     __try {
+        if (!std::strncmp(line, "source ", 7)) return showSource(line + 7);
         int n = 0;
         char verb[32] = "";
         if (std::sscanf(line, "%31s %d", verb, &n) < 2) return false;

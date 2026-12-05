@@ -57,6 +57,7 @@ public:
     void toggleSettings();
     void showPage(const QString &name);   // "settings", "browser" or a settings page by name
     void showDjay();                      // djay in front; the WAVE button over it comes back
+    void openStreaming(const QString &source);   // djay in front with its library on "beatport" or "spotify"
     void checkForUpdate(bool asked);
     void installWave();
     void openLog();
@@ -97,7 +98,10 @@ private:
     void onController(midi::Kind kind, int value, int deck);
     void syncLoadTargets();
     void comeBack();                      // after djay took the foreground to load a track
-    void showBackButton(bool on);         // WAVE, over djay where its own DJAY button was
+    void showDjayButtons(bool on);        // WAVE, over djay where its own DJAY button was, and KEYBOARD beside it
+    void leaveDjay();                     // djay is no longer the screen: its buttons, keyboard and library size go back
+    void toggleDjayKeyboard();            // KEYBOARD over djay: Windows' touch keyboard, allowed again while it is up
+    void closeDjayKeyboard();
     void offerUpdate();
     void ensureDisplay();
     void bind(QScreen *screen);
@@ -130,8 +134,11 @@ private:
     bool updating_ = false, checkAsked_ = false;
     std::optional<bool> plugged_;
     bool onTop_ = false, powering_ = false, steppedBack_ = false, djayShown_ = false;
-    QPushButton *backButton_ = nullptr;
-    double reclaimUntil_ = 0;             // djay was handed a track: Wave takes the foreground back until then
+    QPushButton *backButton_ = nullptr, *djayKeyboardButton_ = nullptr;   // over djay
+    bool streaming_ = false;              // djay was opened on a streaming service: a track on a deck comes back
+    bool djayKeyboard_ = false;           // KEYBOARD brought one up over djay
+    std::optional<int> touchModeBefore_;  // Windows' touch keyboard setting, changed for it
+    double reclaimUntil_ = 0;            // djay was handed a track: Wave takes the foreground back until then
     double startedAt_ = 0, djayStartedAt_ = 0;
     bool restartHinted_ = false;
     std::optional<midi::Kind> learning_;

@@ -27,7 +27,11 @@ open it again**, so the new add-on is loaded.
   the browser. A playing deck is never loaded onto.
 - **Controller**: while Wave is in front, the browse knob, push, BACK, VIEW and LOAD drive Wave's browser instead of
   djay's. There is nothing to set up; a control djay's own map leaves out can be taught in Settings › Browser.
-- **DJAY** (top bar): djay itself, in front, for anything only djay can do. **WAVE** brings Wave back.
+- **DJAY** (top bar): djay itself, in front, for anything only djay can do. **WAVE** brings Wave back, and
+  **KEYBOARD** beside it brings up Windows' touch keyboard for djay's search and sign-in fields (Windows' own keyboard
+  is allowed again while you are there, and switched off again when you leave).
+- **BEATPORT** and **SPOTIFY** (bottom of the browser): djay in front with its library large on that service. Sign in
+  there once, in djay. When a track lands on a deck, Wave comes back with its waveform.
 - **Settings**: deck order, waveform source and colours, zoom, deck information, screen and touch keyboard, booth
   dimmer, profiles. `--appliance` runs Wave as a dedicated screen.
 
@@ -35,7 +39,8 @@ open it again**, so the new add-on is loaded.
 
 - The add-on reads djay's insides, so a djay update can break it until Wave is updated. Made and tested with
   djay 6.0.2410.
-- Wave's own browser does not list Beatport, TIDAL or other streaming tracks: press **DJAY** and load them from djay.
+- Wave's own browser does not list Beatport, Spotify or other streaming tracks: they are picked in djay. Full tracks
+  need your own subscription signed in inside djay (without one, djay gives only short previews).
 - Touching a deck's overview only looks at that part of the track; it does not move the deck.
 - If Wave cannot connect to djay directly, it can fall back to djay's OSC output, which needs djay PRO: in djay,
   **Settings › OSC**, IP address `127.0.0.1`, port `10000`, **Start**. The fallback has less in it.

@@ -255,12 +255,7 @@ void Canvas::drawDeck(QPainter &p, int idx, const QRectF &bounds) {
     // djay's look has its grid and numbers inside the waveform, so the waveform takes the whole lane.
     const QRectF whole(rail, bounds.top() + 3, signal.width(), std::max(1.0, bounds.height() - 6));
     const bool djayStyle = deck.analysis && !deck.analysis->colours.empty();
-    if (djayStyle || session_->captured(idx)) signal = whole;
-    if (const QImage *grab = deck.status && deck.status->loaded ? session_->captured(idx) : nullptr) {  // djay's own waveform, as djay draws it
-        p.drawImage(signal, *grab);
-        needsFrames_ = true;
-        return;
-    }
+    if (djayStyle) signal = whole;
     const auto live = session_->position(idx);
     const auto preview = live ? session_->previewPosition(idx) : std::nullopt;
     const auto position = preview ? preview : live;

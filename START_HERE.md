@@ -49,12 +49,8 @@ is for debugging only, never install anything on the owner's Mac).
   (`songStructure.songSegments` with `startTime/endTime/type/energy` and a name in `description`,
   `songVocalSegments`, `songKickDrumSegments`, `currentBpmAtPosition:`, `currentKeyIndexAtPosition:`).
   Class dump of the whole runtime: branch `probe-bridge-results` (first commit's `out/methods.txt`, `classes.txt`).
-- Screen-copy waveform: `Settings > DJAY > Show djay's waveform` copies pixels of djay's own waveform strips
-  (`app/src/host/capture.cpp`, PrintWindow works on djay: verified on the runner). Default strip positions are a guess
-  for a side-by-side two-deck layout. **This is the way to get djay-exact waveforms** unless you find djay's decrypted data
-  in memory (classes: `DJWaveformConvertedColors`, `DJWaveformBufferFetcher`, `ATCAnalysisFileManager
-  loadAnalysisForTrackPath:error:`, `DJWaveformBuffer`; unexplored). Consider also auto-detecting the strips and
-  tracking djay's layout (2 decks, 4 decks, horizontal/vertical), and alignment with the playhead.
+- The old screen-copy waveform (a crop of djay's window) has been removed at the owner's request: the bridge reads
+  djay's own waveform, which they find far better. Don't bring it back, here or in the tasks below.
 - Unit tests: `app/tests/` (core_tests, app_tests; app_tests can save a window screenshot with `WAVE_TEST_SHOT=path`).
 
 ## Known problems to investigate first on this PC
