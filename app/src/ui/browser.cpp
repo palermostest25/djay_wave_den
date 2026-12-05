@@ -1,5 +1,7 @@
 #include "ui/browser.h"
 
+#include "ui/artwork.h"
+
 #include "core/rekordbox.h"
 
 #include "app/gig.h"
@@ -50,6 +52,7 @@ struct Category {
     QString id, name;
     int count = 0;
     bool folder = false;
+    bool match = false;   // a key that mixes with the deck being mixed from
 };
 
 namespace {
@@ -95,6 +98,7 @@ public:
     std::vector<DjayTrack> tracks;
     std::vector<int> decks;                       // per row: the deck it was played on (history), 0 if none
     std::map<QString, std::vector<int>> loaded;   // title ID -> the decks it is on now
+    int matchKey = -1;                            // the key to mix with (djay's index), -1 when no deck says
     int rowCount(const QModelIndex &p = {}) const override { return p.isValid() ? 0 : int(tracks.size()); }
     int columnCount(const QModelIndex &p = {}) const override { return p.isValid() ? 0 : 5; }
     QVariant data(const QModelIndex &i, int role) const override {
@@ -137,11 +141,27 @@ public:
         const bool selected = option.state & QStyle::State_Selected;
         p->fillRect(r, selected ? kBlue : QColor(index.row() % 2 ? "#121212" : "#0c0c0c"));
         switch (index.column()) {
-        case 0: {  // a streamed track, or the deck a history entry was played on
+        case 0: {  // the cover; on it, a streamed track or the deck a history entry was played on
             const QString deck = model_->data(index, Qt::DisplayRole).toString();
-            p->setPen(QColor(selected ? "#e8f1ff" : "#7d858e"));
-            p->setFont(arial(r.height() * .24, true));
-            p->drawText(r, Qt::AlignCenter, !deck.isEmpty() ? QStringLiteral("D%1").arg(deck) : t.path.isEmpty() ? QStringLiteral("STREAM") : QString());
+            const double side = std::min(r.height() - 8, r.width() - 8);
+            const QRectF art(r.center().x() - side / 2, r.center().y() - side / 2, side, side);
+            const QImage cover = Artwork::instance().get(t.path);
+            const QString mark = !deck.isEmpty() ? QStringLiteral("D%1").arg(deck) : t.path.isEmpty() ? QStringLiteral("STREAM") : QString();
+            if (!cover.isNull()) {
+                p->setRenderHint(QPainter::SmoothPixmapTransform);
+                p->drawImage(art, cover);
+                if (!mark.isEmpty()) p->fillRect(art, QColor(0, 0, 0, 140));
+            } else {  // an empty sleeve
+                p->fillRect(art, QColor(selected ? "#1565c0" : "#1c1f23"));
+                if (mark.isEmpty()) {
+                    p->setPen(QPen(QColor(selected ? "#5b9be8" : "#343a41"), 1.5));
+                    p->drawEllipse(art.center(), side * .3, side * .3);
+                    p->drawEllipse(art.center(), side * .07, side * .07);
+                }
+            }
+            p->setPen(QColor(selected || !cover.isNull() ? "#e8f1ff" : "#7d858e"));
+            p->setFont(arial(r.height() * (mark.size() > 3 ? .18 : .24), true));
+            p->drawText(art, Qt::AlignCenter, mark);
             break;
         }
         case 1: {
@@ -176,9 +196,10 @@ public:
                 const double w = p->fontMetrics().horizontalAdvance(key) + 18;
                 const QRectF box(r.center().x() - w / 2, r.center().y() - r.height() * .22, w, r.height() * .44);
                 p->setPen(Qt::NoPen);
-                p->setBrush(QColor(selected ? "#103a68" : "#1f3a2a"));
+                const bool match = djayKeysMatch(t.key, model_->matchKey);   // green only for what mixes in key
+                p->setBrush(QColor(match ? "#1f9d55" : selected ? "#103a68" : "#23272c"));
                 p->drawRoundedRect(box, 4, 4);
-                p->setPen(selected ? Qt::white : QColor("#7ee2a8"));
+                p->setPen(match || selected ? Qt::white : QColor("#aab1b9"));
                 p->drawText(box, Qt::AlignCenter, key);
                 break;
             }
@@ -245,7 +266,7 @@ public:
         p->setPen(QColor(selected ? "#e8f1ff" : "#7d858e"));
         p->drawText(QRectF(right - cw, r.top(), cw, r.height()), Qt::AlignRight | Qt::AlignVCenter, count);
         p->setFont(arial(r.height() * .36));
-        p->setPen(Qt::white);
+        p->setPen(item.match && !selected ? QColor("#3ddc84") : QColor(Qt::white));
         const double nameW = right - cw - icon.right() - 24;
         p->drawText(QRectF(icon.right() + 18, r.top(), nameW, r.height()), Qt::AlignLeft | Qt::AlignVCenter,
                     p->fontMetrics().elidedText(item.name, Qt::ElideRight, int(nameW - 6)));
@@ -583,6 +604,7 @@ BrowserPage::BrowserPage(QWidget *parent)
     stack_->addWidget(list_);
     model_ = new TrackModel(this);
     table_ = new QTableView;
+    connect(&Artwork::instance(), &Artwork::ready, this, [this] { table_->viewport()->update(); });
     table_->setAccessibleName(QStringLiteral("Tracks; tap a heading to sort"));
     table_->setModel(model_);
     table_->setItemDelegate(new TrackDelegate(model_, table_));
@@ -889,11 +911,17 @@ void BrowserPage::refreshView() {
                 const int na = ca.chopped(1).toInt(), nb = cb.chopped(1).toInt();
                 return na != nb ? na < nb : ca.back() < cb.back();
             });
+            if (model_->matchKey >= 0) {   // first: everything that mixes with the deck being mixed from
+                int count = 0;
+                for (const auto &[k, c] : byKey)
+                    if (djayKeysMatch(k, model_->matchKey)) count += c;
+                items.push_back({QStringLiteral("~match"), matchName(), count, false, true});
+            }
             // By the name shown: where djay writes a minor key as its relative major, the two are one entry.
             for (int k : order) {
                 const QString name = keyText(djayKeyName(k));
-                if (!items.empty() && items.back().name == name) items.back().count += byKey[k];
-                else items.push_back({name, name, byKey[k], false});
+                if (!items.empty() && items.back().id == name) items.back().count += byKey[k];
+                else items.push_back({name, name, byKey[k], false, djayKeysMatch(k, model_->matchKey)});
             }
         } else if (view_.kind == "history") {
             for (const DjayHistory &h : s.history)
@@ -936,7 +964,8 @@ void BrowserPage::refreshView() {
         for (const auto &[id, t] : s.tracks) {
             if (s.repeated.count(id)) continue;
             if (view_.kind == "artists" && !view_.id.isEmpty() && normalised(t.artist.isEmpty() ? QStringLiteral("(no artist)") : t.artist) != normalised(view_.id)) continue;
-            if (view_.kind == "keys" && !view_.id.isEmpty() && (t.key < 0 || keyText(djayKeyName(t.key)) != view_.id)) continue;
+            if (view_.kind == "keys" && view_.id == QLatin1String("~match")) { if (!djayKeysMatch(t.key, model_->matchKey)) continue; }
+            else if (view_.kind == "keys" && !view_.id.isEmpty() && (t.key < 0 || keyText(djayKeyName(t.key)) != view_.id)) continue;
             add(id);
         }
     }
@@ -978,6 +1007,18 @@ void BrowserPage::refreshView() {
         message_->setText(rows.empty() ? (reading_ ? QStringLiteral("Reading your libraries…") : query.isEmpty() ? QStringLiteral("No tracks here") : QStringLiteral("Nothing matches “%1”").arg(search_->text()))
                                        : QStringLiteral("%1 %2").arg(QLocale().toString(int(rows.size())), rows.size() == 1 ? QStringLiteral("track") : QStringLiteral("tracks")));
     selectionChanged();
+}
+
+QString BrowserPage::matchName() const {
+    return QStringLiteral("In key with deck %1 (%2)").arg(matchDeck_ + 1).arg(keyText(djayKeyName(model_->matchKey)));
+}
+
+void BrowserPage::setMatchKey(int key, int deck) {
+    if (key == model_->matchKey && deck == matchDeck_) return;
+    model_->matchKey = key;
+    matchDeck_ = deck;
+    if (view_.kind == "keys") refreshView();   // the list of keys, or the tracks that match
+    else table_->viewport()->update();
 }
 
 void BrowserPage::sortBy(int column) {

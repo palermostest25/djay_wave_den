@@ -62,6 +62,8 @@ public:
     // the deck buttons' order on screen and which decks are playing.
     void setDecks(const std::map<int, QString> &loaded, const QString &unavailable, const std::vector<int> &order = {},
                   const std::set<int> &playing = {});
+    // The key to mix with (djay's key index) and its deck, 0-3; -1 when no deck says. Matching keys show green.
+    void setMatchKey(int key, int deck);
     void showLoadStatus(const QString &text);
     void shutdown();
     int trackCount() const;
@@ -85,6 +87,7 @@ private:
     void setHeading();
     void refreshView();
     void sortBy(int column);
+    QString matchName() const;
     void selectionChanged();
     void load(int deck);
     void syncDeckButtons();
@@ -96,6 +99,7 @@ private:
     std::shared_ptr<const LibrarySnapshot> snapshot_;
     QThreadPool worker_, stickPool_;
     bool reading_ = false, closed_ = false, checkingSticks_ = false;
+    int matchDeck_ = -1;
     QString openOn_ = "double", keyboardMode_ = "wave", kind_ = "TRACK", title_ = "TRACKS", unavailable_;
     View view_{"tracks", {}};
     std::vector<std::pair<QString, View>> trail_;

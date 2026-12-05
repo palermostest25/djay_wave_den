@@ -22,7 +22,7 @@ const std::map<QString, QVariant> &viewDefaults() {
         {"zoom_beats", 32}, {"playhead", .32}, {"deck_info", true}, {"time_mode", "remain"}, {"key_notation", "djay"}, {"info_size", 1.0},
         {"artwork", true}, {"end_warning", 30}, {"check_updates", true}, {"grid", true}, {"cues", true}, {"loops", true},
         {"bar_numbers", true}, {"settings_scale", 1.0}, {"always_on_top", true}, {"refresh_hz", 60}, {"style", "Rekordbox"},
-        {"sleep_after", 10.0}, {"settings_version", Settings::kVersion}, {"tap_to_open", "single"}, {"sampler_zoom", true},
+        {"sleep_minutes", 15.0}, {"settings_version", Settings::kVersion}, {"tap_to_open", "single"}, {"sampler_zoom", true},
         {"sampler_zoom_reverse", false}, {"touch_keyboard_off", true}, {"touch_keyboard_restore", QVariant()},
         {"dim", 1.0}, {"battery", true}, {"master_bpm", true}, {"keyboard", "wave"},
         // djay

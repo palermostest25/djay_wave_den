@@ -119,6 +119,13 @@ QString djayKeyCamelot(int index) {
     if (number == 0) number = 12;
     return QString::number(number) + (index % 2 ? 'A' : 'B');
 }
+bool djayKeysMatch(int a, int b) {
+    const QString x = djayKeyCamelot(a), y = djayKeyCamelot(b);
+    if (x.isEmpty() || y.isEmpty()) return false;
+    const int apart = (x.chopped(1).toInt() - y.chopped(1).toInt() + 12) % 12;
+    return apart == 0 || (x.back() == y.back() && (apart == 1 || apart == 11));
+}
+
 
 // Where Music lives on this computer: the folder Windows says (OneDrive may have moved it), then the usual places.
 static QStringList musicFolders() {

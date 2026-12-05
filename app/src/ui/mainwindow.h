@@ -1,4 +1,4 @@
-// Wave's one window: the toolbar, a one-line banner for what the DJ should know now, and the deck screen, the
+// Wave's one window: the toolbar (with a chip for what the DJ should know now) and the deck screen, the
 // touch browser or Settings below. djay plays behind it; Wave follows djay's OSC and the controller, and only
 // draws while something on screen moves.
 #pragma once
@@ -82,7 +82,7 @@ public:
     void clearLearned();
     QString learnedSummary() const;
     void showBanner(const QString &text, const QString &tone = "info", const QString &action = {},
-                    std::function<void()> callback = {}, int timeoutMs = 0, const QString &key = {});
+                    std::function<void()> callback = {}, int timeoutMs = 0, const QString &key = {}, const QString &brief = {});
     void hideBanner(const QString &key = {});
     QString controllerSummary() const;
     void grabController();   // tells djay's bridge whose the controller's browser controls are
@@ -100,6 +100,7 @@ private:
     void paceFrames();
     void watch();                         // four times a second: djay, OSC, the decks
     void rest();                          // the screen awake through a set; asleep when left alone
+    void blackScreen(bool on);            // black until touched
     void readouts();                      // once a second: clock, battery
     void updateStatus();
     void syncNav();
@@ -118,6 +119,7 @@ private:
     void allowKeyboard();                 // out of Wave: Windows' keyboard allowed, and up by itself in a text box
     void watchKeyboard();                 // who is in front: that, or Wave's own keyboard setting back
     void raiseKeyboard();                 // the touch keyboard, or the On-Screen Keyboard if that doesn't come
+    void openChip();
     void offerUpdate();
     void ensureDisplay();
     void bind(QScreen *screen);
@@ -134,10 +136,11 @@ private:
     QPushButton *browseButton_, *djayButton_, *restartButton_, *installButton_, *updateButton_, *settingsButton_, *minimiseButton_, *closeButton_,
         *keyboardButton_ = nullptr;
     QLabel *status_, *battery_, *clock_;
-    QFrame *banner_;
-    QLabel *bannerText_;
-    QPushButton *bannerAction_;
     std::function<void()> bannerCallback_;
+    QPushButton *chip_ = nullptr;         // the message in a word or two; openChip() says it all
+    QPointer<QFrame> chipBox_;
+    QPointer<QLabel> chipText_;
+    QString bannerText_, bannerAction_;
     QString bannerKey_;
     QTimer bannerTimer_, frameTimer_, watchTimer_, clockTimer_, screenTimer_, updateTimer_, saveTimer_, fieldTimer_;
     QStackedWidget *pages_;
@@ -161,6 +164,7 @@ private:
     bool restartHinted_ = false;
     bool closingDjay_ = false;            // RESTART DJAY, SIGN OUT or QUIT TO DESKTOP under way
     IdleRest idle_;
+    QWidget *black_ = nullptr;
     bool awake_ = false;                  // Windows has been told to keep the screen on
     uint32_t lastInput_ = 0;
     double restTick_ = 0;

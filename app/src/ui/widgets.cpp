@@ -37,12 +37,10 @@ QScrollBar:vertical { background:transparent; width:10px; }
 QScrollBar::handle:vertical { background:#3a3f46; min-height:40px; border-radius:5px; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background:transparent; }
-QFrame#banner { background:#14304f; border-bottom:1px solid #1d4a7a; }
-QFrame#banner[tone="warn"] { background:#4a3108; border-bottom:1px solid #8a5a0c; }
-QFrame#banner QLabel#bannerText { color:#f2f4f6; font-size:16px; font-weight:600; background:transparent; }
-QFrame#banner QPushButton { padding:4px 14px; min-height:24px; font-size:14px; }
-QFrame#banner QPushButton#bannerClose { background:transparent; border:0; color:#c9ced4; font-size:18px; padding:2px 8px; }
-QFrame#banner QPushButton#bannerAction { color:#000; background:#ff9f1a; border-color:#ff9f1a; }
+QPushButton#chip { background:#16304c; border:1px solid #2a6bb0; color:#bfe0ff; font-weight:700; padding:6px 14px; min-height:24px; }
+QPushButton#chip[tone="warn"] { background:#3a2a0a; border-color:#c98a12; color:#ffcc66; }
+QFrame#chipBox { background:#16181c; border:1px solid #3a4048; }
+QFrame#chipBox QLabel { color:#f2f4f6; font-size:16px; background:transparent; }
 QWidget#guide { background:#14161a; }
 QWidget#guide QFrame#guideBody, QWidget#guide QLabel, QWidget#guide QCheckBox { background:transparent; }
 QWidget#guide QLabel { font-size:16px; color:#d9dde2; }
