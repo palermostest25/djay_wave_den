@@ -400,8 +400,8 @@ void SettingsPage::build() {
 #endif
     p->card(QStringLiteral("While Wave runs"));
     p->row(QStringLiteral("Sleep when nothing is playing"),
-           seg("sleep_after", {{QStringLiteral("5 min"), 5.0}, {QStringLiteral("10 min"), 10.0}, {QStringLiteral("30 min"), 30.0}, {QStringLiteral("Never"), 0.0}}),
-           QStringLiteral("With every deck stopped and the screen untouched this long, the computer sleeps. Never while a deck plays."));
+           seg("sleep_minutes", {{QStringLiteral("5 min"), 5.0}, {QStringLiteral("15 min"), 15.0}, {QStringLiteral("30 min"), 30.0}, {QStringLiteral("Never"), 0.0}}),
+           QStringLiteral("With every deck stopped and the screen untouched this long, the screen goes black and the computer sleeps. Never while a deck plays."));
     p->card(QStringLiteral("Updates"));
     p->row(QStringLiteral("Check for updates"), sw("check_updates"), QStringLiteral("When Wave starts and every few hours. Never installs during playback."));
     p->row(QStringLiteral("Now"), buttons({action(QStringLiteral("CHECK FOR UPDATES"), [this] { window_->checkForUpdate(true); })}));

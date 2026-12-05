@@ -16,6 +16,8 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
+#include <QKeyEvent>
+#include <QMouseEvent>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDialog>
@@ -104,6 +106,22 @@ private:
 
 
 
+
+// A black screen over everything, until a finger or a key.
+class BlackScreen : public QWidget {
+public:
+    BlackScreen(QWidget *owner, std::function<void()> touched)
+        : QWidget(owner, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint), touched_(std::move(touched)) {
+        setCursor(Qt::BlankCursor);
+        setAccessibleName(QStringLiteral("Black screen: touch to wake"));
+    }
+protected:
+    void paintEvent(QPaintEvent *) override { QPainter(this).fillRect(rect(), Qt::black); }
+    void mouseReleaseEvent(QMouseEvent *) override { touched_(); }
+    void keyPressEvent(QKeyEvent *) override { touched_(); }
+private:
+    std::function<void()> touched_;
+};
 
 }  // namespace
 
@@ -207,27 +225,13 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
     }
     layout->addWidget(toolbar_);
 
-    // One line for what the DJ should know now. Never a modal box during a set.
-    banner_ = new QFrame;
-    banner_->setObjectName("banner");
-    auto *line = new QHBoxLayout(banner_);
-    line->setContentsMargins(16, 6, 10, 6);
-    line->setSpacing(12);
-    bannerText_ = new QLabel;
-    bannerText_->setObjectName("bannerText");
-    bannerText_->setWordWrap(true);
-    line->addWidget(bannerText_, 1);
-    bannerAction_ = button(QString());
-    bannerAction_->setObjectName("bannerAction");
-    connect(bannerAction_, &QPushButton::clicked, this, [this] { if (bannerCallback_) bannerCallback_(); });
-    line->addWidget(bannerAction_);
-    auto *dismiss = button(QStringLiteral("✕"));
-    dismiss->setObjectName("bannerClose");
-    dismiss->setAccessibleName(QStringLiteral("Dismiss message"));
-    connect(dismiss, &QPushButton::clicked, this, [this] { hideBanner(); });
-    line->addWidget(dismiss);
-    banner_->hide();
-    layout->addWidget(banner_);
+    // What the DJ should know is a short chip in the toolbar; tapping it says it in full. Nothing covers the decks.
+    chip_ = new QPushButton;
+    chip_->setObjectName("chip");
+    chip_->setFocusPolicy(Qt::NoFocus);
+    chip_->hide();
+    connect(chip_, &QPushButton::clicked, this, [this] { openChip(); });
+    top->insertWidget(top->indexOf(status_), chip_);
     bannerTimer_.setSingleShot(true);
     connect(&bannerTimer_, &QTimer::timeout, this, [this] { hideBanner(); });
 
@@ -437,34 +441,89 @@ void MainWindow::readouts() {
     const QString colour = b->plugged ? "#2fd16b" : b->percent <= 20 ? "#ff4d4d" : b->percent <= 40 ? "#ff9f1a" : "#d9dde2";
     battery_->setText(QStringLiteral("<span style=\"color:%1\">%2 %3%</span>").arg(colour, b->plugged ? QStringLiteral("⚡") : QStringLiteral("▮")).arg(b->percent));
     if (plugged_ == true && !b->plugged) {
-        showBanner(QStringLiteral("Running on battery: %1%. Check the charger.").arg(b->percent), "warn", {}, {}, 15000, "battery");
+        showBanner(QStringLiteral("Running on battery: %1%. Check the charger.").arg(b->percent), "warn", {}, {}, 15000, "battery", QStringLiteral("BATTERY %1%").arg(b->percent));
         qCWarning(lcWindow) << "Charger unplugged at" << b->percent << "%";
     } else if (b->plugged && bannerKey_ == "battery") {
         hideBanner("battery");
     }
     if (!b->plugged && b->percent <= 15 && bannerKey_ != "battery")
-        showBanner(QStringLiteral("Battery low: %1%. Plug in the charger.").arg(b->percent), "warn", {}, {}, 0, "battery");
+        showBanner(QStringLiteral("Battery low: %1%. Plug in the charger.").arg(b->percent), "warn", {}, {}, 0, "battery", QStringLiteral("BATTERY %1%").arg(b->percent));
     plugged_ = b->plugged;
 }
 
+namespace {
+// The two or three words on the chip, when the caller gave none.
+QString briefFor(const QString &key, const QString &tone) {
+    static const std::map<QString, QString> words{
+        {"notice", "NOTICE"}, {"learn", "LEARNING"}, {"port", "OSC PORT"}, {"osc", "NOT LINKED"}, {"restart", "DECK INFO"},
+        {"djay", "NO DJAY"}, {"monitor", "MONITOR"}, {"diagnostics", "GITHUB"}, {"restart-djay", "DJAY"}, {"power", "CLOSING"}};
+    const auto it = words.find(key);
+    if (it != words.end()) return it->second;
+    return tone == QLatin1String("warn") ? QStringLiteral("WARNING") : QStringLiteral("NOTE");
+}
+}  // namespace
+
 void MainWindow::showBanner(const QString &text, const QString &tone, const QString &action, std::function<void()> callback,
-                            int timeoutMs, const QString &key) {
+                            int timeoutMs, const QString &key, const QString &brief) {
     bannerKey_ = key;
-    bannerText_->setText(text);
-    mark(banner_, "tone", tone);
+    bannerText_ = text;
+    bannerAction_ = action;
     bannerCallback_ = std::move(callback);
-    bannerAction_->setText(action);
-    bannerAction_->setVisible(!action.isEmpty());
-    banner_->show();
+    chip_->setText(brief.isEmpty() ? briefFor(key, tone) : brief);
+    chip_->setAccessibleName(text);
+    chip_->setToolTip(text);
+    mark(chip_, "tone", tone);
+    chip_->show();
+    if (chipText_) chipText_->setText(text);   // open already: it keeps up
     if (timeoutMs) bannerTimer_.start(timeoutMs);
     else bannerTimer_.stop();
 }
 
 void MainWindow::hideBanner(const QString &key) {
     if (key.isEmpty() || key == bannerKey_) {
-        banner_->hide();
+        chip_->hide();
+        if (chipBox_) chipBox_->close();
         bannerKey_.clear();
     }
+}
+
+void MainWindow::openChip() {
+    // The whole message under its chip; a tap anywhere else puts it away.
+    auto *box = new QFrame(this, Qt::Popup);
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    box->setObjectName("chipBox");
+    auto *layout = new QVBoxLayout(box);
+    layout->setContentsMargins(18, 14, 18, 14);
+    layout->setSpacing(12);
+    auto *text = new QLabel(bannerText_);
+    text->setWordWrap(true);
+    text->setFixedWidth(420);
+    layout->addWidget(text);
+    auto *row = new QHBoxLayout;
+    row->addStretch();
+    layout->addLayout(row);
+    const auto add = [&](const QString &title) {
+        auto *b = new QPushButton(title);
+        b->setMinimumSize(120, 44);
+        row->addWidget(b);
+        return b;
+    };
+    if (!bannerAction_.isEmpty())
+        connect(add(bannerAction_), &QPushButton::clicked, box, [this, box, run = bannerCallback_] {
+            box->close();
+            if (run) run();
+        });
+    connect(add(QStringLiteral("DISMISS")), &QPushButton::clicked, box, [this, box] {
+        box->close();
+        hideBanner();
+    });
+    chipBox_ = box;
+    chipText_ = text;
+    box->adjustSize();
+    const QPoint under = chip_->mapToGlobal(QPoint(chip_->width() / 2, chip_->height() + 8));
+    const QRect area = screen()->geometry();
+    box->move(std::clamp(under.x() - box->width() / 2, area.left() + 8, area.right() - box->width() - 8), under.y());
+    box->show();
 }
 
 // --- Navigation ------------------------------------------------------------------------------------------
@@ -788,6 +847,17 @@ void MainWindow::syncLoadTargets() {
     std::set<int> playing;
     for (int i = 0; i < 4; ++i) if (session_->playing(i)) playing.insert(i);
     browser_->setDecks(loaded, session_->loadUnavailable(), session_->order(), playing);
+    // The deck to mix from: the playing master, else a playing deck, else the master or any loaded one.
+    int from = -1, best = 0, key = -1;
+    for (int i = 0; i < 4; ++i) {
+        const auto &status = session_->deck(i).status;
+        if (!status || !status->loaded) continue;
+        const int k = status->key >= 0 ? status->key : status->songKey;   // as it sounds now
+        const bool master = session_->flags(i).master;
+        const int rank = session_->playing(i) ? (master ? 4 : 3) : master ? 2 : 1;
+        if (k >= 0 && rank > best) { from = i; best = rank; key = k; }
+    }
+    browser_->setMatchKey(key, from);
 }
 
 QString MainWindow::controllerSummary() const {
@@ -814,41 +884,67 @@ void MainWindow::grabController() {
 
 void MainWindow::rest() {
     // The screen stays on, and Windows awake, through a set. Left alone with nothing playing for the minutes in
-    // Settings, Wave lets go; on stage it then puts the computer to sleep itself, as djay's open audio holds Windows up.
+    // Settings, Wave blacks the screen and puts the computer to sleep itself (djay's open audio holds Windows up).
     const double t = now();
-    bool touched = t - restTick_ > 5 || updating_ || closingDjay_;   // woke from a sleep, or busy
+    const bool woke = t - restTick_ > 5;
     restTick_ = t;
+    bool touched = woke || updating_ || closingDjay_;
     if (const uint32_t input = host::power::lastInput(); input != lastInput_) {
         lastInput_ = input;
         touched = true;
     }
-    bool playing = false;
+    bool deck = false;   // a deck playing or moved: a cue, a jog wheel on a stopped one
     for (int i = 0; i < 4; ++i) {
         const double at = session_->position(i).value_or(-1);
-        if (std::abs(at - restPositions_[size_t(i)]) > .05) touched = true;   // a cue, a jog wheel on a stopped deck
+        if (std::abs(at - restPositions_[size_t(i)]) > .05) deck = true;
         restPositions_[size_t(i)] = at;
-        playing = playing || session_->playing(i);
+        deck = deck || session_->playing(i);
     }
-    if (touched || playing) idle_.touched(t);
-    const IdleRest::Now state = idle_.at(t, session_->settings.number("sleep_after"));
-    if (state.stayAwake != awake_) {
-        awake_ = state.stayAwake;
+    if (deck) blackScreen(false);
+    if (touched || deck) idle_.touched(t);
+    const IdleRest::Now state = idle_.at(t, session_->settings.number("sleep_minutes"));
+    const bool black = black_ && black_->isVisible();
+    if ((state.stayAwake && !black) != awake_) {
+        awake_ = state.stayAwake && !black;
         keepAwake(awake_);
-        qCInfo(lcWindow) << (awake_ ? "Keeping the screen awake" : "Nothing playing, nothing touched: letting the computer rest");
+        qCInfo(lcWindow) << (awake_ ? "Keeping the screen awake" : "Letting the computer rest");
     }
-    const bool onStage = isActiveWindow() || djayShown_;   // in another program, Windows' own timers decide
-    if (state.warnSeconds && onStage)
+    // On the DJ account Wave is the computer's screen, whatever is in front. Elsewhere, in another program, Windows'
+    // own timers decide.
+    const bool onStage = appliance() || isActiveWindow() || djayShown_;
+    if (state.warnSeconds && onStage && !black)
         showBanner(QStringLiteral("Nothing is playing: going to sleep in %1 s. Touch the screen to stay awake.").arg(state.warnSeconds),
-                   "warn", {}, {}, 0, "sleep");
+                   "warn", {}, {}, 0, "sleep", QStringLiteral("SLEEP %1").arg(state.warnSeconds));
     else if (bannerKey_ == QLatin1String("sleep"))
         hideBanner("sleep");
     if (state.sleep && onStage) {
-        qCInfo(lcWindow) << "Idle: going to sleep";
+        qCInfo(lcWindow) << "Nothing playing, nothing touched: black screen, then sleep";
         persist();
-        if (const QString why = host::power::sleep(); !why.isEmpty()) showBanner(QStringLiteral("Didn't sleep: ") + why, "warn", {}, {}, 6000);
-        idle_.touched(now());   // awake again: the minutes start over
-        restTick_ = now();
+        blackScreen(true);
+        QTimer::singleShot(700, this, [this] {
+            if (!black_ || !black_->isVisible()) return;   // touched meanwhile
+            const double before = now();
+            if (qEnvironmentVariableIsSet("DJAY_WAVE_NO_SLEEP")) { qCInfo(lcWindow) << "(not sleeping: DJAY_WAVE_NO_SLEEP)"; return; }
+            if (const QString why = host::power::sleep(); !why.isEmpty()) qCWarning(lcWindow) << "Didn't sleep:" << why;
+            if (now() - before > 5) blackScreen(false);   // it slept, and this is the morning after
+        });
     }
+}
+
+void MainWindow::blackScreen(bool on) {
+    // Black until touched, so the screen is dark even where Windows won't sleep.
+    if (!on) {
+        if (!black_ || !black_->isVisible()) return;
+        black_->hide();
+        idle_.touched(now());
+        if (!djayShown_) { raise(); activateWindow(); }
+        return;
+    }
+    if (!black_) black_ = new BlackScreen(this, [this] { blackScreen(false); });
+    black_->setGeometry(screen()->geometry());
+    black_->show();
+    black_->raise();
+    black_->activateWindow();
 }
 
 void MainWindow::watch() {
@@ -901,7 +997,7 @@ void MainWindow::persist() { session_->save(); }
 void MainWindow::setView(const QString &key, const QVariant &value) {
     session_->settings.setView(key, value);
     if (key == "zoom_beats") session_->endKnobZoom();
-    if (key == "sleep_after") idle_.touched(now());
+    if (key == "sleep_minutes") idle_.touched(now());
     if (key == "tap_to_open") browser_->setOpenOn(value.toString());
     if (key == "keyboard") { browser_->setKeyboard(value.toString()); touch_.apply(); syncNav(); }
     if (key == "touch_keyboard_off") touch_.apply();
@@ -1142,6 +1238,7 @@ bool MainWindow::nativeEvent(const QByteArray &type, void *message, qintptr *res
     if (type == "windows_generic_MSG" && msg && (msg->message == WM_QUERYENDSESSION || msg->message == WM_ENDSESSION)) powering_ = true;
     if (type == "windows_generic_MSG" && msg && msg->message == WM_POWERBROADCAST && msg->wParam == PBT_APMRESUMEAUTOMATIC) {
         qCInfo(lcWindow) << "Woke from sleep";
+        blackScreen(false);
         connectedScreen_ = nullptr;
         for (int ms : {1500, 5000}) QTimer::singleShot(ms, this, &MainWindow::ensureDisplay);
     }
@@ -1313,7 +1410,7 @@ void MainWindow::showPowerMenu() {
 bool MainWindow::deckPlaying() {
     for (int i = 0; i < 4; ++i)
         if (session_->playing(i)) {
-            showBanner(QStringLiteral("Deck %1 is playing: stop it first").arg(i + 1), "warn", {}, {}, 6000);
+            showBanner(QStringLiteral("Deck %1 is playing: stop it first").arg(i + 1), "warn", {}, {}, 6000, {}, QStringLiteral("STOP DECK %1").arg(i + 1));
             return true;
         }
     return false;

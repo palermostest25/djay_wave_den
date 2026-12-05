@@ -1,4 +1,6 @@
 #include "ui/canvas.h"
+
+#include "ui/artwork.h"
 #include "core/keys.h"
 
 #include "app/session.h"
@@ -130,6 +132,7 @@ QString beatLabel(double beats) {
 }
 
 Canvas::Canvas(Session *session, QWidget *parent) : QWidget(parent), session_(session) {
+    connect(&Artwork::instance(), &Artwork::ready, this, [this] { update(); });
     setMinimumSize(560, 280);
     setAttribute(Qt::WA_OpaquePaintEvent);
     setAccessibleName(QStringLiteral("Stacked deck waveforms"));
@@ -551,13 +554,6 @@ const QPixmap &Canvas::overview(int idx, const DeckView &deck, const QSize &size
     return entry.pixmap;
 }
 
-QImage Canvas::cover(const QString &path) {
-    for (auto it = covers_.begin(); it != covers_.end(); ++it)
-        if (it->first == path) return it->second;
-    covers_.emplace_front(path, QImage(path));
-    while (covers_.size() > 16) covers_.pop_back();
-    return covers_.front().second;
-}
 
 void Canvas::drawInfo(QPainter &p, const QRectF &bounds, const std::vector<int> &order) {
     clocks_.clear();
@@ -641,7 +637,7 @@ void Canvas::drawPanel(QPainter &p, int idx, const QRectF &r) {
     const double row = top + 2 * line + gap;
     // Artwork (or an empty sleeve) with the play state on it.
     const QRectF art(inner.left(), row, big, big);
-    const QImage image = loaded && !deck.meta.artwork.isEmpty() && s.flag("artwork") ? cover(deck.meta.artwork) : QImage();
+    const QImage image = loaded && s.flag("artwork") ? Artwork::instance().get(deck.meta.path) : QImage();
     if (!image.isNull()) {
         p.setRenderHint(QPainter::SmoothPixmapTransform, true);
         p.drawImage(art, image);

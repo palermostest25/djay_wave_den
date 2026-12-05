@@ -7,6 +7,7 @@
 #include "core/clock.h"
 #include "core/osc.h"
 #include "host/midi.h"
+#include "ui/artwork.h"
 #include "ui/browser.h"
 #include "ui/canvas.h"
 #include "ui/mainwindow.h"
@@ -27,6 +28,8 @@
 #include <QStackedWidget>
 #include <QTableView>
 #include <QTemporaryDir>
+#include <QBuffer>
+#include <QtEndian>
 #include <QTest>
 
 using namespace wave;
@@ -93,6 +96,32 @@ private slots:
         QCOMPARE(int(out.size()), 3);
         QCOMPARE(out[0].address, QStringLiteral("/djay/turntable2/playback/segment"));
         QCOMPARE(decks.deck(1).gridTime, 12.5);
+    }
+
+    void coversAreReadFromTheFiles() {
+        QImage sleeve(300, 300, QImage::Format_RGB32);
+        sleeve.fill(Qt::red);
+        QByteArray jpeg;
+        QBuffer out(&jpeg);
+        QVERIFY(out.open(QIODevice::WriteOnly) && sleeve.save(&out, "JPG"));
+        const auto be = [](quint32 v) { QByteArray b(4, 0); qToBigEndian(v, b.data()); return b; };
+        const auto safe = [](quint32 v) { QByteArray b; for (int s : {21, 14, 7, 0}) b += char((v >> s) & 0x7f); return b; };
+        // An ID3v2.3 tag as MP3s carry it: a title, then the picture.
+        const QByteArray apic = QByteArray("\0image/jpeg\0\x03\0", 14) + jpeg;
+        const QByteArray frames = "TIT2" + be(2) + QByteArray("\0\0\0a", 4) + "APIC" + be(quint32(apic.size())) + QByteArray(2, 0) + apic;
+        const QByteArray tag = QByteArray("ID3\x03\0\0", 6) + safe(quint32(frames.size())) + frames;
+        QTemporaryDir dir;
+        const auto write = [&](const QString &name, const QByteArray &bytes) {
+            QFile f(dir.filePath(name));
+            if (f.open(QIODevice::WriteOnly)) f.write(bytes);
+            return f.fileName();
+        };
+        const QImage mp3 = Artwork::read(write("a.mp3", tag + QByteArray(64, 0)));
+        QVERIFY(!mp3.isNull() && mp3.width() == 192 && qRed(mp3.pixel(90, 90)) > 200);
+        // The same tag in an AIFF's chunk.
+        const QByteArray chunks = "AIFF" + QByteArray("SSND") + be(4) + QByteArray(4, 0) + "ID3 " + be(quint32(tag.size())) + tag;
+        QVERIFY(!Artwork::read(write("a.aif", "FORM" + be(quint32(chunks.size())) + chunks)).isNull());
+        QVERIFY(Artwork::read(write("b.mp3", QByteArray(64, 0))).isNull());
     }
 
     void theBridgeStateBecomesDecks() {
