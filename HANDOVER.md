@@ -57,7 +57,7 @@ Beatport previews); djay's window animates only while it is painted, so a PrintW
 Since v1.3.x: the bridge in djay (decks, djay's own waveforms, loading, the controller's
 browse controls), Rekordbox and USB sticks in the browser, sections/tempo/key markers.
 
-- Deck lamps: `Turntable` `syncMode`, `isSyncMaster`, `isKeyMatched`. djay has no key sync switch: its controller
+- Deck lamps: `Turntable` `syncButtonState` (not `syncMode`, which only follows once the deck plays), `isSyncMaster`, `isKeyMatched`. djay has no key sync switch: its controller
   "match key" (`turntableN.matchKey`) shifts the pitch once, and `isKeyMatched` then holds on both matching decks.
 - A streaming load: `loading` with `dur` 0, then the song with no analysis for a few seconds, then its waveform.
 - Everything the bridge does with djay's objects runs on djay's main thread (`onDjay` in `native/djay_bridge/bridge.cpp`).
