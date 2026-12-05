@@ -65,6 +65,8 @@ no longer hidden at automatic sign-in, so you may see it briefly at startup. Swi
 - **Decks**: two or four stacked waveforms with djay's own waveform and beat grid, a section colour for each part
   (Intro, Buildup, Drop...), key and tempo changes, hot cues and loops. Below them: title, artist, artwork, time, BPM,
   tempo, key and a whole-track overview.
+  Press **LOOP IN** and an orange highlight runs along with the playhead, counting beats, until **LOOP OUT** makes it
+  the loop.
   Each deck's panel shows djay's **SYNC**, **MASTER** and **KEY SYNC** (lit while djay says the deck's key matches). A
   new streaming track says **Loading** until djay has fetched and analysed it.
 - **Browser**: djay's library (tracks, playlists, artists, keys, history), your Rekordbox collection, and USB sticks
@@ -73,9 +75,10 @@ no longer hidden at automatic sign-in, so you may see it briefly at startup. Swi
 - **Controller**: while Wave is in front, the browse knob, push, BACK, VIEW and LOAD drive Wave's browser instead of
   djay's. There is nothing to set up; a control djay's own map leaves out can be taught in Settings › Browser.
 - **DJAY** (top bar): djay itself, in front, for anything only djay can do. **WAVE** brings Wave back, and
-  Windows' touch keyboard comes up
-  by itself when a text box has the cursor (djay's search, a sign-in page); **KEYBOARD** beside WAVE shows or hides it.
-  Windows' own keyboard is allowed while you are there, and set back as it was when you leave.
+  **KEYBOARD** beside it shows or hides
+  Windows' touch keyboard.
+- **Windows' keyboard outside Wave**: whenever another program is in front (djay, a sign-in page, the desktop), the
+  touch keyboard comes up by itself in a text box. Back in Wave, Windows' setting is as it was.
 - **BEATPORT** and **SPOTIFY** (bottom of the browser): djay in front with its library large on that service. Sign in
   there once, in djay. When a track lands on a deck, Wave comes back with its waveform.
 - **Settings**: deck order, waveform source and colours, zoom, deck information, screen and touch keyboard, booth
