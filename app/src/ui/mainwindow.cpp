@@ -149,6 +149,11 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
     djayButton_->setToolTip(QStringLiteral("djay itself, in front of Wave. Tap Wave to come back."));
     if (session_->demo()) djayButton_->hide();
     top->addWidget(djayButton_);
+    restartButton_ = toolbarButton(QStringLiteral("RESTART DJAY"), [this] { restartDjay(); });
+    restartButton_->setAccessibleName(QStringLiteral("Restart djay"));
+    restartButton_->setToolTip(QStringLiteral("Close djay and start it again. Wave stays."));
+    if (session_->demo()) restartButton_->hide();
+    top->addWidget(restartButton_);
     keyboardButton_ = toolbarButton(QString(), [this] { toggleKeyboard(); });
     keyboardButton_->setIcon(keyboardIcon());
     keyboardButton_->setIconSize(QSize(30, 20));
@@ -186,8 +191,8 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
     minimiseButton_->setToolTip(QStringLiteral("Minimise Wave"));
     top->addWidget(minimiseButton_);
     closeButton_ = toolbarButton(QString(QChar(0x2715)), [this] { appliance() ? showPowerMenu() : void(close()); });
-    closeButton_->setAccessibleName(appliance() ? QStringLiteral("Sleep, restart, shut down or sign out") : QStringLiteral("Close Wave"));
-    closeButton_->setToolTip(appliance() ? QStringLiteral("Sleep, restart, shut down or sign out") : QStringLiteral("Close Wave"));
+    closeButton_->setAccessibleName(appliance() ? QStringLiteral("Sleep, restart, shut down or leave") : QStringLiteral("Close Wave"));
+    closeButton_->setToolTip(appliance() ? QStringLiteral("Sleep, restart, shut down or leave") : QStringLiteral("Close Wave"));
     top->addWidget(closeButton_);
     for (QLabel *l : {status_, battery_}) {
         l->setMinimumWidth(1);
@@ -1221,29 +1226,31 @@ void MainWindow::showPowerMenu() {
     auto *layout = new QVBoxLayout(&box);
     layout->setContentsMargins(24, 20, 24, 20);
     layout->setSpacing(14);
-    auto *question = new QLabel(QStringLiteral("Sleep, restart, shut down or sign out?"));
+    auto *question = new QLabel(QStringLiteral("Sleep, restart, shut down or leave?"));
     question->setStyleSheet(QStringLiteral("font-size:20px; font-weight:700;"));
     layout->addWidget(question);
-    layout->addWidget(new QLabel(QStringLiteral("SIGN OUT closes djay and Wave, so you can pick your other account.\n"
-                                                "DESKTOP shows Windows' desktop; Wave stays open.")));
+    layout->addWidget(new QLabel(QStringLiteral("QUIT TO DESKTOP closes djay and Wave and leaves you on Windows' desktop.\n"
+                                                "DESKTOP shows the desktop with djay and Wave still running.\n"
+                                                "SIGN OUT closes both, so you can pick your other account.")));
     auto *grid = new QGridLayout;
     grid->setSpacing(10);
     layout->addLayout(grid);
     QAbstractButton *chosen = nullptr;
-    const auto button = [&](const QString &text, int at) {   // two rows of three, for fingertips
+    const auto button = [&](const QString &text, int row, int column, int columns = 1) {   // big, for fingertips
         auto *b = new QPushButton(text);
-        b->setMinimumSize(170, 60);
+        b->setMinimumSize(190, 60);
         b->setAutoDefault(false);
-        grid->addWidget(b, at / 3, at % 3);
+        grid->addWidget(b, row, column, 1, columns);
         connect(b, &QPushButton::clicked, &box, [&chosen, &box, b] { chosen = b; box.accept(); });
         return b;
     };
-    QPushButton *sleep = button(QStringLiteral("SLEEP"), 0);
-    QPushButton *restart = button(QStringLiteral("RESTART"), 1);
-    QPushButton *off = button(QStringLiteral("SHUT DOWN"), 2);
-    QPushButton *leave = button(QStringLiteral("SIGN OUT"), 3);
-    QPushButton *desk = button(QStringLiteral("DESKTOP"), 4);
-    button(QStringLiteral("CANCEL"), 5);
+    QPushButton *sleep = button(QStringLiteral("SLEEP"), 0, 0);
+    QPushButton *restart = button(QStringLiteral("RESTART PC"), 0, 1);
+    QPushButton *off = button(QStringLiteral("SHUT DOWN"), 0, 2);
+    QPushButton *leave = button(QStringLiteral("SIGN OUT"), 1, 0);
+    QPushButton *desk = button(QStringLiteral("DESKTOP"), 1, 1);
+    QPushButton *quit = button(QStringLiteral("QUIT TO DESKTOP"), 1, 2);
+    button(QStringLiteral("CANCEL"), 2, 0, 3);
     box.exec();
     if (chosen == sleep) {
         qCInfo(lcWindow) << "Appliance: sleep";
@@ -1253,6 +1260,8 @@ void MainWindow::showPowerMenu() {
         powerOff(chosen == restart);
     } else if (chosen == leave) {
         signOut();
+    } else if (chosen == quit) {
+        quitToDesktop();
     } else if (chosen == desk) {
         qCInfo(lcWindow) << "Appliance: Windows' desktop for maintenance";
         if (const QString why = host::power::desktop(); !why.isEmpty()) { showBanner(why, "warn", {}, {}, 6000); return; }
@@ -1261,12 +1270,83 @@ void MainWindow::showPowerMenu() {
     }
 }
 
-void MainWindow::powerOff(bool restart) {
+bool MainWindow::deckPlaying() {
     for (int i = 0; i < 4; ++i)
         if (session_->playing(i)) {
             showBanner(QStringLiteral("Deck %1 is playing: stop it first").arg(i + 1), "warn", {}, {}, 6000);
+            return true;
+        }
+    return false;
+}
+
+void MainWindow::closeDjayThen(std::function<void(bool closed)> then) {
+    // djay closes in its own time, so that it saves its library; and Wave mustn't start it again meanwhile.
+    closingDjay_ = true;
+    djayStartedAt_ = now();
+    host::closeDjay();
+    const double asked = now();
+    auto *wait = new QTimer(this);
+    connect(wait, &QTimer::timeout, this, [this, wait, asked, then] {
+        if (host::djayPid() && now() - asked < 8) return;
+        wait->stop();
+        wait->deleteLater();
+        closingDjay_ = false;
+        then(!host::djayPid());
+    });
+    wait->start(250);
+}
+
+void MainWindow::restartDjay() {
+    if (session_->demo() || closingDjay_ || deckPlaying()) return;
+    if (host::djayPid()) {   // asked first: one stray tap shouldn't take djay away
+        QDialog box(this);
+        box.setWindowTitle(QStringLiteral("djay Wave"));
+        auto *layout = new QVBoxLayout(&box);
+        layout->setContentsMargins(24, 20, 24, 20);
+        layout->setSpacing(14);
+        auto *question = new QLabel(QStringLiteral("Restart djay?"));
+        question->setStyleSheet(QStringLiteral("font-size:20px; font-weight:700;"));
+        layout->addWidget(question);
+        layout->addWidget(new QLabel(QStringLiteral("djay closes and opens again. Wave stays.")));
+        auto *row = new QHBoxLayout;
+        row->setSpacing(10);
+        layout->addLayout(row);
+        const auto button = [&](const QString &text) {
+            auto *b = new QPushButton(text);
+            b->setMinimumSize(190, 60);
+            b->setAutoDefault(false);
+            row->addWidget(b);
+            return b;
+        };
+        connect(button(QStringLiteral("RESTART DJAY")), &QPushButton::clicked, &box, &QDialog::accept);
+        connect(button(QStringLiteral("CANCEL")), &QPushButton::clicked, &box, &QDialog::reject);
+        if (box.exec() != QDialog::Accepted || closingDjay_ || deckPlaying()) return;   // the controller may have started one
+    }
+    qCInfo(lcWindow) << "Restarting djay";
+    showBanner(QStringLiteral("Restarting djay…"), "info", {}, {}, 0, "restart-djay");
+    closeDjayThen([this](bool closed) {
+        if (!closed) {
+            qCInfo(lcWindow) << "djay did not close";
+            showBanner(QStringLiteral("djay didn't close. It may be asking something."), "warn", QStringLiteral("SHOW DJAY"),
+                       [this] { showDjay(); }, 15000, "restart-djay");
             return;
         }
+        closingDjay_ = true;
+        QTimer::singleShot(1000, this, [this] {   // Windows takes a moment to let go of a closed app
+            closingDjay_ = false;
+            djayStartedAt_ = now();
+            if (const QString why = host::openInDjay(); !why.isEmpty()) {
+                showBanner(why, "warn", {}, {}, 8000, "restart-djay");
+                return;
+            }
+            reclaimUntil_ = now() + 12;   // djay's window opens over Wave: Wave comes back in front
+            showBanner(QStringLiteral("djay is starting again…"), "info", {}, {}, 8000, "restart-djay");
+        });
+    });
+}
+
+void MainWindow::powerOff(bool restart) {
+    if (closingDjay_ || deckPlaying()) return;
     qCInfo(lcWindow) << "Appliance:" << (restart ? "restart" : "shut down");
     powering_ = true;
     persist();
@@ -1279,31 +1359,42 @@ void MainWindow::powerOff(bool restart) {
 }
 
 void MainWindow::signOut() {
-    for (int i = 0; i < 4; ++i)
-        if (session_->playing(i)) {
-            showBanner(QStringLiteral("Deck %1 is playing: stop it first").arg(i + 1), "warn", {}, {}, 6000);
-            return;
-        }
+    if (closingDjay_ || deckPlaying()) return;
     qCInfo(lcWindow) << "Appliance: sign out";
     powering_ = true;
     persist();
     showBanner(QStringLiteral("Signing out…"), "info", {}, {}, 0, "power");
-    // djay closes first, in its own time, so that it saves its library; and Wave mustn't start it again.
-    djayStartedAt_ = now();
-    host::closeDjay();
-    const double asked = now();
-    auto *wait = new QTimer(this);
-    connect(wait, &QTimer::timeout, this, [this, wait, asked] {
-        if (host::djayPid() && now() - asked < 8) return;
-        wait->stop();
-        wait->deleteLater();
+    closeDjayThen([this](bool) {   // signing out closes a djay that wouldn't
         if (const QString why = host::power::signOut(); !why.isEmpty()) {
             powering_ = false;
             hideBanner("power");
             showBanner(why, "warn", {}, {}, 8000);
         }
     });
-    wait->start(250);
+}
+
+void MainWindow::quitToDesktop() {
+    if (closingDjay_ || deckPlaying()) return;
+    // The desktop first: Wave is this account's shell, and closing it with nothing behind would leave a black screen.
+    if (const QString why = host::power::desktop(); !why.isEmpty()) {
+        showBanner(why, "warn", {}, {}, 8000);
+        return;
+    }
+    qCInfo(lcWindow) << "Appliance: closing djay and Wave, to Windows' desktop";
+    persist();
+    showBanner(QStringLiteral("Closing djay…"), "info", {}, {}, 0, "power");
+    closeDjayThen([this](bool closed) {
+        if (!closed || !host::power::desktopRunning()) {
+            qCInfo(lcWindow) << "Not quitting:" << (closed ? "no desktop yet" : "djay did not close");
+            hideBanner("power");
+            showBanner(closed ? QStringLiteral("Windows' desktop didn't appear: Wave stays.")
+                              : QStringLiteral("djay didn't close. It may be asking something."), "warn", {}, {}, 10000);
+            return;
+        }
+        powering_ = true;
+        close();
+        QApplication::quit();
+    });
 }
 
 void MainWindow::closeEvent(QCloseEvent *e) {

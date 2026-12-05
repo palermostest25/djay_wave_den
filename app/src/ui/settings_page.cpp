@@ -372,8 +372,9 @@ void SettingsPage::build() {
            QStringLiteral("If the beats you hear land before or after the playhead, move the waveforms by this much (+ moves them ahead)."));
     p->card(QStringLiteral("djay itself"));
     p->row(QStringLiteral("Start djay with Wave"), sw("start_djay"), QStringLiteral("djay starts when Wave does, if it isn't running."));
-    p->row(QStringLiteral("djay"), buttons({action(QStringLiteral("SHOW DJAY"), [this] { window_->showDjay(); })}),
-           QStringLiteral("djay in front, for anything only it can do. Tap Wave to come back."));
+    p->row(QStringLiteral("djay"), buttons({action(QStringLiteral("SHOW DJAY"), [this] { window_->showDjay(); }),
+                                             action(QStringLiteral("RESTART DJAY"), [this] { window_->restartDjay(); })}),
+           QStringLiteral("SHOW DJAY puts djay in front, for anything only it can do (tap Wave to come back). RESTART DJAY closes and reopens it."));
     p->row(QStringLiteral("Set-up guide"), buttons({action(QStringLiteral("SET-UP GUIDE"), [this] { window_->openGuide(); })}),
            QStringLiteral("Checks, djay, Beatport and Spotify sign-in, four decks."));
     p->row(QStringLiteral("Loading"), nullptr,

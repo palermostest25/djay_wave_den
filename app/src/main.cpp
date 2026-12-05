@@ -171,6 +171,18 @@ int main(int argc, char **argv) {
     }
     wave::Updater::cleanUp();
     wave::Session session(args.isSet(config) ? args.value(config) : wave::settingsFile(), demoMode);
+    // QUIT TO DESKTOP leaves the DJ account with no Wave. Opened again from its desktop (no --appliance), it is the
+    // same Wave as at sign-in, with the same X menu.
+    if (!demoMode && !smokeTest) {
+        if (wave::desktopAccount() && !session.settings.flag("dj_account")) {
+            session.settings.setView("dj_account", true);
+            session.save();
+        } else if (!wave::appliance() && session.settings.flag("dj_account")) {
+            qCInfo(lcMain) << "The DJ account: as at sign-in";
+            wave::setAppliance(true);
+            wave::setDesktopAccount(true);
+        }
+    }
     wave::MainWindow window(&session);
 #ifdef Q_OS_WIN
     // The startup screen, until Wave fills its monitor and djay is heard (or plainly isn't yet): then it fades.

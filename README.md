@@ -47,8 +47,12 @@ Already have djay Wave on your administrator account? Settings > System > **SET 
   other account has PRO: use djay's **Restore Purchases** (on its PRO screen, or menu > Account) with the Microsoft Store
   signed in as whoever bought it, or sign in to your djay account. djay's controller support and four decks need PRO.
   Wave itself works without PRO and needs nothing set in djay (no OSC).
-- **X** offers sleep, restart, shut down, **SIGN OUT** and **DESKTOP**. **SIGN OUT** closes djay and Wave and shows the
-  sign-in screen, for your other account. It refuses while a deck is playing.
+- **X** offers sleep, restart PC, shut down, **SIGN OUT**, **DESKTOP** and **QUIT TO DESKTOP**.
+  - **SIGN OUT** closes djay and Wave and shows the sign-in screen, for your other account.
+  - **DESKTOP** shows Windows' desktop with djay and Wave still running.
+  - **QUIT TO DESKTOP** closes djay and Wave and leaves you on Windows' desktop. The **djay Wave** shortcut there (or
+    signing out and in) brings it back as before.
+  - Nothing that closes djay happens while a deck is playing.
 - The Windows key stays blocked, as Rekordbox Wave set it up: use the taskbar.
 
 ### Switch back, or if something goes wrong
@@ -77,14 +81,16 @@ no longer hidden at automatic sign-in, so you may see it briefly at startup. Swi
 - **DJAY** (top bar): djay itself, in front, for anything only djay can do. **WAVE** brings Wave back, and
   **KEYBOARD** beside it shows or hides
   Windows' touch keyboard.
+- **RESTART DJAY** (top bar, and Settings > DJAY): closes djay and starts it again while Wave stays. It asks first, and
+  refuses while a deck is playing. djay comes back with empty decks.
 - **Windows' keyboard outside Wave**: whenever another program is in front (djay, a sign-in page, the desktop), the
   touch keyboard comes up by itself in a text box. Back in Wave, Windows' setting is as it was.
 - **BEATPORT** and **SPOTIFY** (bottom of the browser): djay in front with its library large on that service. Sign in
   there once, in djay. When a track lands on a deck, Wave comes back with its waveform.
 - **Settings**: deck order, waveform source and colours, zoom, deck information, screen and touch keyboard, booth
   dimmer, profiles, the set-up guide.
-- **As a dedicated screen**: `--appliance` fills the screen and makes **X** offer sleep, restart, shut down, sign out and
-  the desktop; adding `--desktop` also starts Windows' desktop behind Wave.
+- **As a dedicated screen**: `--appliance` fills the screen and makes **X** offer sleep, restart, shut down, sign out, the
+  desktop and quitting to it; adding `--desktop` also starts Windows' desktop behind Wave.
 
 ## Known limits
 

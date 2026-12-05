@@ -64,6 +64,8 @@ public:
     void openLog();
     void sendDiagnostics();
     void showPowerMenu();
+    void restartDjay();                   // djay closed and started again; Wave stays
+    void quitToDesktop();                 // djay and Wave closed, Windows' desktop left (appliance)
     void signOut();                       // djay closed, then this account signed out (appliance)
     void startDesktop();                  // Windows' desktop behind Wave, which stays in front
     void openGuide();                     // the set-up guide: checks, djay, Beatport, Spotify, four decks
@@ -103,6 +105,8 @@ private:
     void onController(midi::Kind kind, int value, int deck);
     void syncLoadTargets();
     void comeBack();                      // after djay took the foreground to load a track
+    bool deckPlaying();                   // and says so: nothing closes under a playing deck
+    void closeDjayThen(std::function<void(bool closed)> then);   // asked to close, given 8 seconds
     void showDjayButtons(bool on);        // WAVE, over djay where its own DJAY button was, and KEYBOARD beside it
     void leaveDjay();                     // djay is no longer the screen: its buttons, keyboard and library size go back
     void toggleDjayKeyboard();            // KEYBOARD over djay: Windows' touch keyboard, allowed again while it is up
@@ -123,7 +127,7 @@ private:
     QWidget *root_;
     QFrame *toolbar_;
     Segmented *count_;
-    QPushButton *browseButton_, *djayButton_, *installButton_, *updateButton_, *settingsButton_, *minimiseButton_, *closeButton_,
+    QPushButton *browseButton_, *djayButton_, *restartButton_, *installButton_, *updateButton_, *settingsButton_, *minimiseButton_, *closeButton_,
         *keyboardButton_ = nullptr;
     QLabel *status_, *battery_, *clock_;
     QFrame *banner_;
@@ -151,6 +155,7 @@ private:
     double reclaimUntil_ = 0;            // djay was handed a track: Wave takes the foreground back until then
     double startedAt_ = 0, djayStartedAt_ = 0;
     bool restartHinted_ = false;
+    bool closingDjay_ = false;            // RESTART DJAY, SIGN OUT or QUIT TO DESKTOP under way
     std::optional<midi::Kind> learning_;
     int learningDeck_ = -1;
     bool controllerSeen_ = false;
