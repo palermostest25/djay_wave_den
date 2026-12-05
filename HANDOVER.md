@@ -48,7 +48,7 @@ were done there.
 
 ## State of the app
 
-**Read START_HERE.md for the task.** Releases are published without asking the owner. v1.5.3: RESTART DJAY and X > QUIT
+**Read START_HERE.md for the task.** Releases are published without asking the owner. v1.5.4: Wave holds the screen awake only until left alone (`core/idle.h`), and sleeps the PC itself, since djay's open audio keeps Windows from idle sleep; never run on a real sleep. v1.5.3: RESTART DJAY and X > QUIT
 TO DESKTOP. djay ignores a close while decks play, so both refuse then; a restarted djay has empty decks. v1.5.1: loop-in highlight
 (`Turntable` `loopInPointArmed` and `virtualLoopStart`), Windows' keyboard whenever Wave isn't in front, and the add-on waits
 indefinitely for decks. v1.5.0 adds the deck lamps and Loading state, and djay Wave on Rekordbox Wave's DJ account (below). v1.4.0 added KEYBOARD over djay and the BEATPORT/SPOTIFY buttons (bridge command

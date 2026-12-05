@@ -5,11 +5,14 @@
 
 #include "app/gig.h"
 #include "app/updater.h"
+#include "core/idle.h"
 #include "host/midi.h"
 
 #include <QMainWindow>
 #include <QPointer>
 #include <QTimer>
+
+#include <array>
 
 #include <functional>
 #include <map>
@@ -96,6 +99,7 @@ private:
     void frame();
     void paceFrames();
     void watch();                         // four times a second: djay, OSC, the decks
+    void rest();                          // the screen awake through a set; asleep when left alone
     void readouts();                      // once a second: clock, battery
     void updateStatus();
     void syncNav();
@@ -156,6 +160,11 @@ private:
     double startedAt_ = 0, djayStartedAt_ = 0;
     bool restartHinted_ = false;
     bool closingDjay_ = false;            // RESTART DJAY, SIGN OUT or QUIT TO DESKTOP under way
+    IdleRest idle_;
+    bool awake_ = false;                  // Windows has been told to keep the screen on
+    uint32_t lastInput_ = 0;
+    double restTick_ = 0;
+    std::array<double, 4> restPositions_{-1, -1, -1, -1};
     std::optional<midi::Kind> learning_;
     int learningDeck_ = -1;
     bool controllerSeen_ = false;

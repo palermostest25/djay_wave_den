@@ -5,6 +5,7 @@
 #include "core/djaylib.h"
 #include "core/rekordbox.h"
 #include "core/djaymeta.h"
+#include "core/idle.h"
 #include "core/keys.h"
 #include "core/osc.h"
 #include "core/settings.h"
@@ -277,6 +278,23 @@ private slots:
         Settings u;
         QVERIFY(u.load(dir.filePath("p.json")));
         QCOMPARE(u.text("waveform_source"), QStringLiteral("djay"));
+    }
+
+    void restsOnlyWhenLeftAlone() {
+        IdleRest rest;
+        rest.touched(100);
+        QVERIFY(rest.at(100, 2).stayAwake);
+        QCOMPARE(rest.at(189, 2).warnSeconds, 0);
+        QCOMPARE(rest.at(190, 2).warnSeconds, 30);
+        QVERIFY(!rest.at(219, 2).sleep);
+        const auto due = rest.at(220, 2);
+        QVERIFY(due.sleep && !due.stayAwake);
+        QVERIFY(!rest.at(221, 2).sleep);      // once
+        rest.touched(230);
+        QVERIFY(rest.at(231, 2).stayAwake);   // a touch starts over
+        QVERIFY(rest.at(350, 2).sleep);
+        QVERIFY(rest.at(1e6, 0).stayAwake);   // never
+        QVERIFY(!rest.at(1e6, 0).sleep);
     }
 
     void tiles() {
