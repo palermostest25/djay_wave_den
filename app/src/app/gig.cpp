@@ -19,6 +19,7 @@
 #include <initguid.h>
 #include <objbase.h>
 #include <shobjidl.h>
+#include <uiautomation.h>
 #endif
 #ifdef Q_OS_MACOS
 #include <IOKit/ps/IOPSKeys.h>
@@ -328,7 +329,47 @@ void hideKeyboards() {
         tip->Release();
     }
 }
+QString focusedTextField() {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    if (!pid || pid == GetCurrentProcessId()) return {};
+    static IUIAutomation *automation = [] {
+        IUIAutomation2 *a = nullptr;
+        if (FAILED(CoCreateInstance(__uuidof(CUIAutomation8), nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&a))) || !a)
+            return static_cast<IUIAutomation *>(nullptr);
+        a->put_ConnectionTimeout(300);   // a program that has hung doesn't hang Wave
+        a->put_TransactionTimeout(300);
+        return static_cast<IUIAutomation *>(a);
+    }();
+    IUIAutomationElement *element = nullptr;
+    if (!automation || FAILED(automation->GetFocusedElement(&element)) || !element) return {};
+    QString id;
+    CONTROLTYPEID type = 0;
+    if (SUCCEEDED(element->get_CurrentControlType(&type)) && type == UIA_EditControlTypeId) {
+        BOOL readOnly = FALSE;
+        IUIAutomationValuePattern *value = nullptr;
+        if (SUCCEEDED(element->GetCurrentPatternAs(UIA_ValuePatternId, IID_PPV_ARGS(&value))) && value) {
+            value->get_CurrentIsReadOnly(&readOnly);
+            value->Release();
+        }
+        SAFEARRAY *parts = nullptr;
+        if (!readOnly && SUCCEEDED(element->GetRuntimeId(&parts)) && parts) {
+            id = QStringLiteral("field");
+            LONG first = 0, last = -1;
+            SafeArrayGetLBound(parts, 1, &first);
+            SafeArrayGetUBound(parts, 1, &last);
+            for (LONG i = first; i <= last; ++i) {
+                int part = 0;
+                if (SUCCEEDED(SafeArrayGetElement(parts, &i, &part))) id += QLatin1Char('.') + QString::number(part);
+            }
+            SafeArrayDestroy(parts);
+        }
+    }
+    element->Release();
+    return id;
+}
 #else
+QString focusedTextField() { return {}; }
 void showOnScreenKeyboard() {}
 bool onScreenKeyboardShown() { return false; }
 void hideKeyboards() {}

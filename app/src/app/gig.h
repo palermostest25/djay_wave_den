@@ -61,6 +61,9 @@ bool windowsKeyboardShown();
 void showOnScreenKeyboard();
 bool onScreenKeyboardShown();
 void hideKeyboards();                       // either one, whichever is up
+// The text box that has the cursor in another program (an id that tells one from another); "" when there is none.
+// Windows brings its keyboard up on some taps only, so Wave looks for itself while the DJ is out of Wave.
+QString focusedTextField();
 
 // Off while Wave runs with its own keyboard, back as it was when Wave closes. The setting to put back is
 // kept in Wave's settings, so a Wave that crashed restores it the next time.

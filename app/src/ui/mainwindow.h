@@ -107,6 +107,8 @@ private:
     void leaveDjay();                     // djay is no longer the screen: its buttons, keyboard and library size go back
     void toggleDjayKeyboard();            // KEYBOARD over djay: Windows' touch keyboard, allowed again while it is up
     void closeDjayKeyboard();
+    void allowKeyboard();                 // out of Wave: Windows' keyboard allowed, and up by itself in a text box
+    void raiseKeyboard();                 // the touch keyboard, or the On-Screen Keyboard if that doesn't come
     void offerUpdate();
     void ensureDisplay();
     void bind(QScreen *screen);
@@ -128,7 +130,7 @@ private:
     QPushButton *bannerAction_;
     std::function<void()> bannerCallback_;
     QString bannerKey_;
-    QTimer bannerTimer_, frameTimer_, watchTimer_, clockTimer_, screenTimer_, updateTimer_, saveTimer_;
+    QTimer bannerTimer_, frameTimer_, watchTimer_, clockTimer_, screenTimer_, updateTimer_, saveTimer_, fieldTimer_;
     QStackedWidget *pages_;
     Canvas *canvas_;
     BrowserPage *browser_;
@@ -142,7 +144,8 @@ private:
     bool onTop_ = false, powering_ = false, steppedBack_ = false, djayShown_ = false;
     QPushButton *backButton_ = nullptr, *djayKeyboardButton_ = nullptr;   // over djay
     bool streaming_ = false;              // djay was opened on a streaming service: a track on a deck comes back
-    bool djayKeyboard_ = false;           // KEYBOARD brought one up over djay
+    bool djayKeyboard_ = false;           // Wave brought one up over djay
+    QString fieldSeen_;                   // the text box it last came up for: put away, it stays away
     std::optional<int> touchModeBefore_;  // Windows' touch keyboard setting, changed for it
     double reclaimUntil_ = 0;            // djay was handed a track: Wave takes the foreground back until then
     double startedAt_ = 0, djayStartedAt_ = 0;

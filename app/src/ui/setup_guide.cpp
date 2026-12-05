@@ -172,7 +172,7 @@ void SetupGuide::showStep(int index) {
         const bool beatport = s == QLatin1String("beatport");
         const QString name = beatport ? QStringLiteral("Beatport") : QStringLiteral("Spotify");
         title = QStringLiteral("Sign in to %1").arg(name);
-        text = QStringLiteral("Tap OPEN %1, then log in inside djay with your own %2. The KEYBOARD button at the top brings up the keyboard.\n\n"
+        text = QStringLiteral("Tap OPEN %1, then log in inside djay with your own %2. The keyboard comes up in a text box; if not, tap KEYBOARD at the top.\n\n"
                               "When you're signed in, tap NEXT here.")
                    .arg(name.toUpper(), beatport ? QStringLiteral("Beatport streaming account") : QStringLiteral("Spotify Premium account"));
         action = QStringLiteral("OPEN %1").arg(name.toUpper());
