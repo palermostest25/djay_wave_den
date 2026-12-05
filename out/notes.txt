@@ -1,0 +1,11 @@
+djay 6.0.2438.0
+tracks: Wave Probe 124 -> C:\Users\runneradmin\Music\Wave Probe 124.wav 31752112 bytes
+tracks: Wave Probe 128 -> C:\Users\runneradmin\Music\Wave Probe 128.wav 31752112 bytes
+seed: C:\Users\runneradmin\AppData\Local\Packages\59BEBC1A.djay_e3tqh12mt5rj6\LocalCache\Local\Algoriddim\djay\Preferences\com.algoriddim.djay-windows.plist: ARDidShowOnboardingOnLaunch, ARFirstOpenVersion, ARUserHasSeenOnboarding, DJHasSeenAppIntroVersion, DJMainWindowIsFullScreen, OSCEnabled, OSCSendIPAddress, OSCSendPort
+launch 0 pid 8824
+launch 0 pid 8788
+inject: signature policy: MicrosoftSignedOnly=0 StoreSignedOnly=0 MitigationOptIn=0
+inject: dynamic code: ProhibitDynamicCode=0
+inject: AppContainer=0
+inject: LoadLibraryW returned e6690000 (0 = not loaded)
+djay still running: True

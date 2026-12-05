@@ -1,0 +1,18 @@
+autorelease pools: yes
+main window 000000000006025E subclassed
+bridge ready; decks 000001BB9A5D5388 000001BB9A5D5D08 000001BB9A5D5848 000001BB9A5D74C8
+controller: its browser controls can go to Wave
+Wave connected to the state pipe
+waveform sent for deck 2 (219078 bytes)
+deck 2 seg[0] <SongSegment 0xb2896f08: Trim @ 0.00>
+deck 2 seg[1] <SongSegment 0xb28975c8: Intro @ 0.48>
+deck 2 seg[2] <SongSegment 0xb2898248: Instrumental @ 23.71>
+analysis sent for deck 2 (211 bytes, after 1 tries)
+load deck 3 C:\djw\track128.wav -> 1
+deck 3: held stopped after the load
+deck 3 seg[0] <SongSegment 0xb2e70ac8: Intro @ 0.00>
+deck 3 seg[1] <SongSegment 0xb2e71688: Instrumental @ 22.50>
+analysis sent for deck 3 (181 bytes, after 8 tries)
+waveform sent for deck 3 (219168 bytes)
+state pipe closed
+

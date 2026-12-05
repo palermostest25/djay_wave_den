@@ -1,0 +1,4 @@
+djay window 000000000006025E client 1024x720 iconic 0
+method 0 (PrintWindow full content): ok 1, black 5.7% -> D:\a\djay_wave_den\djay_wave_den\out\grab-0.bmp
+method 1 (PrintWindow): ok 1, black 0.0% -> D:\a\djay_wave_den\djay_wave_den\out\grab-1.bmp
+method 2 (screen copy): ok 1, black 5.8% -> D:\a\djay_wave_den\djay_wave_den\out\grab-2.bmp
