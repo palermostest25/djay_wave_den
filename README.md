@@ -8,36 +8,57 @@ plays it; Wave is the screen.
 
 ## Install (Windows 11)
 
-1. Download **djay-Wave-Setup-Windows-x64.exe** from the
-   [latest release](https://github.com/palermostest25/djay_wave_den/releases/latest) and run it.
-   (**djay-Wave-Windows-x64.exe** is the same app without installing.)
-2. Start djay and Wave. There is nothing to set up in djay: Wave puts a small add-on into the running djay and reads
+1. Download **[djay-Wave-Setup-Windows-x64.exe](https://github.com/palermostest25/djay_wave_den/releases/latest/download/djay-Wave-Setup-Windows-x64.exe)**
+   and run it. If Windows says it protected your PC, press **More info > Run anyway**.
+   (**djay-Wave-Windows-x64.exe** on the [releases page](https://github.com/palermostest25/djay_wave_den/releases/latest)
+   is the same app without installing.)
+2. Install djay Pro from the Microsoft Store, if you haven't.
+3. Start djay and Wave. There is nothing to set up in djay: Wave puts a small add-on into the running djay and reads
    the decks from it.
 
 When a new release is out, **UPDATE** appears at the top. Stop every deck, update, then **close djay completely and
 open it again**, so the new add-on is loaded.
 
-## On Rekordbox Wave's DJ account (Windows IoT)
+## Using it on Rekordbox Wave's Windows IoT setup
 
-For a PC already set up with Rekordbox Wave's Windows IoT appliance. From your own (administrator) account:
+For a PC where [Rekordbox Wave](https://github.com/palermostest25/rkbx_wave_den)'s Windows IoT appliance already starts
+a DJ account straight into Rekordbox Wave. This switches that account over to djay Wave; you can switch it back.
 
-1. Install djay Wave and tick **Set djay Wave up on the DJ account Rekordbox Wave made**
-   (or later: Settings > System > **SET UP…**). Windows asks for administrator permission.
-2. Press **SET UP DJAY WAVE** (change the account name first if yours isn't `DJ`), then restart the PC.
+New in 1.5.0 and not yet tried on a real Windows IoT PC.
 
-The DJ account now starts with djay Wave, with Windows' desktop behind it. On its first start a set-up guide adds djay
-to the account, runs a few checks, takes you through Beatport and/or Spotify sign-in if you tick them, and four decks.
-**X > SIGN OUT** closes djay and Wave and shows the sign-in screen, for your own account.
+### Switch the DJ account to djay Wave
 
-Rekordbox Wave stays installed. **BACK TO REKORDBOX WAVE** in the same window makes the account start it again. The one
-other change: the sign-in screen is no longer hidden at automatic sign-in while djay Wave is set up there.
+1. Get to your own administrator account: in Rekordbox Wave, **X > DESKTOP**, then Start > your picture > **Sign out**.
+2. Download and run the setup above. Tick **Set djay Wave up on the DJ account Rekordbox Wave made**, then Install.
+3. Say yes to the administrator prompt. A djay Wave window opens.
+4. Check it says **djay on this PC: yes**. If it says NO, install djay from the Microsoft Store, then press **CHECK**.
+5. Press **SET UP DJAY WAVE** and wait for **Done**. If the DJ account isn't called `DJ`, change the name first.
+6. Press **CLOSE**. On the installer's last page, untick **Start djay Wave**, then Finish.
+7. Restart the PC.
 
-djay itself must already be installed on the PC (any account), or install it from the Microsoft Store. The DJ account
-has its own djay library, settings and sign-ins.
+Already have djay Wave on your administrator account? Settings > System > **SET UP…** opens the same window.
 
-**djay starts there as the free version**, even if your other account has PRO: use djay's **Restore Purchases** (on its
-PRO screen, or menu > Account) with the Microsoft Store signed in as whoever bought it, or sign in to your djay account.
-djay's controller support and four decks need PRO. Wave itself works without PRO and needs nothing set in djay (no OSC).
+### On the DJ account
+
+- It starts with djay Wave, with Windows' desktop behind it.
+- The first time, a **set-up guide** adds djay to the account, checks the PC, takes you through Beatport and/or Spotify
+  sign-in if you tick them, and tells you how to switch djay to four decks. It is in Settings > DJAY if you want it again.
+- The DJ account has its own djay library, settings and sign-ins. **djay starts there as the free version**, even if your
+  other account has PRO: use djay's **Restore Purchases** (on its PRO screen, or menu > Account) with the Microsoft Store
+  signed in as whoever bought it, or sign in to your djay account. djay's controller support and four decks need PRO.
+  Wave itself works without PRO and needs nothing set in djay (no OSC).
+- **X** offers sleep, restart, shut down, **SIGN OUT** and **DESKTOP**. **SIGN OUT** closes djay and Wave and shows the
+  sign-in screen, for your other account. It refuses while a deck is playing.
+- The Windows key stays blocked, as Rekordbox Wave set it up: use the taskbar.
+
+### Switch back, or if something goes wrong
+
+- Press **Ctrl+Alt+Del > Sign out** and sign in as the administrator.
+- Open djay Wave, Settings > System > **SET UP…**, press **BACK TO REKORDBOX WAVE**, then restart.
+- If the window said **STOPPED**, the line says why.
+
+Rekordbox Wave stays installed throughout. One other thing changes while djay Wave is set up: Windows' sign-in screen is
+no longer hidden at automatic sign-in, so you may see it briefly at startup. Switching back restores it.
 
 ## What it does
 
@@ -52,13 +73,15 @@ djay's controller support and four decks need PRO. Wave itself works without PRO
 - **Controller**: while Wave is in front, the browse knob, push, BACK, VIEW and LOAD drive Wave's browser instead of
   djay's. There is nothing to set up; a control djay's own map leaves out can be taught in Settings › Browser.
 - **DJAY** (top bar): djay itself, in front, for anything only djay can do. **WAVE** brings Wave back, and
-  **KEYBOARD** beside it brings up Windows' touch keyboard for djay's search and sign-in fields (Windows' own keyboard
-  is allowed again while you are there, and switched off again when you leave).
+  Windows' touch keyboard comes up
+  by itself when a text box has the cursor (djay's search, a sign-in page); **KEYBOARD** beside WAVE shows or hides it.
+  Windows' own keyboard is allowed while you are there, and set back as it was when you leave.
 - **BEATPORT** and **SPOTIFY** (bottom of the browser): djay in front with its library large on that service. Sign in
   there once, in djay. When a track lands on a deck, Wave comes back with its waveform.
 - **Settings**: deck order, waveform source and colours, zoom, deck information, screen and touch keyboard, booth
-  dimmer, profiles. `--appliance` runs Wave as a dedicated screen; with `--desktop` it also starts Windows' desktop
-  behind itself.
+  dimmer, profiles, the set-up guide.
+- **As a dedicated screen**: `--appliance` fills the screen and makes **X** offer sleep, restart, shut down, sign out and
+  the desktop; adding `--desktop` also starts Windows' desktop behind Wave.
 
 ## Known limits
 
