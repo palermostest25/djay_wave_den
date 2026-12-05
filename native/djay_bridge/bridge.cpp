@@ -368,6 +368,9 @@ bool deckJson(int i, char *out, size_t size) {
         // LOOP IN pressed and no OUT yet: where the loop will start
         const bool armed = !loop && !busy && track && can(t, "loopInPointArmed") && can(t, "virtualLoopStart") && send<int>(t, "loopInPointArmed") != 0;
         const double loopIn = armed ? double(send<float>(t, "virtualLoopStart")) : -1.0;
+        // whether djay's SYNC button is lit (its controller light too): on from the press, even on a stopped deck,
+        // while syncMode only follows once the deck plays
+        const int sync = can(t, "syncButtonState") ? send<int>(t, "syncButtonState") : send<int>(t, "syncMode") & 0xff;
         // djay's hot cues as they are on its pads now (it writes them to its library much later): [pad, start, end or
         // -1, name, colour index]. Its automatic ones are left out. No "cues" at all while there is no song to ask.
         char cues[2200] = "";
@@ -393,7 +396,7 @@ bool deckJson(int i, char *out, size_t size) {
                       "\"loop\":%s,\"loopA\":%.4f,\"loopB\":%.4f,\"loopIn\":%.4f,\"name\":\"%s\",\"artist\":\"%s\",\"path\":\"%s\"}",
                       cues, i + 1, at, !busy && track && can(t, "bpm") ? double(send<float>(t, "bpm")) : 0.0, key, track ? "true" : "false", send<int>(t, "loading") ? "true" : "false", send<int>(t, "isPlaying") ? "true" : "false",
                       audioTime,double(send<float>(t, "songDuration")), double(send<float>(t, "displayBPM")),
-                      double(send<float>(t, "currentAudioRate")), send<int>(t, "syncMode"), send<int>(t, "isSyncMaster") ? "true" : "false",
+                      double(send<float>(t, "currentAudioRate")), sync, send<int>(t, "isSyncMaster") ? "true" : "false",
                       !busy && track && can(t, "isKeyMatched") && send<int>(t, "isKeyMatched") ? "true" : "false",
                       loop ? "true" : "false", loop ? loopA : 0.0, loop ? loopB : 0.0, loopIn >= 0 && loopIn < 86400 ? loopIn : -1.0, name, artist, path);
         return true;
