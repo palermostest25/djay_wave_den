@@ -30,9 +30,8 @@ const std::map<QString, QVariant> &viewDefaults() {
         {"osc_offset_ms", 0},         // the waveforms ahead (+) or behind (-) djay's reported playhead, for audio latency
         {"start_djay", true},         // Wave starts djay when it isn't running
         {"segments", true},           // djay's song structure (Intro, Drop...) on each deck
-        {"waveform_source", "djay"},  // djay: its own waveform, read from inside it; wave: Wave's analysis; screen: copied
+        {"waveform_source", "djay"},  // djay: its own waveform, read from inside it; wave: Wave's analysis
         {"waveform_colours", "sections"},  // sections: djay's colour for each part of the song; rgb: by frequency
-        {"capture_rects", "0,0.203,0.362,0.094;0.58,0.203,0.362,0.094;0,0.497,0.362,0.094;0.58,0.497,0.362,0.094"},  // djay's four-deck strips: left,top,width,height of its window, per deck
         {"live_level", true},         // streamed tracks: the level heard, drawn as they play
         {"midi_force", false},        // open the controller even where Windows doesn't share it (takes it from djay)
     };
@@ -147,6 +146,9 @@ bool Settings::load(const QString &path, QString *error) {
     }
     QJsonObject v = view;
     v["settings_version"] = kVersion;
+    // The screen copy of djay's window is gone: a profile that had it shows djay's own waveform.
+    v.remove(QStringLiteral("capture_rects"));
+    if (v.value(QStringLiteral("waveform_source")).toString() == QLatin1String("screen")) v.remove(QStringLiteral("waveform_source"));
     data["view"] = v;
     // Untouched older palettes move to the current Rekordbox look, as the Python app does.
     QJsonObject colour = data.value("color").toObject();

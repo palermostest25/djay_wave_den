@@ -14,9 +14,6 @@
 #include <QDesktopServices>
 #include <QDoubleSpinBox>
 #include <QSpinBox>
-#include <QImage>
-#include <QPainter>
-#include <QTimer>
 #include <QFileDialog>
 #include <QGuiApplication>
 #include <QHBoxLayout>
@@ -251,10 +248,9 @@ void SettingsPage::build() {
     p->card(QStringLiteral("Source"));
     p->row(QStringLiteral("Waveform from"),
            seg("waveform_source", {{QStringLiteral("DJAY"), QStringLiteral("djay")},
-                                   {QStringLiteral("WAVE"), QStringLiteral("wave")},
-                                   {QStringLiteral("SCREEN COPY"), QStringLiteral("screen")}}),
+                                   {QStringLiteral("WAVE"), QStringLiteral("wave")}}),
            QStringLiteral("DJAY: djay's own waveform and beat grid, read from inside djay. WAVE: Wave analyses the audio file "
-                          "itself. SCREEN COPY: a picture of djay's waveform strips (line them up under DJAY)."));
+                          "itself."));
     p->row(QStringLiteral("Waveform colours"),
            seg("waveform_colours", {{QStringLiteral("BY SECTION"), QStringLiteral("sections")},
                                     {QStringLiteral("BY SOUND"), QStringLiteral("rgb")}}),
@@ -373,42 +369,6 @@ void SettingsPage::build() {
     connect(offset, &QSpinBox::valueChanged, this, [this](int v) { window_->setView("osc_offset_ms", v); });
     p->row(QStringLiteral("Waveform timing"), offset,
            QStringLiteral("If the beats you hear land before or after the playhead, move the waveforms by this much (+ moves them ahead)."));
-    p->card(QStringLiteral("Screen copy"));
-    auto *rects = new QLineEdit(s.text("capture_rects"));
-    rects->setMinimumHeight(44);
-    rects->setMinimumWidth(200);
-    connect(rects, &QLineEdit::editingFinished, this, [this, rects] { window_->setView("capture_rects", rects->text()); });
-    p->row(QStringLiteral("Where the strips are"), rects,
-           QStringLiteral("One per deck, separated by ;. Each is left,top,width,height as fractions of djay's window (0 to 1). "
-                          "Leave a deck empty to keep Wave's own. The picture below shows what Wave sees of djay: line the strips up with it."));
-    auto *shot = new QLabel;
-    shot->setMinimumHeight(220);
-    shot->setAlignment(Qt::AlignCenter);
-    auto *shotTimer = new QTimer(shot);
-    shotTimer->setInterval(700);
-    connect(shotTimer, &QTimer::timeout, shot, [this, shot, rects] {
-        if (!shot->isVisible()) return;
-        const Session *session = window_->session();
-        const QImage &full = session->capturedWindow();
-        if (full.isNull()) {
-            shot->setText(session->settings.text("waveform_source") == QLatin1String("screen") ? session->captureProblem() : QStringLiteral("Choose SCREEN COPY under WAVEFORM to see djay's window here"));
-            return;
-        }
-        QImage preview = full.scaledToWidth(std::min(620, shot->width() - 8), Qt::SmoothTransformation);
-        QPainter painter(&preview);
-        painter.setPen(QPen(QColor("#ff8f00"), 2));
-        const QStringList list = rects->text().split(';');
-        for (int i = 0; i < list.size() && i < 4; ++i) {
-            const QStringList v = list[i].split(',');
-            if (v.size() != 4) continue;
-            const QRectF r(v[0].toDouble() * preview.width(), v[1].toDouble() * preview.height(), v[2].toDouble() * preview.width(), v[3].toDouble() * preview.height());
-            painter.drawRect(r);
-            painter.drawText(r.topLeft() + QPointF(4, 14), QString::number(i + 1));
-        }
-        shot->setPixmap(QPixmap::fromImage(preview));
-    });
-    shotTimer->start();
-    p->row(QStringLiteral("What Wave sees"), shot);
     p->card(QStringLiteral("djay itself"));
     p->row(QStringLiteral("Start djay with Wave"), sw("start_djay"), QStringLiteral("djay starts when Wave does, if it isn't running."));
     p->row(QStringLiteral("djay"), buttons({action(QStringLiteral("SHOW DJAY"), [this] { window_->showDjay(); })}),

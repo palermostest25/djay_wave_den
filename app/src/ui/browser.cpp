@@ -266,12 +266,15 @@ private:
 class NavTile : public QAbstractButton {
 public:
     NavTile(const QString &kind, QWidget *parent = nullptr) : QAbstractButton(parent), kind_(kind) {
-        setFixedSize(76, 64);
+        setFixedWidth(76);
+        setMinimumHeight(54);   // lower on a short screen, so every tile stays on it
+        setMaximumHeight(64);
         setAccessibleName(QStringLiteral("Browse by %1").arg(kind.toLower()));
         setFocusPolicy(Qt::NoFocus);
         setCursor(Qt::PointingHandCursor);
     }
     void setOn(bool on) { if (on != on_) { on_ = on; update(); } }
+    QSize sizeHint() const override { return {76, 64}; }
 protected:
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
@@ -316,11 +319,11 @@ protected:
             p.drawEllipse(c, 11, 11);
             p.drawLine(c, QPointF(c.x(), icon.top() + 5));
             p.drawLine(c, QPointF(c.x() + 6, c.y() + 2));
-        } else if (kind_ == "__none1") {  // streaming: a play button in a circle
+        } else if (kind_ == "BEATPORT") {  // streaming: a play button in a circle
             p.drawEllipse(c, 11, 11);
             const QPointF tri[] = {{c.x() - 3.5, c.y() - 6}, {c.x() - 3.5, c.y() + 6}, {c.x() + 6.5, c.y()}};
             p.drawPolygon(tri, 3);
-        } else if (kind_ == "__none2") {  // streaming: sound waves
+        } else if (kind_ == "SPOTIFY") {  // streaming: sound waves
             for (int k = 0; k < 3; ++k) {
                 const double rr = 4 + k * 4.5;
                 p.drawArc(QRectF(icon.left() + 2 - rr, c.y() - rr, 2 * rr, 2 * rr), -50 * 16, 100 * 16);
@@ -510,6 +513,15 @@ BrowserPage::BrowserPage(QWidget *parent)
         tiles_[QString::fromLatin1(kind)] = tile;
         column->addWidget(tile);
     }
+#ifdef Q_OS_WIN
+    // djay's streaming services: their lists, sign-in and streams are djay's own, so these open djay there.
+    for (const auto &[kind, name] : {std::pair{"BEATPORT", "Beatport"}, std::pair{"SPOTIFY", "Spotify"}}) {
+        auto *tile = new NavTile(QString::fromLatin1(kind));
+        tile->setAccessibleName(QStringLiteral("Open djay on %1").arg(QLatin1String(name)));
+        connect(tile, &QAbstractButton::clicked, this, [this, source = QString::fromLatin1(kind).toLower()] { emit streamingRequested(source); });
+        column->addWidget(tile);
+    }
+#endif
     column->addStretch(1);
     outer->addWidget(nav);
 

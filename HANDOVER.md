@@ -48,7 +48,11 @@ were done there.
 
 ## State of the app
 
-**Read START_HERE.md for the task.** v1.3.1: the bridge in djay (decks, djay's own waveforms, loading, the controller's
+**Read START_HERE.md for the task.** v1.4.0 adds KEYBOARD over djay and the BEATPORT/SPOTIFY buttons (bridge command
+`source`: djay's `CMQMediaLibraryController showMediaSourceWithIdentifier:`, then `presentLibrary` and
+`setLibraryExpanded:` on its delegate), and drops the screen-copy waveform. Streaming was only tried signed out (30 s
+Beatport previews); djay's window animates only while it is painted, so a PrintWindow picture can look unchanged.
+Since v1.3.x: the bridge in djay (decks, djay's own waveforms, loading, the controller's
 browse controls), Rekordbox and USB sticks in the browser, sections/tempo/key markers.
 
 - Everything the bridge does with djay's objects runs on djay's main thread (`onDjay` in `native/djay_bridge/bridge.cpp`).

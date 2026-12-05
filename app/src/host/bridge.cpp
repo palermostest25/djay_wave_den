@@ -174,6 +174,7 @@ void Bridge::readLoop() {
     commandPipe_ = cmd == INVALID_HANDLE_VALUE ? nullptr : cmd;
     keyFormat_ = -1;
     controlsSaid_ = false;
+    sources_ = false;
     QMetaObject::invokeMethod(this, [this] { setConnected(true, {}); }, Qt::QueuedConnection);
     QByteArray buffer;
     char chunk[16384];
@@ -190,6 +191,7 @@ void Bridge::readLoop() {
                 QMetaObject::invokeMethod(this, [this, events] { emit controls(events); }, Qt::QueuedConnection);
                 continue;
             }
+            if (o.value(QStringLiteral("sources")).toInt() == 1) sources_ = true;
             if (!controlsSaid_ && o.value(QStringLiteral("controls")).toInt() == 1) {
                 controlsSaid_ = true;
                 QMetaObject::invokeMethod(this, [this] { emit controlsReady(); }, Qt::QueuedConnection);

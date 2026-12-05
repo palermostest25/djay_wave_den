@@ -476,6 +476,28 @@ private slots:
         QVERIFY(pages->currentWidget() != browser);
     }
 
+#ifdef Q_OS_WIN
+    void theStreamingTilesAskForDjaysOwnService() {
+        QTemporaryDir dir;
+        Session session(dir.filePath("settings.json"), true);
+        MainWindow window(&session);
+        auto *browser = window.findChild<BrowserPage *>();
+        QVERIFY(browser);
+        window.showPage(QStringLiteral("browser"));
+        QSignalSpy asked(browser, &BrowserPage::streamingRequested);
+        int tiles = 0;
+        for (QAbstractButton *b : browser->findChildren<QAbstractButton *>())
+            if (b->accessibleName().startsWith(QStringLiteral("Open djay on "))) { ++tiles; b->click(); }
+        QCOMPARE(tiles, 2);
+        QCOMPARE(asked.count(), 2);
+        QCOMPARE(asked.at(0).at(0).toString(), QStringLiteral("beatport"));
+        QCOMPARE(asked.at(1).at(0).toString(), QStringLiteral("spotify"));
+        // With no djay to ask, the browser stays and nothing comes in front.
+        auto *pages = qobject_cast<QStackedWidget *>(browser->parentWidget());
+        QVERIFY(pages && pages->currentWidget() == browser);
+    }
+#endif
+
     void onlyANewerChecksummedGitHubReleaseIsOffered() {
         QCOMPARE(versionNumbers("v1.0.10"), (QList<int>{1, 0, 10}));
         QVERIFY(versionNumbers("v1.0-beta").isEmpty());

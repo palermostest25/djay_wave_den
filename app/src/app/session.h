@@ -116,6 +116,8 @@ public:
     bool bridgeConnected() const { return bridge_ && bridge_->connected(); }
     // The controller's browser controls: 1 to Wave (it is in front), 2 with every knob (learning), 0 to djay.
     void grabController(int level);
+    // djay's own library, large, on "beatport" or "spotify"; "back" for its size from before. False if the bridge can't.
+    bool showSource(const QString &source);
     void bridgeState(const QJsonArray &decks);
     const SongStructure &structure(int deck) const { return structure_[size_t(deck)]; }
     void bridgeAnalysis(const QJsonObject &analysis);
@@ -125,11 +127,6 @@ public:
     void setKnownTracks(const std::vector<DjayTrack> &files);
     // Where the deck's file is, as djay's bridge reports it ("" otherwise).
     QString bridgePath(int deck) const { return pathHint_[size_t(deck)]; }
-
-    // djay's waveform strip, copied from its window (the "screen" waveform): null otherwise or not yet pictured.
-    const QImage *captured(int deck) const;
-    const QImage &capturedWindow() const { return captureFull_; }
-    QString captureProblem() const { return captureProblem_; }
 
     // Feeds a packet as if djay sent it (tests, the demo feed).
     void feed(const QByteArray &packet, double when);
@@ -170,12 +167,6 @@ private:
     void setStatus(const QString &s);
 
     bool demo_ = false;
-    void capture();
-    QTimer captureTimer_;
-    std::atomic<bool> grabbing_{false};
-    QImage captureFull_;
-    std::array<QImage, 4> captured_;
-    QString captureProblem_;
     host::Bridge *bridge_ = nullptr;
     int grab_ = 0, grabSent_ = -1;   // grabController's, and what the bridge was last told
     bool controls_ = false;          // the connected bridge can grab

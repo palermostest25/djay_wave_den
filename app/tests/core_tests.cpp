@@ -271,6 +271,12 @@ private slots:
         Settings t;
         QVERIFY(t.load(dir.filePath("p.json")));
         QCOMPARE(int(t.number("osc_port")), 9001);
+        // A profile that used the screen copy, now gone, shows djay's own waveform.
+        s.setView("waveform_source", "screen");
+        QVERIFY(s.save(dir.filePath("p.json")));
+        Settings u;
+        QVERIFY(u.load(dir.filePath("p.json")));
+        QCOMPARE(u.text("waveform_source"), QStringLiteral("djay"));
     }
 
     void tiles() {
