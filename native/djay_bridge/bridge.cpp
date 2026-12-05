@@ -902,8 +902,12 @@ DWORD WINAPI start(void *) {
     say("autorelease pools: %s", g_poolPush && g_poolPop ? "yes" : "no");
     g_instanceMethod = reinterpret_cast<void *(*)(void *, Sel)>(GetProcAddress(objc, "class_getInstanceMethod"));
     g_setImplementation = reinterpret_cast<void *(*)(void *, void *)>(GetProcAddress(objc, "method_setImplementation"));
-    for (int tries = 0; tries < 120 && !findDecks(); ++tries) Sleep(1000);
-    if (!g_turntable[0]) { say("no decks"); return 3; }
+    // For as long as it takes: on a new account djay sits at its first-run and sign-in screens first. Giving up would
+    // leave this DLL loaded and dead, and loading it again doesn't start it again.
+    for (int waited = 0; !findDecks(); ++waited) {
+        if (waited == 60) say("no decks yet: still waiting");
+        Sleep(1000);
+    }
     EnumWindows(pick, 0);
     if (g_main) {
         g_oldProc = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(g_main, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(subclass)));

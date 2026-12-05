@@ -273,6 +273,14 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
     watchTimer_.setInterval(250);
     connect(&watchTimer_, &QTimer::timeout, this, &MainWindow::watch);
     watchTimer_.start();
+    connect(&fieldTimer_, &QTimer::timeout, this, [this] {   // out of Wave: a text box took the cursor
+        const QString field = touch::focusedTextField();
+        const bool fresh = !field.isEmpty() && field != fieldSeen_;
+        fieldSeen_ = field;
+        if (!fresh || touch::windowsKeyboardShown() || touch::onScreenKeyboardShown()) return;
+        qCInfo(lcWindow) << "A text box has the cursor: keyboard up";
+        raiseKeyboard();
+    });
     clockTimer_.setInterval(1000);
     connect(&clockTimer_, &QTimer::timeout, this, &MainWindow::readouts);
     clockTimer_.start();
@@ -530,6 +538,7 @@ void MainWindow::showDjay() {
     }
     syncNav();
     showDjayButtons(true);
+    allowKeyboard();
     grabController();
     qCInfo(lcWindow) << "djay shown";
 }
@@ -565,6 +574,7 @@ void MainWindow::showDjayButtons(bool on) {
             auto *b = new QPushButton(text);   // no parent: showing it must not bring Wave up too
             connect(this, &QObject::destroyed, b, &QObject::deleteLater);
             b->setAttribute(Qt::WA_ShowWithoutActivating);
+            b->setAttribute(Qt::WA_TranslucentBackground);   // or the window's square corners show around the rounded button
             b->setAttribute(Qt::WA_QuitOnClose, false);
             b->setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | more);
             b->setFocusPolicy(Qt::NoFocus);
@@ -609,30 +619,40 @@ void MainWindow::leaveDjay() {
 void MainWindow::toggleDjayKeyboard() {
     if (touch::windowsKeyboardShown() || touch::onScreenKeyboardShown()) {
         qCInfo(lcWindow) << "KEYBOARD over djay: away";
-        djayKeyboard_ = true;   // up, however it came: this tap puts it away
-        closeDjayKeyboard();
+        djayKeyboard_ = false;
+        touch::hideKeyboards();   // up, however it came
         return;
     }
     qCInfo(lcWindow) << "KEYBOARD over djay: up";
-    // Off while Wave has its own keyboard (touch::Guard): allowed again while the DJ types in djay.
-    if (touch::available() && touch::mode() == touch::kNever) {
-        const int own = session_->settings.view("touch_keyboard_restore").toInt();   // Windows' own setting, if it allows it
-        touchModeBefore_ = touch::kNever;
-        touch::setMode(own > touch::kNever ? own : touch::kNoKeyboard);
-    }
+    allowKeyboard();
+    raiseKeyboard();
+}
+
+void MainWindow::allowKeyboard() {
+    // Off while Wave has its own keyboard (touch::Guard). Anywhere else (djay, a sign-in page, the Store) the DJ types
+    // with Windows': allowed "always", and brought up here too, as Windows doesn't do it for every tap.
+    if (!touch::available() || touchModeBefore_) return;
+    touchModeBefore_ = touch::mode();
+    if (*touchModeBefore_ != touch::kAlways) touch::setMode(touch::kAlways);
+    fieldSeen_.clear();
+    fieldTimer_.start(600);
+}
+
+void MainWindow::raiseKeyboard() {
     djayKeyboard_ = true;
     touch::showWindowsKeyboard();
     QTimer::singleShot(1500, this, [this] {
-        if (!djayKeyboard_ || !djayShown_) return;
+        if (!djayKeyboard_ || !touchModeBefore_) return;
         const bool touchUp = touch::windowsKeyboardShown(), screenUp = touch::onScreenKeyboardShown();
-        qCInfo(lcWindow) << "KEYBOARD over djay:" << (touchUp ? "Windows' touch keyboard is up" : screenUp ? "the On-Screen Keyboard is up"
-                                                      : "the touch keyboard did not come up: starting the On-Screen Keyboard");
+        qCInfo(lcWindow) << "Keyboard:" << (touchUp ? "Windows' touch keyboard is up" : screenUp ? "the On-Screen Keyboard is up"
+                                              : "the touch keyboard did not come up: starting the On-Screen Keyboard");
         if (!touchUp && !screenUp) touch::showOnScreenKeyboard();
     });
 }
 
 void MainWindow::closeDjayKeyboard() {
-    if (djayKeyboard_) touch::hideKeyboards();
+    fieldTimer_.stop();
+    if (djayKeyboard_ || touchModeBefore_) touch::hideKeyboards();
     djayKeyboard_ = false;
     if (touchModeBefore_) touch::setMode(*touchModeBefore_);
     touchModeBefore_.reset();
@@ -801,8 +821,8 @@ void MainWindow::watch() {
                        QStringLiteral("SETTINGS"), [this] { showPage(QStringLiteral("DJAY")); }, 0, "port");
     } else if (pid && !session_->everHeard() && t - startedAt_ > 20 && (!djayStartedAt_ || t - djayStartedAt_ > 30)) {
         if (bannerKey_.isEmpty())
-            showBanner(QStringLiteral("djay isn't sending OSC to Wave. In djay: Settings › OSC, IP address 127.0.0.1, port %1, then Start (needs djay PRO).")
-                           .arg(session_->oscPort()), "warn", {}, {}, 0, "osc");
+            showBanner(QStringLiteral("Wave isn't connected to djay yet. Finish djay's welcome screens; if this stays, close djay completely "
+                                      "and open it again. (Nothing needs setting up in djay.)"), "warn", {}, {}, 0, "osc");
     } else if (bannerKey_ == "osc" && session_->everHeard()) {
         hideBanner("osc");
     }
@@ -1012,6 +1032,7 @@ void MainWindow::stepBack() {
     steppedBack_ = true;
     reclaimUntil_ = 0;   // and not taken back from it
     setOnTop(false);
+    allowKeyboard();
 }
 
 void MainWindow::firstRun() {
@@ -1044,6 +1065,7 @@ void MainWindow::changeEvent(QEvent *e) {
     if (e->type() == QEvent::ActivationChange && isActiveWindow()) {
         steppedBack_ = false;
         if (djayShown_) leaveDjay();
+        closeDjayKeyboard();   // after a Windows window too
         showDjayButtons(false);
         setOnTop(session_->settings.flag("always_on_top"));
     }

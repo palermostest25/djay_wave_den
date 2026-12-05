@@ -162,14 +162,17 @@ void SetupGuide::showStep(int index) {
         text = QStringLiteral("Tick the streaming services you use, then NEXT.");
     } else if (s == QLatin1String("djay")) {
         title = QStringLiteral("Open djay once");
-        text = QStringLiteral("Tap SHOW DJAY and finish djay's welcome screens. If you pay for djay PRO, sign in or restore it there.\n\n"
-                              "Then tap WAVE at the top of the screen to come back.");
+        text = QStringLiteral("Tap SHOW DJAY and finish djay's welcome screens.\n\n"
+                              "djay starts here as the free version. If you have PRO, get it back now: Restore Purchases (on djay's PRO "
+                              "screen, or its menu > Account), with the Microsoft Store signed in as whoever bought it, or sign in to your "
+                              "djay account. Your controller and four decks need PRO.\n\n"
+                              "Wave needs nothing set in djay. Tap WAVE at the top to come back.");
         action = QStringLiteral("SHOW DJAY");
     } else if (s == QLatin1String("beatport") || s == QLatin1String("spotify")) {
         const bool beatport = s == QLatin1String("beatport");
         const QString name = beatport ? QStringLiteral("Beatport") : QStringLiteral("Spotify");
         title = QStringLiteral("Sign in to %1").arg(name);
-        text = QStringLiteral("Tap OPEN %1, then log in inside djay with your own %2. The KEYBOARD button at the top brings up the keyboard.\n\n"
+        text = QStringLiteral("Tap OPEN %1, then log in inside djay with your own %2. The keyboard comes up in a text box; if not, tap KEYBOARD at the top.\n\n"
                               "When you're signed in, tap NEXT here.")
                    .arg(name.toUpper(), beatport ? QStringLiteral("Beatport streaming account") : QStringLiteral("Spotify Premium account"));
         action = QStringLiteral("OPEN %1").arg(name.toUpper());
@@ -177,7 +180,8 @@ void SetupGuide::showStep(int index) {
         window_->setCount(4);
         title = QStringLiteral("Four decks");
         text = QStringLiteral("Wave is set to four decks. In djay, tap SHOW DJAY, then the layout menu at the top right (it says how many "
-                              "decks, such as Two Decks) and choose Four Decks. Then tap WAVE.");
+                              "decks, such as Two Decks) and choose Four Decks. Then tap WAVE.\n\n"
+                              "Four Decks is djay PRO: if djay won't allow it, go BACK to the djay step, or use 2 DECKS in Wave.");
         action = QStringLiteral("SHOW DJAY");
     } else {
         title = QStringLiteral("All set");

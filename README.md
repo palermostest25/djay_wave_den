@@ -43,7 +43,10 @@ Already have djay Wave on your administrator account? Settings > System > **SET 
 - It starts with djay Wave, with Windows' desktop behind it.
 - The first time, a **set-up guide** adds djay to the account, checks the PC, takes you through Beatport and/or Spotify
   sign-in if you tick them, and tells you how to switch djay to four decks. It is in Settings > DJAY if you want it again.
-- The DJ account has its own djay library, settings and sign-ins, so sign in to (or restore) djay PRO there too.
+- The DJ account has its own djay library, settings and sign-ins. **djay starts there as the free version**, even if your
+  other account has PRO: use djay's **Restore Purchases** (on its PRO screen, or menu > Account) with the Microsoft Store
+  signed in as whoever bought it, or sign in to your djay account. djay's controller support and four decks need PRO.
+  Wave itself works without PRO and needs nothing set in djay (no OSC).
 - **X** offers sleep, restart, shut down, **SIGN OUT** and **DESKTOP**. **SIGN OUT** closes djay and Wave and shows the
   sign-in screen, for your other account. It refuses while a deck is playing.
 - The Windows key stays blocked, as Rekordbox Wave set it up: use the taskbar.
@@ -56,6 +59,7 @@ Already have djay Wave on your administrator account? Settings > System > **SET 
 
 Rekordbox Wave stays installed throughout. One other thing changes while djay Wave is set up: Windows' sign-in screen is
 no longer hidden at automatic sign-in, so you may see it briefly at startup. Switching back restores it.
+
 ## What it does
 
 - **Decks**: two or four stacked waveforms with djay's own waveform and beat grid, a section colour for each part
@@ -69,8 +73,9 @@ no longer hidden at automatic sign-in, so you may see it briefly at startup. Swi
 - **Controller**: while Wave is in front, the browse knob, push, BACK, VIEW and LOAD drive Wave's browser instead of
   djay's. There is nothing to set up; a control djay's own map leaves out can be taught in Settings › Browser.
 - **DJAY** (top bar): djay itself, in front, for anything only djay can do. **WAVE** brings Wave back, and
-  **KEYBOARD** beside it brings up Windows' touch keyboard for djay's search and sign-in fields (Windows' own keyboard
-  is allowed again while you are there, and switched off again when you leave).
+  Windows' touch keyboard comes up
+  by itself when a text box has the cursor (djay's search, a sign-in page); **KEYBOARD** beside WAVE shows or hides it.
+  Windows' own keyboard is allowed while you are there, and set back as it was when you leave.
 - **BEATPORT** and **SPOTIFY** (bottom of the browser): djay in front with its library large on that service. Sign in
   there once, in djay. When a track lands on a deck, Wave comes back with its waveform.
 - **Settings**: deck order, waveform source and colours, zoom, deck information, screen and touch keyboard, booth
