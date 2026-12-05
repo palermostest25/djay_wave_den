@@ -108,6 +108,7 @@ private:
     void toggleDjayKeyboard();            // KEYBOARD over djay: Windows' touch keyboard, allowed again while it is up
     void closeDjayKeyboard();
     void allowKeyboard();                 // out of Wave: Windows' keyboard allowed, and up by itself in a text box
+    void watchKeyboard();                 // who is in front: that, or Wave's own keyboard setting back
     void raiseKeyboard();                 // the touch keyboard, or the On-Screen Keyboard if that doesn't come
     void offerUpdate();
     void ensureDisplay();

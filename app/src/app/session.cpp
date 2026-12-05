@@ -440,6 +440,17 @@ void Session::bridgeState(const QJsonArray &decks) {
     const double arrived = now();
     const bool believable = sampledAt > arrived - .5 && sampledAt <= arrived;
     if (!out.empty()) receive(osc::bundle(out), believable ? sampledAt : arrived);
+    // LOOP IN with no OUT yet, as djay has it now (after the packet: the timeline drops an in point of its own accord)
+    for (const QJsonValue &v : decks) {
+        const QJsonObject o = v.toObject();
+        const int idx = o.value(QStringLiteral("n")).toInt() - 1;
+        if (idx < 0 || idx > 3) continue;
+        const double in = o.value(QStringLiteral("loopIn")).toDouble(-1);
+        auto &pending = decks_[size_t(idx)].timeline.pendingIn;
+        const std::optional<double> armed = in >= 0 && o.value(QStringLiteral("loaded")).toBool() ? std::optional<double>(in) : std::nullopt;
+        lampsChanged = lampsChanged || pending.has_value() != armed.has_value();
+        pending = armed;
+    }
     // after the song itself: a new one clears the deck
     bool cuesChanged = false;
     for (const QJsonValue &v : decks) {

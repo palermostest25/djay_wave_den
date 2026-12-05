@@ -110,6 +110,13 @@ private slots:
         QCOMPARE(o.time, 12.5);
         QCOMPARE(session.bridgePath(1), QString("C:\\x\\Wave Probe 124.wav"));
         QVERIFY(session.connected());
+        // LOOP IN with no OUT yet, as djay has it; gone when djay has no in point any more
+        deck["loopIn"] = 2.5;
+        session.bridgeState(QJsonArray{deck});
+        QCOMPARE(session.deck(1).timeline.pendingIn.value_or(-1), 2.5);
+        deck["loopIn"] = -1.0;
+        session.bridgeState(QJsonArray{deck});
+        QVERIFY(!session.deck(1).timeline.pendingIn);
         // emptied deck
         deck["loaded"] = false;
         deck["dur"] = 0.0;

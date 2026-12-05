@@ -329,7 +329,14 @@ void hideKeyboards() {
         tip->Release();
     }
 }
-QString focusedTextField() {
+std::optional<bool> otherProgramInFront() {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    if (!pid) return std::nullopt;
+    return pid != GetCurrentProcessId();
+}
+
+QString focusedTextField(quintptr covering) {
     DWORD pid = 0;
     GetWindowThreadProcessId(GetForegroundWindow(), &pid);
     if (!pid || pid == GetCurrentProcessId()) return {};
@@ -345,7 +352,11 @@ QString focusedTextField() {
     if (!automation || FAILED(automation->GetFocusedElement(&element)) || !element) return {};
     QString id;
     CONTROLTYPEID type = 0;
-    if (SUCCEEDED(element->get_CurrentControlType(&type)) && type == UIA_EditControlTypeId) {
+    RECT box{};
+    const bool covered = SUCCEEDED(element->get_CurrentBoundingRectangle(&box)) &&
+                         GetAncestor(WindowFromPoint(POINT{(box.left + box.right) / 2, (box.top + box.bottom) / 2}), GA_ROOT) ==
+                             reinterpret_cast<HWND>(covering);
+    if (!covered && SUCCEEDED(element->get_CurrentControlType(&type)) && type == UIA_EditControlTypeId) {
         BOOL readOnly = FALSE;
         IUIAutomationValuePattern *value = nullptr;
         if (SUCCEEDED(element->GetCurrentPatternAs(UIA_ValuePatternId, IID_PPV_ARGS(&value))) && value) {
@@ -369,7 +380,8 @@ QString focusedTextField() {
     return id;
 }
 #else
-QString focusedTextField() { return {}; }
+QString focusedTextField(quintptr) { return {}; }
+std::optional<bool> otherProgramInFront() { return std::nullopt; }
 void showOnScreenKeyboard() {}
 bool onScreenKeyboardShown() { return false; }
 void hideKeyboards() {}

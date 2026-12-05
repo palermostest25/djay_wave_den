@@ -273,14 +273,7 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
     watchTimer_.setInterval(250);
     connect(&watchTimer_, &QTimer::timeout, this, &MainWindow::watch);
     watchTimer_.start();
-    connect(&fieldTimer_, &QTimer::timeout, this, [this] {   // out of Wave: a text box took the cursor
-        const QString field = touch::focusedTextField();
-        const bool fresh = !field.isEmpty() && field != fieldSeen_;
-        fieldSeen_ = field;
-        if (!fresh || touch::windowsKeyboardShown() || touch::onScreenKeyboardShown()) return;
-        qCInfo(lcWindow) << "A text box has the cursor: keyboard up";
-        raiseKeyboard();
-    });
+    connect(&fieldTimer_, &QTimer::timeout, this, &MainWindow::watchKeyboard);
     clockTimer_.setInterval(1000);
     connect(&clockTimer_, &QTimer::timeout, this, &MainWindow::readouts);
     clockTimer_.start();
@@ -578,11 +571,14 @@ void MainWindow::showDjayButtons(bool on) {
             b->setAttribute(Qt::WA_QuitOnClose, false);
             b->setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | more);
             b->setFocusPolicy(Qt::NoFocus);
-            b->setStyleSheet(QStringLiteral("QPushButton { background: #1a78e8; color: white; border: 2px solid white; "
-                                            "border-radius: 8px; padding: 0; font-weight: bold; font-size: 14px; }"));
             return b;
         };
-        backButton_ = make(QStringLiteral("WAVE"), {});
+        // The two halves of one control, in Wave's own colours: dark enough to stand out on a white sign-in page too.
+        const QString half = QStringLiteral("QPushButton { color: white; padding: 0; font-weight: 700; font-size: 14px; "
+                                            "border: 2px solid #1a79eb; %1 } QPushButton:pressed { background: #2b87f3; }");
+        backButton_ = make(QStringLiteral("\u2039  WAVE"), {});
+        backButton_->setAccessibleName(QStringLiteral("WAVE"));
+        backButton_->setStyleSheet(half.arg(QStringLiteral("background: #1a79eb; border-top-left-radius: 11px; border-bottom-left-radius: 11px;")));
         connect(backButton_, &QPushButton::clicked, this, [this] {
             qCInfo(lcWindow) << "WAVE : back from djay";
             leaveDjay();
@@ -590,7 +586,9 @@ void MainWindow::showDjayButtons(bool on) {
             grabController();
         });
         // Never takes the focus: what is typed goes to the field tapped in djay.
-        djayKeyboardButton_ = make(QStringLiteral("KEYBOARD"), Qt::WindowDoesNotAcceptFocus);
+        djayKeyboardButton_ = make(QStringLiteral("\u2328  KEYBOARD"), Qt::WindowDoesNotAcceptFocus);
+        djayKeyboardButton_->setAccessibleName(QStringLiteral("KEYBOARD"));
+        djayKeyboardButton_->setStyleSheet(half.arg(QStringLiteral("background: #14161a; border-top-right-radius: 11px; border-bottom-right-radius: 11px;")));
 #ifdef Q_OS_WIN
         // Said to Windows too, so that a finger's tap leaves djay in front as a mouse's click does.
         const HWND hwnd = reinterpret_cast<HWND>(djayKeyboardButton_->winId());
@@ -600,7 +598,7 @@ void MainWindow::showDjayButtons(bool on) {
     }
     const QRect place(djayButton_->mapToGlobal(QPoint(0, 0)), djayButton_->size());
     backButton_->setGeometry(place);
-    djayKeyboardButton_->setGeometry(place.right() + 9, place.top(), 112, place.height());
+    djayKeyboardButton_->setGeometry(place.right() + 1, place.top(), 132, place.height());
     for (QPushButton *b : {backButton_, djayKeyboardButton_}) {
         b->show();
         b->raise();
@@ -635,14 +633,29 @@ void MainWindow::allowKeyboard() {
     touchModeBefore_ = touch::mode();
     if (*touchModeBefore_ != touch::kAlways) touch::setMode(touch::kAlways);
     fieldSeen_.clear();
-    fieldTimer_.start(600);
+}
+
+void MainWindow::watchKeyboard() {
+    const auto other = touch::otherProgramInFront();
+    if (!other) return;
+    if (!*other) {   // Wave is in front again
+        if (touchModeBefore_) closeDjayKeyboard();
+        return;
+    }
+    allowKeyboard();   // djay, the desktop, a browser, the Store: whatever is in front that isn't Wave
+    const QString field = touch::focusedTextField(quintptr(winId()));
+    const bool fresh = !field.isEmpty() && field != fieldSeen_;
+    fieldSeen_ = field;
+    if (!fresh || touch::windowsKeyboardShown() || touch::onScreenKeyboardShown()) return;
+    qCInfo(lcWindow) << "A text box has the cursor: keyboard up";
+    raiseKeyboard();
 }
 
 void MainWindow::raiseKeyboard() {
     djayKeyboard_ = true;
     touch::showWindowsKeyboard();
     QTimer::singleShot(1500, this, [this] {
-        if (!djayKeyboard_ || !touchModeBefore_) return;
+        if (!djayKeyboard_ || !touchModeBefore_) return;   // back in Wave meanwhile
         const bool touchUp = touch::windowsKeyboardShown(), screenUp = touch::onScreenKeyboardShown();
         qCInfo(lcWindow) << "Keyboard:" << (touchUp ? "Windows' touch keyboard is up" : screenUp ? "the On-Screen Keyboard is up"
                                               : "the touch keyboard did not come up: starting the On-Screen Keyboard");
@@ -651,7 +664,6 @@ void MainWindow::raiseKeyboard() {
 }
 
 void MainWindow::closeDjayKeyboard() {
-    fieldTimer_.stop();
     if (djayKeyboard_ || touchModeBefore_) touch::hideKeyboards();
     djayKeyboard_ = false;
     if (touchModeBefore_) touch::setMode(*touchModeBefore_);
@@ -1038,6 +1050,7 @@ void MainWindow::stepBack() {
 void MainWindow::firstRun() {
 #if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
     if (session_->demo()) return;
+    if (touch::available()) fieldTimer_.start(600);   // from here on: whenever Wave isn't in front
     if (desktopAccount() && !session_->settings.flag("guide_done")) {   // the DJ account's first start
         openGuide();
         return;
@@ -1301,6 +1314,7 @@ void MainWindow::closeEvent(QCloseEvent *e) {
     }
     qCInfo(lcWindow) << "Wave is closing";
     keepAwake(false);
+    fieldTimer_.stop();
     closeDjayKeyboard();
     touch_.restore();
     frameTimer_.stop();

@@ -351,43 +351,6 @@ void Canvas::drawDeck(QPainter &p, int idx, const QRectF &bounds) {
             tint.setAlpha(55);
             p.fillRect(QRectF(xAt(c.timeSec), signal.top(), xAt(*c.endSec) - xAt(c.timeSec), signal.height()), tint);
         }
-        const QFont pillFont = arial(fontSize * .72, true);
-        auto pill = [&](double x, const QString &label) {
-            p.setFont(pillFont);
-            const double w = p.fontMetrics().horizontalAdvance(label) + 12;
-            const QRectF box(std::min(std::max(x, signal.left() + 2), signal.right() - w - 2), signal.top() + 4, w, pillFont.pixelSize() + 6);
-            p.setPen(Qt::NoPen);
-            p.setBrush(kLoopOrange);
-            rounded(p, box, 4);
-            p.setPen(Qt::black);
-            p.drawText(box, Qt::AlignCenter, label);
-            p.setFont(base);
-        };
-        if (loop) {
-            const double left = xAt(loop->first), right = xAt(loop->second);
-            const QRectF r(left, signal.top() + 1, right - left, signal.height() - 2);
-            p.fillRect(r, QColor(255, 143, 0, 62));
-            p.setBrush(Qt::NoBrush);
-            p.setPen(QPen(kLoopOrange, 1.5));
-            p.drawRect(r);
-            p.setPen(QPen(kLoopOrange, 3));
-            p.drawLine(QPointF(left, r.top()), QPointF(left, r.bottom()));
-            p.drawLine(QPointF(right, r.top()), QPointF(right, r.bottom()));
-            pill(left + 4, beatLabel((loop->second - loop->first) * bpm / 60));
-        } else if (timeline.pendingIn && *timeline.pendingIn <= end) {
-            // A loop being made (the timeline's in point): a highlight that grows with the playhead until OUT.
-            const double left = xAt(*timeline.pendingIn);
-            if (*position > *timeline.pendingIn) {
-                const QRectF grow(left, signal.top() + 1, xAt(*position) - left, signal.height() - 2);
-                p.fillRect(grow, QColor(255, 143, 0, 62));
-                p.setPen(QPen(kLoopOrange, 1.5));
-                p.drawLine(grow.topLeft(), grow.topRight());
-                p.drawLine(grow.bottomLeft(), grow.bottomRight());
-            }
-            p.setPen(QPen(kLoopOrange, 3));
-            p.drawLine(QPointF(left, signal.top()), QPointF(left, signal.bottom()));
-            pill(left + 4, QStringLiteral("IN"));
-        }
     }
     p.restore();
     // djay's look: its grid runs through the waveform, bars in lime with their number (counted from the section's start).
@@ -413,6 +376,60 @@ void Canvas::drawDeck(QPainter &p, int idx, const QRectF &bounds) {
         }
         p.restore();
         p.setFont(base);
+    }
+    // The loop, over the grid so its edges stay crisp.
+    if (s.flag("loops")) {
+        p.save();
+        p.setClipRect(signal);
+        const QFont pillFont = arial(fontSize * .72, true);
+        auto pill = [&](double x, const QString &label) {
+            p.setFont(pillFont);
+            const double w = p.fontMetrics().horizontalAdvance(label) + 12;
+            const QRectF box(std::min(std::max(x, signal.left() + 2), signal.right() - w - 2), signal.top() + 4, w, pillFont.pixelSize() + 6);
+            p.setPen(Qt::NoPen);
+            p.setBrush(kLoopOrange);
+            rounded(p, box, 4);
+            p.setPen(Qt::black);
+            p.drawText(box, Qt::AlignCenter, label);
+            p.setFont(base);
+        };
+        const double top = signal.top() + 1, bottom = signal.bottom() - 1;
+        if (loop) {
+            const double left = xAt(loop->first), right = xAt(loop->second);
+            const QRectF r(left, top, right - left, bottom - top);
+            p.fillRect(r, QColor(255, 143, 0, 62));
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(kLoopOrange, 1.5));
+            p.drawRect(r);
+            p.setPen(QPen(kLoopOrange, 3));
+            p.drawLine(QPointF(left, top), QPointF(left, bottom));
+            p.drawLine(QPointF(right, top), QPointF(right, bottom));
+            pill(left + 4, beatLabel((loop->second - loop->first) * bpm / 60));
+        } else if (timeline.pendingIn && *timeline.pendingIn <= end) {
+            // LOOP IN pressed: a highlight that runs along with the playhead until OUT, brightest where it is now.
+            const double left = xAt(*timeline.pendingIn), head = xAt(*position);
+            double beats = 0;
+            if (head > left) {
+                const QRectF grow(left, top, head - left, bottom - top);
+                QLinearGradient wash(left, 0, head, 0);
+                wash.setColorAt(0, QColor(255, 143, 0, 48));
+                wash.setColorAt(1, QColor(255, 143, 0, 92));
+                p.fillRect(grow, wash);
+                const double glow = std::min(head - left, 28.0);
+                QLinearGradient lead(head - glow, 0, head, 0);
+                lead.setColorAt(0, QColor(255, 176, 64, 0));
+                lead.setColorAt(1, QColor(255, 190, 90, 150));
+                p.fillRect(QRectF(head - glow, top, glow, bottom - top), lead);
+                p.setPen(QPen(kLoopOrange, 2));
+                p.drawLine(grow.topLeft(), grow.topRight());
+                p.drawLine(grow.bottomLeft(), grow.bottomRight());
+                beats = (*position - *timeline.pendingIn) * bpm / 60;
+            }
+            p.setPen(QPen(kLoopOrange, 3));
+            p.drawLine(QPointF(left, top), QPointF(left, bottom));
+            pill(left + 4, beats >= 1 ? QStringLiteral("IN  %1").arg(int(beats)) : QStringLiteral("IN"));
+        }
+        p.restore();
     }
     // Grid ticks sit outside the waveform, as on the AZ's enlarged display.
     if (s.flag("grid") && !djayStyle) {
