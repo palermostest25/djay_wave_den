@@ -801,8 +801,8 @@ void MainWindow::watch() {
                        QStringLiteral("SETTINGS"), [this] { showPage(QStringLiteral("DJAY")); }, 0, "port");
     } else if (pid && !session_->everHeard() && t - startedAt_ > 20 && (!djayStartedAt_ || t - djayStartedAt_ > 30)) {
         if (bannerKey_.isEmpty())
-            showBanner(QStringLiteral("djay isn't sending OSC to Wave. In djay: Settings › OSC, IP address 127.0.0.1, port %1, then Start (needs djay PRO).")
-                           .arg(session_->oscPort()), "warn", {}, {}, 0, "osc");
+            showBanner(QStringLiteral("Wave isn't connected to djay yet. Finish djay's welcome screens; if this stays, close djay completely "
+                                      "and open it again. (Nothing needs setting up in djay.)"), "warn", {}, {}, 0, "osc");
     } else if (bannerKey_ == "osc" && session_->everHeard()) {
         hideBanner("osc");
     }

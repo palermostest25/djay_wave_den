@@ -168,7 +168,7 @@ void Session::listen() {
     if (!receiver_) return;
     listenError_ = receiver_->listen(oscPort());
     if (!listenError_.isEmpty()) emit notice(listenError_);
-    setStatus(listenError_.isEmpty() ? QStringLiteral("Waiting for djay's OSC on port %1").arg(oscPort()) : listenError_);
+    setStatus(listenError_.isEmpty() ? QStringLiteral("Waiting for djay") : listenError_);
 }
 
 bool Session::connected() const { return demo_ || (osc_.lastPacket >= 0 && now() - osc_.lastPacket < kQuiet); }
@@ -694,7 +694,7 @@ void Session::poll() {
     }
     if (!demo_ && listenError_.isEmpty()) {
         if (osc_.lastPacket >= 0 && t - osc_.lastPacket >= kQuiet)
-            setStatus(host::djayPid() ? QStringLiteral("djay stopped sending OSC (port %1)").arg(oscPort())
+            setStatus(host::djayPid() ? QStringLiteral("djay stopped answering")
                                       : QStringLiteral("djay isn't running"));
     }
 }

@@ -162,8 +162,11 @@ void SetupGuide::showStep(int index) {
         text = QStringLiteral("Tick the streaming services you use, then NEXT.");
     } else if (s == QLatin1String("djay")) {
         title = QStringLiteral("Open djay once");
-        text = QStringLiteral("Tap SHOW DJAY and finish djay's welcome screens. If you pay for djay PRO, sign in or restore it there.\n\n"
-                              "Then tap WAVE at the top of the screen to come back.");
+        text = QStringLiteral("Tap SHOW DJAY and finish djay's welcome screens.\n\n"
+                              "djay starts here as the free version. If you have PRO, get it back now: Restore Purchases (on djay's PRO "
+                              "screen, or its menu > Account), with the Microsoft Store signed in as whoever bought it, or sign in to your "
+                              "djay account. Your controller and four decks need PRO.\n\n"
+                              "Wave needs nothing set in djay. Tap WAVE at the top to come back.");
         action = QStringLiteral("SHOW DJAY");
     } else if (s == QLatin1String("beatport") || s == QLatin1String("spotify")) {
         const bool beatport = s == QLatin1String("beatport");
@@ -177,7 +180,8 @@ void SetupGuide::showStep(int index) {
         window_->setCount(4);
         title = QStringLiteral("Four decks");
         text = QStringLiteral("Wave is set to four decks. In djay, tap SHOW DJAY, then the layout menu at the top right (it says how many "
-                              "decks, such as Two Decks) and choose Four Decks. Then tap WAVE.");
+                              "decks, such as Two Decks) and choose Four Decks. Then tap WAVE.\n\n"
+                              "Four Decks is djay PRO: if djay won't allow it, go BACK to the djay step, or use 2 DECKS in Wave.");
         action = QStringLiteral("SHOW DJAY");
     } else {
         title = QStringLiteral("All set");

@@ -35,6 +35,10 @@ other change: the sign-in screen is no longer hidden at automatic sign-in while 
 djay itself must already be installed on the PC (any account), or install it from the Microsoft Store. The DJ account
 has its own djay library, settings and sign-ins.
 
+**djay starts there as the free version**, even if your other account has PRO: use djay's **Restore Purchases** (on its
+PRO screen, or menu > Account) with the Microsoft Store signed in as whoever bought it, or sign in to your djay account.
+djay's controller support and four decks need PRO. Wave itself works without PRO and needs nothing set in djay (no OSC).
+
 ## What it does
 
 - **Decks**: two or four stacked waveforms with djay's own waveform and beat grid, a section colour for each part
