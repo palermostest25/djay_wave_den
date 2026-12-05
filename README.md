@@ -1,35 +1,56 @@
 # djay Wave
 
-An XDJ-AZ style deck screen and touch browser for **Algoriddim djay Pro 6**, the sibling of
-[Rekordbox Wave](https://github.com/palermostest25/rkbx_wave_den). djay stays the audio engine and keeps your
-controller; Wave is the screen.
+An XDJ-AZ style deck screen and touch browser for **Algoriddim djay Pro 6 on Windows**, the sibling of
+[Rekordbox Wave](https://github.com/palermostest25/rkbx_wave_den). djay stays the audio engine and your controller
+plays it; Wave is the screen.
+
+**Windows only.** macOS is not supported: see [Why not macOS](#why-not-macos).
 
 ## Install (Windows 11)
 
-Download **djay-Wave-Setup-Windows-x64.exe** from the [latest release](https://github.com/palermostest25/djay_wave_den/releases/latest)
-and run it. Wave updates itself from then on (UPDATE appears at the top when a new release is out).
+1. Download **djay-Wave-Setup-Windows-x64.exe** from the
+   [latest release](https://github.com/palermostest25/djay_wave_den/releases/latest) and run it.
+   (**djay-Wave-Windows-x64.exe** is the same app without installing.)
+2. Start djay and Wave. There is nothing to set up in djay: Wave puts a small add-on into the running djay and reads
+   the decks from it.
 
-Then, once, in djay Pro (PRO subscription): **Settings › OSC**, IP address `127.0.0.1`, port `10000`, press **Start**.
+When a new release is out, **UPDATE** appears at the top. Stop every deck, update, then **close djay completely and
+open it again**, so the new add-on is loaded.
 
 ## What it does
 
-- **Decks** (from djay's OSC, about 50 times a second): track, artist, time, BPM and tempo, key, play state, loops and
-  djay's song sections (INTRO, BUILDUP, DROP...).
-- **Waveforms**: Wave finds each loaded track's file through djay's library and analyses the audio itself (three bands,
-  as Rekordbox Wave draws them), cached on disk. Beat grid from djay's bar and beat. Hot cues and the start point from
-  djay's library. Streamed tracks (no file) show the level heard so far.
-- **Browser**: djay's library (tracks, playlists, artists, keys, history, search). LOAD hands the track to djay, which
-  puts it on a deck that isn't playing (djay chooses which).
-- **Controller** (Windows): while Wave is in front, djay's browse knob, push, BACK, VIEW and LOAD drive Wave's browser
-  instead of djay's. Wave reads them through djay, so there is nothing to set up. Controls djay's own map leaves out can
-  be taught to Wave in Settings › Browser. The browser closes once the track is on its deck.
-- **USB sticks** (Rekordbox export) can be plugged in at any time.
-- Updates, SEND TO GITHUB diagnostics, touch keyboard, booth dimmer, appliance mode (`--appliance`).
+- **Decks**: two or four stacked waveforms with djay's own waveform and beat grid, a section colour for each part
+  (Intro, Buildup, Drop...), key and tempo changes, hot cues and loops. Below them: title, artist, artwork, time, BPM,
+  tempo, key and a whole-track overview.
+- **Browser**: djay's library (tracks, playlists, artists, keys, history), your Rekordbox collection, and USB sticks
+  with a Rekordbox export (plug them in at any time), with search. **LOAD 1-4** puts a track on that deck and closes
+  the browser. A playing deck is never loaded onto.
+- **Controller**: while Wave is in front, the browse knob, push, BACK, VIEW and LOAD drive Wave's browser instead of
+  djay's. There is nothing to set up; a control djay's own map leaves out can be taught in Settings › Browser.
+- **DJAY** (top bar): djay itself, in front, for anything only djay can do. **WAVE** brings Wave back.
+- **Settings**: deck order, waveform source and colours, zoom, deck information, screen and touch keyboard, booth
+  dimmer, profiles. `--appliance` runs Wave as a dedicated screen.
 
 ## Known limits
 
-- djay sends what is loaded only when it changes: start Wave before loading tracks, or press **Restart** in djay's OSC
-  settings.
-- djay can't be told to seek or play from outside: touching the overview only looks at that part of the track.
+- The add-on reads djay's insides, so a djay update can break it until Wave is updated. Made and tested with
+  djay 6.0.2410.
+- Wave's own browser does not list Beatport, TIDAL or other streaming tracks: press **DJAY** and load them from djay.
+- Touching a deck's overview only looks at that part of the track; it does not move the deck.
+- If Wave cannot connect to djay directly, it can fall back to djay's OSC output, which needs djay PRO: in djay,
+  **Settings › OSC**, IP address `127.0.0.1`, port `10000`, **Start**. The fallback has less in it.
 
-Research notes: [research/FINDINGS.md](research/FINDINGS.md). The app: [app/README.md](app/README.md).
+## If something goes wrong
+
+Settings › System has **SEND TO GITHUB** and **OPEN LOG**. The logs are in `%APPDATA%\djay_wave\logs`: `wave.log`, and
+`crash.log` after a crash.
+
+## Why not macOS
+
+Wave's waveforms, live deck details and controller browsing all come from the add-on inside djay. On a Mac, djay is
+sandboxed and hardened, so macOS does not let another app load code into it. What would be left (djay's OSC and Wave's
+own analysis of the files) is not the app this is meant to be, so macOS is not supported.
+
+## For developers
+
+The app: [app/README.md](app/README.md). Research notes: [research/FINDINGS.md](research/FINDINGS.md).
