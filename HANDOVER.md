@@ -48,7 +48,8 @@ were done there.
 
 ## State of the app
 
-**Read START_HERE.md for the task.** Releases are published without asking the owner. v1.5.1: loop-in highlight
+**Read START_HERE.md for the task.** Releases are published without asking the owner. v1.5.3: RESTART DJAY and X > QUIT
+TO DESKTOP. djay ignores a close while decks play, so both refuse then; a restarted djay has empty decks. v1.5.1: loop-in highlight
 (`Turntable` `loopInPointArmed` and `virtualLoopStart`), Windows' keyboard whenever Wave isn't in front, and the add-on waits
 indefinitely for decks. v1.5.0 adds the deck lamps and Loading state, and djay Wave on Rekordbox Wave's DJ account (below). v1.4.0 added KEYBOARD over djay and the BEATPORT/SPOTIFY buttons (bridge command
 `source`: djay's `CMQMediaLibraryController showMediaSourceWithIdentifier:`, then `presentLibrary` and
@@ -72,6 +73,8 @@ browse controls), Rekordbox and USB sticks in the browser, sections/tempo/key ma
   (HKLM\SOFTWARE\DjayWave\DjAccount). Sets `HideAutoLogonUI` 0 meanwhile.
 - djay for a second account: `Add-AppxPackage -RegisterByFamilyName` (no administrator; djay must be closed if it is
   already registered). The guide (`ui/setup_guide.cpp`) does it.
+- QUIT TO DESKTOP relies on the shell's exit code 0 doing nothing (set by the script). A Wave that has once run with
+  `--appliance --desktop` stores `dj_account` in that account's settings and behaves the same when opened from the desktop.
 - Not yet run on Windows IoT: only against pretend cmdlets on Windows 11 Pro. Check there: Shell Launcher switch and
   switch back, Explorer starting behind Wave, SIGN OUT showing the sign-in screen, djay being added and starting
   without a licence error on the DJ account.
