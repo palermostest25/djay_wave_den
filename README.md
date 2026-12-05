@@ -87,6 +87,8 @@ no longer hidden at automatic sign-in, so you may see it briefly at startup. Swi
   touch keyboard comes up by itself in a text box. Back in Wave, Windows' setting is as it was.
 - **BEATPORT** and **SPOTIFY** (bottom of the browser): djay in front with its library large on that service. Sign in
   there once, in djay. When a track lands on a deck, Wave comes back with its waveform.
+- **Sleep**: the screen stays on while a deck plays. With every deck stopped and nothing touched for 10 minutes, Wave
+  warns for 30 seconds, then puts the computer to sleep. Change the time, or choose Never, in Settings > System.
 - **Settings**: deck order, waveform source and colours, zoom, deck information, screen and touch keyboard, booth
   dimmer, profiles, the set-up guide.
 - **As a dedicated screen**: `--appliance` fills the screen and makes **X** offer sleep, restart, shut down, sign out, the

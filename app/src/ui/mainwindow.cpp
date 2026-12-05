@@ -333,7 +333,6 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
         // A virtual controller for trying the controller's buttons without one (see Listener::listenVirtual).
         const QString virtualMap = qEnvironmentVariable("DJAY_WAVE_VIRTUAL_MIDI");
         if (!virtualMap.isEmpty()) midi_->listenVirtual(virtualMap);
-        keepAwake(session_->settings.flag("keep_awake"));
         touch_.apply();
     }
 
@@ -742,6 +741,7 @@ QString MainWindow::learnedSummary() const {
 }
 
 void MainWindow::onController(midi::Kind kind, int value, int deck) {
+    idle_.touched(now());
     const Settings &s = session_->settings;
     if (kind == midi::Kind::SamplerZoom) {
         if (s.flag("sampler_zoom")) {
@@ -812,8 +812,48 @@ void MainWindow::grabController() {
     session_->grabController(djayShown_ || isMinimized() || !isVisible() ? 0 : midi_->wantsEveryMessage() ? 2 : 1);
 }
 
+void MainWindow::rest() {
+    // The screen stays on, and Windows awake, through a set. Left alone with nothing playing for the minutes in
+    // Settings, Wave lets go; on stage it then puts the computer to sleep itself, as djay's open audio holds Windows up.
+    const double t = now();
+    bool touched = t - restTick_ > 5 || updating_ || closingDjay_;   // woke from a sleep, or busy
+    restTick_ = t;
+    if (const uint32_t input = host::power::lastInput(); input != lastInput_) {
+        lastInput_ = input;
+        touched = true;
+    }
+    bool playing = false;
+    for (int i = 0; i < 4; ++i) {
+        const double at = session_->position(i).value_or(-1);
+        if (std::abs(at - restPositions_[size_t(i)]) > .05) touched = true;   // a cue, a jog wheel on a stopped deck
+        restPositions_[size_t(i)] = at;
+        playing = playing || session_->playing(i);
+    }
+    if (touched || playing) idle_.touched(t);
+    const IdleRest::Now state = idle_.at(t, session_->settings.number("sleep_after"));
+    if (state.stayAwake != awake_) {
+        awake_ = state.stayAwake;
+        keepAwake(awake_);
+        qCInfo(lcWindow) << (awake_ ? "Keeping the screen awake" : "Nothing playing, nothing touched: letting the computer rest");
+    }
+    const bool onStage = isActiveWindow() || djayShown_;   // in another program, Windows' own timers decide
+    if (state.warnSeconds && onStage)
+        showBanner(QStringLiteral("Nothing is playing: going to sleep in %1 s. Touch the screen to stay awake.").arg(state.warnSeconds),
+                   "warn", {}, {}, 0, "sleep");
+    else if (bannerKey_ == QLatin1String("sleep"))
+        hideBanner("sleep");
+    if (state.sleep && onStage) {
+        qCInfo(lcWindow) << "Idle: going to sleep";
+        persist();
+        if (const QString why = host::power::sleep(); !why.isEmpty()) showBanner(QStringLiteral("Didn't sleep: ") + why, "warn", {}, {}, 6000);
+        idle_.touched(now());   // awake again: the minutes start over
+        restTick_ = now();
+    }
+}
+
 void MainWindow::watch() {
     if (session_->demo()) return;
+    rest();
     grabController();
     const double t = now();
     // Back in front after djay took the screen to load a track.
@@ -861,7 +901,7 @@ void MainWindow::persist() { session_->save(); }
 void MainWindow::setView(const QString &key, const QVariant &value) {
     session_->settings.setView(key, value);
     if (key == "zoom_beats") session_->endKnobZoom();
-    if (key == "keep_awake") keepAwake(value.toBool());
+    if (key == "sleep_after") idle_.touched(now());
     if (key == "tap_to_open") browser_->setOpenOn(value.toString());
     if (key == "keyboard") { browser_->setKeyboard(value.toString()); touch_.apply(); syncNav(); }
     if (key == "touch_keyboard_off") touch_.apply();

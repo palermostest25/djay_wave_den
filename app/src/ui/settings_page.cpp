@@ -399,7 +399,9 @@ void SettingsPage::build() {
            QStringLiteral("Windows IoT: make that account start djay Wave, or give it back to Rekordbox Wave. Asks for administrator permission."));
 #endif
     p->card(QStringLiteral("While Wave runs"));
-    p->row(QStringLiteral("Keep the screen awake"), sw("keep_awake"), QStringLiteral("No screen saver or sleep during a set."));
+    p->row(QStringLiteral("Sleep when nothing is playing"),
+           seg("sleep_after", {{QStringLiteral("5 min"), 5.0}, {QStringLiteral("10 min"), 10.0}, {QStringLiteral("30 min"), 30.0}, {QStringLiteral("Never"), 0.0}}),
+           QStringLiteral("With every deck stopped and the screen untouched this long, the computer sleeps. Never while a deck plays."));
     p->card(QStringLiteral("Updates"));
     p->row(QStringLiteral("Check for updates"), sw("check_updates"), QStringLiteral("When Wave starts and every few hours. Never installs during playback."));
     p->row(QStringLiteral("Now"), buttons({action(QStringLiteral("CHECK FOR UPDATES"), [this] { window_->checkForUpdate(true); })}));
