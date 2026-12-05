@@ -9,6 +9,8 @@ namespace wave::host::power {
 QString sleep();        // the computer's sleep (or, on a computer with only Modern Standby, its screen off: it then sleeps)
 QString restart();
 QString shutDown();
-QString desktop();      // Windows' own desktop and taskbar, for maintenance (Explorer, started in this session)
+QString desktop();      // Windows' own desktop and taskbar (Explorer, started in this session if it isn't running)
+bool desktopRunning();  // the taskbar is there
+QString signOut();      // this account's session ends: every app closes and Windows shows its sign-in screen
 
 }  // namespace wave::host::power

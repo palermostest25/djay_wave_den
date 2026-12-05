@@ -102,11 +102,19 @@ QString logFolder() { return QDir(settingsFolder()).filePath("logs"); }
 
 namespace {
 bool applianceMode = false;
+bool desktopMode = false;
 }  // namespace
 
 void setAppliance(bool on) { applianceMode = on; }
 bool appliance() { return applianceMode; }
-QStringList relaunchArguments() { return applianceMode ? QStringList{QStringLiteral("--appliance")} : QStringList{}; }
+void setDesktopAccount(bool on) { desktopMode = on; }
+bool desktopAccount() { return desktopMode; }
+QStringList relaunchArguments() {
+    QStringList arguments;
+    if (applianceMode) arguments << QStringLiteral("--appliance");
+    if (desktopMode) arguments << QStringLiteral("--desktop");
+    return arguments;
+}
 
 bool setupLogging(const QString &folder) {
     if (!QDir().mkpath(folder)) return false;

@@ -10,6 +10,7 @@
 #include "ui/browser.h"
 #include "ui/canvas.h"
 #include "ui/settings_page.h"
+#include "ui/setup_guide.h"
 #include "ui/widgets.h"
 
 #include <QApplication>
@@ -17,8 +18,10 @@
 #include <QCloseEvent>
 #include <QDateTime>
 #include <QDesktopServices>
+#include <QDialog>
 #include <QDir>
 #include <QFileInfo>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -183,8 +186,8 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
     minimiseButton_->setToolTip(QStringLiteral("Minimise Wave"));
     top->addWidget(minimiseButton_);
     closeButton_ = toolbarButton(QString(QChar(0x2715)), [this] { appliance() ? showPowerMenu() : void(close()); });
-    closeButton_->setAccessibleName(appliance() ? QStringLiteral("Sleep, restart or shut down") : QStringLiteral("Close Wave"));
-    closeButton_->setToolTip(appliance() ? QStringLiteral("Sleep, restart or shut down the computer") : QStringLiteral("Close Wave"));
+    closeButton_->setAccessibleName(appliance() ? QStringLiteral("Sleep, restart, shut down or sign out") : QStringLiteral("Close Wave"));
+    closeButton_->setToolTip(appliance() ? QStringLiteral("Sleep, restart, shut down or sign out") : QStringLiteral("Close Wave"));
     top->addWidget(closeButton_);
     for (QLabel *l : {status_, battery_}) {
         l->setMinimumWidth(1);
@@ -480,6 +483,7 @@ void MainWindow::toggleSettings() {
 
 void MainWindow::showPage(const QString &name) {
     if (name == QLatin1String("browser")) { if (pages_->currentWidget() != browser_) toggleBrowser(); return; }
+    if (name == QLatin1String("guide")) { openGuide(); return; }
     if (pages_->currentWidget() != settings_) toggleSettings();
     if (name != QLatin1String("settings")) settings_->openPage(name.toUpper());
 }
@@ -986,9 +990,38 @@ void MainWindow::openLog() {
     QDesktopServices::openUrl(QUrl::fromLocalFile(logFolder()));
 }
 
+void MainWindow::startDesktop() {
+    if (host::power::desktopRunning()) return;
+    qCInfo(lcWindow) << "Starting Windows' desktop behind Wave";
+    if (const QString why = host::power::desktop(); !why.isEmpty()) {
+        showBanner(why, "warn", {}, {}, 8000);
+        return;
+    }
+    reclaimUntil_ = now() + 12;   // the desktop arriving mustn't end up in front
+}
+
+void MainWindow::openGuide() {
+    if (!guide_) {
+        guide_ = new SetupGuide(this);
+        connect(this, &QObject::destroyed, guide_, &QObject::deleteLater);
+    }
+    guide_->start();
+}
+
+void MainWindow::stepBack() {
+    steppedBack_ = true;
+    reclaimUntil_ = 0;   // and not taken back from it
+    setOnTop(false);
+}
+
 void MainWindow::firstRun() {
 #if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
-    if (session_->demo() || host::djayInstalled()) return;
+    if (session_->demo()) return;
+    if (desktopAccount() && !session_->settings.flag("guide_done")) {   // the DJ account's first start
+        openGuide();
+        return;
+    }
+    if (host::djayInstalled()) return;
     showBanner(QStringLiteral("djay Pro isn't installed on this computer. Wave shows djay's decks: install djay Pro from the Microsoft Store."),
                "warn", QStringLiteral("OPEN STORE"), [] { QDesktopServices::openUrl(QUrl(QStringLiteral("ms-windows-store://pdp/?productid=9P9RB7ZF49XK"))); },
                0, "djay");
@@ -1003,6 +1036,7 @@ void MainWindow::setOnTop(bool on) {
 #else
     if (windowHandle()) windowHandle()->setFlag(Qt::WindowStaysOnTopHint, on);
 #endif
+    if (guide_) guide_->keepAbove();   // the guide stays in view over Wave and djay
 }
 
 void MainWindow::changeEvent(QEvent *e) {
@@ -1147,24 +1181,43 @@ void MainWindow::toggleFullscreen() {
 
 void MainWindow::showPowerMenu() {
     // Appliance mode: Wave is the computer's only screen, so × (and Alt+F4) is the power button.
-    QMessageBox box(this);
+    QDialog box(this);
     box.setWindowTitle(QStringLiteral("djay Wave"));
-    box.setText(QStringLiteral("Sleep, restart or shut down?"));
-    box.setInformativeText(QStringLiteral("DESKTOP opens Windows' desktop for maintenance (Windows Update, drivers); Wave stays open."));
-    QPushButton *sleep = box.addButton(QStringLiteral("SLEEP"), QMessageBox::AcceptRole);
-    QPushButton *restart = box.addButton(QStringLiteral("RESTART"), QMessageBox::AcceptRole);
-    QPushButton *off = box.addButton(QStringLiteral("SHUT DOWN"), QMessageBox::AcceptRole);
-    QPushButton *desk = box.addButton(QStringLiteral("DESKTOP"), QMessageBox::AcceptRole);
-    box.addButton(QStringLiteral("CANCEL"), QMessageBox::RejectRole);
-    for (QAbstractButton *b : box.buttons()) b->setMinimumSize(150, 56);  // fingertips
+    auto *layout = new QVBoxLayout(&box);
+    layout->setContentsMargins(24, 20, 24, 20);
+    layout->setSpacing(14);
+    auto *question = new QLabel(QStringLiteral("Sleep, restart, shut down or sign out?"));
+    question->setStyleSheet(QStringLiteral("font-size:20px; font-weight:700;"));
+    layout->addWidget(question);
+    layout->addWidget(new QLabel(QStringLiteral("SIGN OUT closes djay and Wave, so you can pick your other account.\n"
+                                                "DESKTOP shows Windows' desktop; Wave stays open.")));
+    auto *grid = new QGridLayout;
+    grid->setSpacing(10);
+    layout->addLayout(grid);
+    QAbstractButton *chosen = nullptr;
+    const auto button = [&](const QString &text, int at) {   // two rows of three, for fingertips
+        auto *b = new QPushButton(text);
+        b->setMinimumSize(170, 60);
+        b->setAutoDefault(false);
+        grid->addWidget(b, at / 3, at % 3);
+        connect(b, &QPushButton::clicked, &box, [&chosen, &box, b] { chosen = b; box.accept(); });
+        return b;
+    };
+    QPushButton *sleep = button(QStringLiteral("SLEEP"), 0);
+    QPushButton *restart = button(QStringLiteral("RESTART"), 1);
+    QPushButton *off = button(QStringLiteral("SHUT DOWN"), 2);
+    QPushButton *leave = button(QStringLiteral("SIGN OUT"), 3);
+    QPushButton *desk = button(QStringLiteral("DESKTOP"), 4);
+    button(QStringLiteral("CANCEL"), 5);
     box.exec();
-    QAbstractButton *chosen = box.clickedButton();
     if (chosen == sleep) {
         qCInfo(lcWindow) << "Appliance: sleep";
         persist();
         if (const QString why = host::power::sleep(); !why.isEmpty()) showBanner(QStringLiteral("Didn't sleep: ") + why, "warn", {}, {}, 6000);
     } else if (chosen == restart || chosen == off) {
         powerOff(chosen == restart);
+    } else if (chosen == leave) {
+        signOut();
     } else if (chosen == desk) {
         qCInfo(lcWindow) << "Appliance: Windows' desktop for maintenance";
         if (const QString why = host::power::desktop(); !why.isEmpty()) { showBanner(why, "warn", {}, {}, 6000); return; }
@@ -1188,6 +1241,34 @@ void MainWindow::powerOff(bool restart) {
         hideBanner("power");
         showBanner(why, "warn", {}, {}, 8000);
     }
+}
+
+void MainWindow::signOut() {
+    for (int i = 0; i < 4; ++i)
+        if (session_->playing(i)) {
+            showBanner(QStringLiteral("Deck %1 is playing: stop it first").arg(i + 1), "warn", {}, {}, 6000);
+            return;
+        }
+    qCInfo(lcWindow) << "Appliance: sign out";
+    powering_ = true;
+    persist();
+    showBanner(QStringLiteral("Signing out…"), "info", {}, {}, 0, "power");
+    // djay closes first, in its own time, so that it saves its library; and Wave mustn't start it again.
+    djayStartedAt_ = now();
+    host::closeDjay();
+    const double asked = now();
+    auto *wait = new QTimer(this);
+    connect(wait, &QTimer::timeout, this, [this, wait, asked] {
+        if (host::djayPid() && now() - asked < 8) return;
+        wait->stop();
+        wait->deleteLater();
+        if (const QString why = host::power::signOut(); !why.isEmpty()) {
+            powering_ = false;
+            hideBanner("power");
+            showBanner(why, "warn", {}, {}, 8000);
+        }
+    });
+    wait->start(250);
 }
 
 void MainWindow::closeEvent(QCloseEvent *e) {

@@ -35,11 +35,14 @@ private:
 void keepAwake(bool on);                    // no screen saver, display sleep or system sleep
 
 // Wave as the computer's only screen (Windows IoT Enterprise, Wave as its shell: --appliance). There is no desktop behind
-// it: never minimised, never simply closed (× offers sleep, restart, shut down or a maintenance desktop), and an update
+// it: never minimised, never simply closed (× offers sleep, restart, shut down, sign out or the desktop), and an update
 // starts the new Wave the same way.
 void setAppliance(bool on);
 bool appliance();
 QStringList relaunchArguments();            // what a restarted Wave (an update) is started with
+// The DJ account (--desktop with --appliance): Wave is the account's shell and starts Windows' desktop behind itself.
+void setDesktopAccount(bool on);
+bool desktopAccount();
 
 struct Battery { int percent = 0; bool plugged = false; };
 std::optional<Battery> battery();           // none on a desktop

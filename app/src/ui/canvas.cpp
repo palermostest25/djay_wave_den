@@ -259,6 +259,12 @@ void Canvas::drawDeck(QPainter &p, int idx, const QRectF &bounds) {
     const auto live = session_->position(idx);
     const auto preview = live ? session_->previewPosition(idx) : std::nullopt;
     const auto position = preview ? preview : live;
+    const DeckFlags &flags = session_->flags(idx);
+    if (flags.loading) {   // nothing half-analysed on screen: the new track's name until djay has it
+        p.setPen(QColor("#c9ced4"));
+        p.drawText(signal.adjusted(24, 0, -24, 0), Qt::AlignCenter | Qt::TextWordWrap, QStringLiteral("Loading %1…").arg(flags.title));
+        return;
+    }
     if (!deck.analysis || !position) {
         QString waiting = deck.error;
         if (waiting.isEmpty()) waiting = session_->connected() || session_->demo() ? QStringLiteral("Waiting for a track in djay") : session_->status();
@@ -552,7 +558,8 @@ void Canvas::drawPanel(QPainter &p, int idx, const QRectF &r) {
     const DeckView &deck = session_->deck(idx);
     const bool playing = session_->playing(idx);
     const auto pos = session_->position(idx);
-    const bool loaded = deck.analysis && pos;
+    const DeckFlags &flags = session_->flags(idx);
+    const bool loaded = deck.analysis && pos && !flags.loading;
     const double position = pos.value_or(0);
     p.setPen(QPen(QColor("#24282d"), 1));
     p.setBrush(QColor("#131518"));
@@ -571,9 +578,30 @@ void Canvas::drawPanel(QPainter &p, int idx, const QRectF &r) {
     text(p, badge, QString::number(idx + 1), line * 1.3, playing ? Qt::white : QColor("#d6dade"), Qt::AlignCenter, true);
     const double textX = badge.right() + gap;
     double textW = inner.right() - textX;
-    if (!loaded) {
+    // djay's SYNC, sync MASTER and key match, dim until on, at the right of the second line.
+    double secondW = textW;
+    if (flags.known) {
+        const struct { const char *label; bool on; QColor fill, ink; } lamps[] = {
+            {"KEY SYNC", flags.keySync, QColor("#34c759"), Qt::black},
+            {"MASTER", flags.master, kLoopOrange, Qt::black},
+            {"SYNC", flags.sync, kDeckBlue, Qt::white}};
+        double chipH = line * .76, wanted = 0;
+        for (const auto &l : lamps) wanted += chipWidth(p, chipH, QLatin1String(l.label)) + gap * .4;
+        if (wanted > textW * .8) chipH *= std::max(.7, textW * .8 / wanted);   // a narrow panel: smaller, all three
+        double right = inner.right();
+        for (const auto &l : lamps) {   // right to left
+            const QRectF box = chip(p, right, top + line + (line - chipH) / 2, chipH, QLatin1String(l.label), l.on ? l.fill : QColor("#1c1f23"),
+                                    l.on ? l.ink : QColor("#4f565e"), true);
+            right = box.left() - gap * .4;
+        }
+        secondW = std::max(0.0, right - gap * .6 - textX);
+    }
+    if (flags.loading) {
+        marquee(p, QRectF(textX, top, textW, line), flags.title, line * .72, QColor("#f1f3f5"), true, &moving);
+        marquee(p, QRectF(textX, top + line, secondW, line), flags.artist, line * .6, QColor("#9aa3ad"), false, &moving);
+    } else if (!loaded) {
         text(p, QRectF(textX, top, textW, line), QStringLiteral("No track loaded"), line * .7, QColor("#7d858e"));
-        if (!deck.error.isEmpty()) text(p, QRectF(textX, top + line, textW, line), deck.error, line * .55, QColor("#9aa3ad"));
+        if (!deck.error.isEmpty()) text(p, QRectF(textX, top + line, secondW, line), deck.error, line * .55, QColor("#9aa3ad"));
     } else {
         // djay's song structure: the section playing now, and the one coming (Intro, Buildup, Drop, Breakdown, Outro).
         if (deck.status && s.flag("segments") && !deck.status->segment.isEmpty() &&
@@ -591,7 +619,7 @@ void Canvas::drawPanel(QPainter &p, int idx, const QRectF &r) {
         QString title = deck.meta.title;
         if (title.isEmpty()) title = QFileInfo(deck.meta.path).completeBaseName();
         marquee(p, QRectF(textX, top, textW, line), title.isEmpty() ? QStringLiteral("Unknown") : title, line * .72, QColor("#f1f3f5"), true, &moving);
-        marquee(p, QRectF(textX, top + line, inner.right() - textX, line), deck.meta.artist, line * .6, QColor("#9aa3ad"), false, &moving);
+        marquee(p, QRectF(textX, top + line, secondW, line), deck.meta.artist, line * .6, QColor("#9aa3ad"), false, &moving);
     }
     const double row = top + 2 * line + gap;
     // Artwork (or an empty sleeve) with the play state on it.
@@ -743,6 +771,12 @@ void Canvas::drawPanel(QPainter &p, int idx, const QRectF &r) {
             p.setPen(QPen(kDeckBlue, 2, Qt::DashLine));
             p.drawLine(QPointF(xAt(*looking), ov.top()), QPointF(xAt(*looking), ov.bottom()));
         }
+    }
+    if (flags.loading && ov.width() >= 1 && ov.height() >= 1) {
+        text(p, ov.adjusted(0, 0, 0, -4), QStringLiteral("LOADING…"), std::min(line * .75, ov.height() * .6), QColor("#f1f3f5"), Qt::AlignCenter, true);
+        const double w = ov.width() * .25, x = ov.left() - w + std::fmod(now() * .6, 1.0) * (ov.width() + w);
+        p.fillRect(QRectF(x, ov.bottom() - 3, w, 3).intersected(ov), kDeckBlue);
+        moving = true;
     }
     p.setBrush(Qt::NoBrush);
     p.setPen(QPen(blink ? kWarnRed : QColor("#2a2e33"), blink ? 2 : 1));

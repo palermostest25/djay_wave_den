@@ -17,11 +17,31 @@ plays it; Wave is the screen.
 When a new release is out, **UPDATE** appears at the top. Stop every deck, update, then **close djay completely and
 open it again**, so the new add-on is loaded.
 
+## On Rekordbox Wave's DJ account (Windows IoT)
+
+For a PC already set up with Rekordbox Wave's Windows IoT appliance. From your own (administrator) account:
+
+1. Install djay Wave and tick **Set djay Wave up on the DJ account Rekordbox Wave made**
+   (or later: Settings > System > **SET UP…**). Windows asks for administrator permission.
+2. Press **SET UP DJAY WAVE** (change the account name first if yours isn't `DJ`), then restart the PC.
+
+The DJ account now starts with djay Wave, with Windows' desktop behind it. On its first start a set-up guide adds djay
+to the account, runs a few checks, takes you through Beatport and/or Spotify sign-in if you tick them, and four decks.
+**X > SIGN OUT** closes djay and Wave and shows the sign-in screen, for your own account.
+
+Rekordbox Wave stays installed. **BACK TO REKORDBOX WAVE** in the same window makes the account start it again. The one
+other change: the sign-in screen is no longer hidden at automatic sign-in while djay Wave is set up there.
+
+djay itself must already be installed on the PC (any account), or install it from the Microsoft Store. The DJ account
+has its own djay library, settings and sign-ins.
+
 ## What it does
 
 - **Decks**: two or four stacked waveforms with djay's own waveform and beat grid, a section colour for each part
   (Intro, Buildup, Drop...), key and tempo changes, hot cues and loops. Below them: title, artist, artwork, time, BPM,
   tempo, key and a whole-track overview.
+  Each deck's panel shows djay's **SYNC**, **MASTER** and **KEY SYNC** (lit while djay says the deck's key matches). A
+  new streaming track says **Loading** until djay has fetched and analysed it.
 - **Browser**: djay's library (tracks, playlists, artists, keys, history), your Rekordbox collection, and USB sticks
   with a Rekordbox export (plug them in at any time), with search. **LOAD 1-4** puts a track on that deck and closes
   the browser. A playing deck is never loaded onto.
@@ -33,7 +53,8 @@ open it again**, so the new add-on is loaded.
 - **BEATPORT** and **SPOTIFY** (bottom of the browser): djay in front with its library large on that service. Sign in
   there once, in djay. When a track lands on a deck, Wave comes back with its waveform.
 - **Settings**: deck order, waveform source and colours, zoom, deck information, screen and touch keyboard, booth
-  dimmer, profiles. `--appliance` runs Wave as a dedicated screen.
+  dimmer, profiles. `--appliance` runs Wave as a dedicated screen; with `--desktop` it also starts Windows' desktop
+  behind itself.
 
 ## Known limits
 

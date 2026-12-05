@@ -28,6 +28,7 @@ class Session;
 class Canvas;
 class BrowserPage;
 class SettingsPage;
+class SetupGuide;
 class Segmented;
 
 class MainWindow : public QMainWindow {
@@ -63,6 +64,10 @@ public:
     void openLog();
     void sendDiagnostics();
     void showPowerMenu();
+    void signOut();                       // djay closed, then this account signed out (appliance)
+    void startDesktop();                  // Windows' desktop behind Wave, which stays in front
+    void openGuide();                     // the set-up guide: checks, djay, Beatport, Spotify, four decks
+    void stepBack();                      // not on top for now: a Windows window is about to open
     void toggleKeyboard();
     void showKeyboard();
     void powerOff(bool restart);
@@ -128,6 +133,7 @@ private:
     Canvas *canvas_;
     BrowserPage *browser_;
     SettingsPage *settings_ = nullptr;
+    SetupGuide *guide_ = nullptr;
     QWidget *dimmer_;
 
     std::optional<Update> update_;

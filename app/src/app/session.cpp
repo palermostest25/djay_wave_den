@@ -115,6 +115,7 @@ Session::Session(const QString &path, bool demo, QObject *parent)
         });
         connect(bridge_, &host::Bridge::connectionChanged, this, [this](bool on) {
             if (!on) padCues_ = {};
+            if (!on) { flags_ = {}; emit changed(); }
             if (!on && controls_) {
                 controls_ = false;
                 emit controlsViaDjay(false);
@@ -298,6 +299,25 @@ void Session::bridgeWave(const QJsonObject &o) {
     djayWave_[size_t(n - 1)] = wave;
     qCInfo(lcSession) << "Deck" << n << ": djay's own waveform of" << wave->name << "," << wave->colours.size() << "columns," << wave->beats.size() << "beats";
     showWaveform(n - 1);
+    if (updateLoading(n - 1)) emit changed();   // after the waveform is up, so Loading gives way to it
+}
+
+bool Session::haveDjayWave(int idx) const {
+    const BridgeSong &song = bridgeSong_[size_t(idx)];
+    const auto &djay = djayWave_[size_t(idx)];
+    return djay && song.loaded && std::abs(djay->duration - song.duration) < 1 &&
+           (djay->path.isEmpty() ? djay->name == song.name : djay->path == song.path);
+}
+
+// Loading: djay is still fetching the track, or it is a stream (no file Wave could read itself) that djay hasn't
+// analysed yet. Not for ever: a stream djay gives no waveform for is then drawn from its level as it plays.
+bool Session::updateLoading(int idx) {
+    const BridgeSong &song = bridgeSong_[size_t(idx)];
+    const bool loading = song.busy || (song.loaded && song.path.isEmpty() && !haveDjayWave(idx) && now() - song.since < streamWait);
+    if (loading == flags_[size_t(idx)].loading) return false;
+    flags_[size_t(idx)].loading = loading;
+    qCInfo(lcSession) << "Deck" << idx + 1 << (loading ? "is loading" : "has finished loading");
+    return true;
 }
 
 void Session::refreshWaveforms() {
@@ -309,10 +329,8 @@ void Session::showWaveform(int idx) {
     DeckView &d = decks_[size_t(idx)];
     if (!d.song) return;
     // djay's own, when it is of the song on the deck now and Settings doesn't ask for Wave's
-    const BridgeSong &song = bridgeSong_[size_t(idx)];
     const auto &djay = djayWave_[size_t(idx)];
-    const bool read = djay && song.loaded && std::abs(djay->duration - song.duration) < 1 &&
-                      (djay->path.isEmpty() ? djay->name == song.name : djay->path == song.path);
+    const bool read = haveDjayWave(idx);
     const bool djays = read && settings.text("waveform_source") != QLatin1String("wave");
     std::shared_ptr<const Analysis> base = d.own;
     if (djays) base = djayAnalysis(*djay);
@@ -353,6 +371,7 @@ void Session::bridgeState(const QJsonArray &decks) {
         out.push_back(std::move(m));
     };
     double sampledAt = -1;  // when djay's positions were read, on Wave's own clock
+    bool lampsChanged = false;
     for (const QJsonValue &v : decks) {
         const QJsonObject o = v.toObject();
         const int n = o.value(QStringLiteral("n")).toInt();
@@ -386,10 +405,25 @@ void Session::bridgeState(const QJsonArray &decks) {
                 pathHint_[size_t(n - 1)].clear();
             }
             prev.name = name; prev.artist = artist; prev.path = path; prev.duration = duration; prev.loaded = loaded;
+            prev.since = now();
         } else if (loaded && own > 0 && std::abs(own - prev.songBpm) > .001) {   // djay finished analysing it, or its grid was changed
             prev.songBpm = own;
             add(n, QStringLiteral("song/bpm"), own);
         }
+        // the deck's lamps, and whether its new track is still on the way (djay names it before it has any of it)
+        DeckFlags &shown = flags_[size_t(n - 1)];
+        DeckFlags f = shown;
+        f.known = true;
+        f.sync = o.value(QStringLiteral("sync")).toInt() != 0;
+        f.master = o.value(QStringLiteral("master")).toBool();
+        f.keySync = loaded && o.value(QStringLiteral("keySync")).toBool();   // an empty deck matches nothing
+        f.title = name;
+        f.artist = artist;
+        prev.busy = o.value(QStringLiteral("loaded")).toBool() && o.value(QStringLiteral("loading")).toBool();
+        lampsChanged = lampsChanged || f.known != shown.known || f.sync != shown.sync || f.master != shown.master || f.keySync != shown.keySync ||
+                       (prev.busy && (f.title != shown.title || f.artist != shown.artist));
+        shown = f;
+        lampsChanged = updateLoading(n - 1) || lampsChanged;
         if (!loaded) continue;
         add(n, QStringLiteral("playback/playing"), o.value(QStringLiteral("playing")).toBool() ? 1.0 : 0.0);
         if (const int key = o.value(QStringLiteral("key")).toInt(-1); key >= 0 && key < 24) add(n, QStringLiteral("playback/key"), double(key));
@@ -428,10 +462,8 @@ void Session::bridgeState(const QJsonArray &decks) {
         decks_[size_t(idx)].generation = nextGeneration_++;
         cuesChanged = true;
     }
-    if (cuesChanged) {
-        emit analysisChanged();
-        emit changed();
-    }
+    if (cuesChanged) emit analysisChanged();
+    if (cuesChanged || lampsChanged) emit changed();
 }
 
 

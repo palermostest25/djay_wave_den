@@ -9,6 +9,7 @@
 #include <windows.h>
 #include <shobjidl.h>
 #include <tlhelp32.h>
+#include <appmodel.h>
 #endif
 
 Q_LOGGING_CATEGORY(lcDjay, "wave.djay")
@@ -36,9 +37,29 @@ uint32_t djayPid() {
 #endif
 }
 
+bool processRunning(const char *exe) {
+#ifdef Q_OS_WIN
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) return false;
+    const std::wstring name = QString::fromLatin1(exe).toStdWString();
+    PROCESSENTRY32W e{};
+    e.dwSize = sizeof e;
+    bool found = false;
+    for (BOOL ok = Process32FirstW(snap, &e); ok && !found; ok = Process32NextW(snap, &e)) found = _wcsicmp(e.szExeFile, name.c_str()) == 0;
+    CloseHandle(snap);
+    return found;
+#else
+    Q_UNUSED(exe);
+    return false;
+#endif
+}
+
 bool djayInstalled() {
 #ifdef Q_OS_WIN
-    return QFileInfo(QDir(qEnvironmentVariable("LOCALAPPDATA")).filePath(QStringLiteral("Packages/") + kDjayPackageFamily)).isDir();
+    const std::wstring family = QString::fromLatin1(kDjayPackageFamily).toStdWString();
+    UINT32 count = 0, length = 0;
+    const LONG answer = GetPackagesByPackageFamily(family.c_str(), &count, nullptr, &length, nullptr);
+    return (answer == ERROR_INSUFFICIENT_BUFFER || answer == ERROR_SUCCESS) && count > 0;
 #elif defined(Q_OS_MACOS)
     return QFileInfo(QStringLiteral("/Applications/djay Pro.app")).isDir();
 #else
@@ -59,8 +80,8 @@ QString djayVersion() {
 
 #ifdef Q_OS_WIN
 namespace {
-// djay's own window. Windows' app activation starts a stopped djay but does not bring a running one forward.
-void bringForward(uint32_t pid) {
+// djay's own window.
+HWND djayWindow(uint32_t pid) {
     struct Find { DWORD pid; HWND window; } find{pid, nullptr};
     EnumWindows([](HWND h, LPARAM p) -> BOOL {
         auto *f = reinterpret_cast<Find *>(p);
@@ -70,12 +91,28 @@ void bringForward(uint32_t pid) {
         f->window = h;
         return FALSE;
     }, reinterpret_cast<LPARAM>(&find));
-    if (!find.window) return;
-    if (IsIconic(find.window)) ShowWindowAsync(find.window, SW_RESTORE);
-    reclaimForeground(quintptr(find.window));
+    return find.window;
+}
+
+// Windows' app activation starts a stopped djay but does not bring a running one forward.
+void bringForward(uint32_t pid) {
+    const HWND window = djayWindow(pid);
+    if (!window) return;
+    if (IsIconic(window)) ShowWindowAsync(window, SW_RESTORE);
+    reclaimForeground(quintptr(window));
 }
 }  // namespace
 #endif
+
+bool closeDjay() {
+#ifdef Q_OS_WIN
+    const uint32_t pid = djayPid();
+    const HWND window = pid ? djayWindow(pid) : nullptr;
+    return window && PostMessageW(window, WM_CLOSE, 0, 0);
+#else
+    return false;
+#endif
+}
 
 QString openInDjay(const QString &file) {
     if (!file.isEmpty() && !QFileInfo(file).isFile()) return QStringLiteral("The file isn't there: %1").arg(QDir::toNativeSeparators(file));

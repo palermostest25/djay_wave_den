@@ -43,6 +43,16 @@ QFrame#banner QLabel#bannerText { color:#f2f4f6; font-size:16px; font-weight:600
 QFrame#banner QPushButton { padding:4px 14px; min-height:24px; font-size:14px; }
 QFrame#banner QPushButton#bannerClose { background:transparent; border:0; color:#c9ced4; font-size:18px; padding:2px 8px; }
 QFrame#banner QPushButton#bannerAction { color:#000; background:#ff9f1a; border-color:#ff9f1a; }
+QWidget#guide { background:#14161a; }
+QWidget#guide QFrame#guideBody, QWidget#guide QLabel, QWidget#guide QCheckBox { background:transparent; }
+QWidget#guide QLabel { font-size:16px; color:#d9dde2; }
+QWidget#guide QLabel#guideTitle { font-size:21px; font-weight:700; color:#ffffff; }
+QWidget#guide QCheckBox { font-size:17px; font-weight:600; spacing:12px; padding:7px 0; }
+QWidget#guide QCheckBox::indicator { width:26px; height:26px; border:1px solid #4a525c; border-radius:6px; background:#1d2026; }
+QWidget#guide QCheckBox::indicator:checked { background:#1a79eb; border-color:#1a79eb; image:url(:/ui/check.png); }
+QWidget#guide QPushButton { min-height:34px; }
+QWidget#guide QPushButton#primary { color:#ffffff; background:#1a79eb; border-color:#1a79eb; }
+QWidget#guide QPushButton#primary:disabled { color:#7b828b; background:#1d2026; border-color:#2a2e35; }
 QWidget#settings { background:#0b0c0e; }
 QWidget#settings QLabel, QWidget#settings QScrollArea, QWidget#settingsBody, QWidget#settings QStackedWidget,
 QWidget#settings QScrollArea > QWidget > QWidget { background:transparent; }

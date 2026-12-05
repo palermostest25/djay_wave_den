@@ -48,14 +48,28 @@ were done there.
 
 ## State of the app
 
-**Read START_HERE.md for the task.** v1.4.0 adds KEYBOARD over djay and the BEATPORT/SPOTIFY buttons (bridge command
+**Read START_HERE.md for the task.** v1.5.0 adds the deck lamps and Loading state, and djay Wave on Rekordbox Wave's DJ account (below). v1.4.0 added KEYBOARD over djay and the BEATPORT/SPOTIFY buttons (bridge command
 `source`: djay's `CMQMediaLibraryController showMediaSourceWithIdentifier:`, then `presentLibrary` and
 `setLibraryExpanded:` on its delegate), and drops the screen-copy waveform. Streaming was only tried signed out (30 s
 Beatport previews); djay's window animates only while it is painted, so a PrintWindow picture can look unchanged.
 Since v1.3.x: the bridge in djay (decks, djay's own waveforms, loading, the controller's
 browse controls), Rekordbox and USB sticks in the browser, sections/tempo/key markers.
 
+- Deck lamps: `Turntable` `syncMode`, `isSyncMaster`, `isKeyMatched`. djay has no key sync switch: its controller
+  "match key" (`turntableN.matchKey`) shifts the pitch once, and `isKeyMatched` then holds on both matching decks.
+- A streaming load: `loading` with `dur` 0, then the song with no analysis for a few seconds, then its waveform.
 - Everything the bridge does with djay's objects runs on djay's main thread (`onDjay` in `native/djay_bridge/bridge.cpp`).
 - The controller was only tested with a simulated Pioneer DDJ-FLX10 (djay's own packet processor fed bytes), not hardware.
 - `crash.log` in Wave's log folder names the module+offset and call chain of a crash.
 - Not looked at yet: Beatport in Wave's own browser.
+
+## DJ account (Rekordbox Wave's Windows IoT appliance)
+
+- `app/resources/dj-account.ps1` (embedded; run by `djay Wave.exe --dj-account`, elevated): copies Wave into the DJ
+  profile and sets its Shell Launcher shell to `djay Wave.exe --appliance --desktop`; `Back` restores the saved shell
+  (HKLM\SOFTWARE\DjayWave\DjAccount). Sets `HideAutoLogonUI` 0 meanwhile.
+- djay for a second account: `Add-AppxPackage -RegisterByFamilyName` (no administrator; djay must be closed if it is
+  already registered). The guide (`ui/setup_guide.cpp`) does it.
+- Not yet run on Windows IoT: only against pretend cmdlets on Windows 11 Pro. Check there: Shell Launcher switch and
+  switch back, Explorer starting behind Wave, SIGN OUT showing the sign-in screen, djay being added and starting
+  without a licence error on the DJ account.

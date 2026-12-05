@@ -386,11 +386,12 @@ bool deckJson(int i, char *out, size_t size) {
             std::snprintf(cues + c, sizeof cues - c, "],");
         }
         std::snprintf(out, size,
-                      "{%s\"n\":%d,\"at\":%.6f,\"songBpm\":%.3f,\"key\":%lld,\"loaded\":%s,\"loading\":%s,\"playing\":%s,\"time\":%.4f,\"dur\":%.3f,\"bpm\":%.3f,\"rate\":%.5f,\"sync\":%d,\"master\":%s,"
+                      "{%s\"n\":%d,\"at\":%.6f,\"songBpm\":%.3f,\"key\":%lld,\"loaded\":%s,\"loading\":%s,\"playing\":%s,\"time\":%.4f,\"dur\":%.3f,\"bpm\":%.3f,\"rate\":%.5f,\"sync\":%d,\"master\":%s,\"keySync\":%s,"
                       "\"loop\":%s,\"loopA\":%.4f,\"loopB\":%.4f,\"name\":\"%s\",\"artist\":\"%s\",\"path\":\"%s\"}",
                       cues, i + 1, at, !busy && track && can(t, "bpm") ? double(send<float>(t, "bpm")) : 0.0, key, track ? "true" : "false", send<int>(t, "loading") ? "true" : "false", send<int>(t, "isPlaying") ? "true" : "false",
                       audioTime,double(send<float>(t, "songDuration")), double(send<float>(t, "displayBPM")),
                       double(send<float>(t, "currentAudioRate")), send<int>(t, "syncMode"), send<int>(t, "isSyncMaster") ? "true" : "false",
+                      !busy && track && can(t, "isKeyMatched") && send<int>(t, "isKeyMatched") ? "true" : "false",
                       loop ? "true" : "false", loop ? loopA : 0.0, loop ? loopB : 0.0, name, artist, path);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
