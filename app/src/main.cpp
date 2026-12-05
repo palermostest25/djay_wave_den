@@ -1,4 +1,5 @@
 // djay Wave: an XDJ-AZ style deck screen and touch browser for Algoriddim djay Pro.
+#include "app/dj_account.h"
 #include "app/gig.h"
 #include "app/install.h"
 #include "app/session.h"
@@ -119,8 +120,11 @@ int main(int argc, char **argv) {
     const QCommandLineOption analyse("analyse", "Analyse <file> as Wave would for a deck, print what it found, then quit.", "file");
     const QCommandLineOption selfCheck("self-check", "Check this build can read artwork and reach GitHub over HTTPS.");
     const QCommandLineOption page("page", "Open on <page>: settings, browser, or a settings page.", "page");
-    const QCommandLineOption applianceMode("appliance", "Wave as the computer's only screen (Windows IoT Enterprise shell): × offers sleep, restart, shut down.");
-    args.addOptions({demo, config, smoke, analyse, installSelf, replace, uninstall, uninstallNow, afterInstall, page, selfCheck, applianceMode});
+    const QCommandLineOption applianceMode("appliance", "Wave as the computer's only screen (Windows IoT Enterprise shell): × offers sleep, restart, shut down, sign out.");
+    const QCommandLineOption desktopMode("desktop", "With --appliance: start Windows' desktop behind Wave (the DJ account).");
+    const QCommandLineOption djAccount("dj-account", "Set djay Wave up on Rekordbox Wave's DJ account (asks for administrator rights).");
+    args.addOptions({demo, config, smoke, analyse, installSelf, replace, uninstall, uninstallNow, afterInstall, page, selfCheck, applianceMode,
+                     desktopMode, djAccount});
     args.process(app);
 
     if (args.isSet(selfCheck)) {
@@ -145,8 +149,10 @@ int main(int argc, char **argv) {
     if (args.isSet(replace)) return wave::install::runReplace(args.value(replace));
     if (args.isSet(uninstall)) return wave::install::runUninstall(true);
     if (args.isSet(uninstallNow)) return wave::install::runUninstall(false);
+    if (args.isSet(djAccount)) return wave::djaccount::run();
 
     wave::setAppliance(args.isSet(applianceMode));
+    wave::setDesktopAccount(args.isSet(applianceMode) && args.isSet(desktopMode));
     const bool demoMode = args.isSet(demo), smokeTest = args.isSet(smoke);
     const bool logged = wave::setupLogging(wave::logFolder());
     qCInfo(lcMain) << "djay Wave" << wave::version() << "starting on" << QSysInfo::prettyProductName() << (demoMode ? "(demo)" : "(live)") << (wave::appliance() ? "as the computer's only screen" : "");
@@ -207,6 +213,7 @@ int main(int argc, char **argv) {
     }
 #endif
     window.show();
+    if (wave::desktopAccount() && !demoMode && !smokeTest) window.startDesktop();
     if (args.isSet(page)) window.showPage(args.value(page));
     if (instance)
         instance->listen([&window] {

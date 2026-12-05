@@ -117,11 +117,58 @@ private slots:
         QVERIFY(!session.osc().deck(1).loaded);
     }
 
+    void aStreamSaysLoadingUntilDjayHasAnalysedItAndTheLampsFollowDjay() {
+        QTemporaryDir dir;
+        Session session(dir.filePath("settings.json"), false);
+        // djay names a new track before it has any of it
+        QJsonObject deck{{"n", 1}, {"loaded", true}, {"loading", true}, {"playing", false}, {"time", 0.0}, {"dur", 0.0}, {"bpm", 0.0}, {"rate", 1.0},
+                         {"sync", 0}, {"master", false}, {"keySync", false}, {"loop", false}, {"name", "Ibele"}, {"artist", "DJ Jaivane"}, {"path", ""}};
+        session.bridgeState(QJsonArray{deck});
+        QVERIFY(session.flags(0).loading);
+        QCOMPARE(session.flags(0).title, QString("Ibele"));
+        QVERIFY(session.flags(0).known && !session.flags(0).sync && !session.flags(0).master && !session.flags(0).keySync);
+        // it is in, playing, but djay hasn't analysed it
+        deck["loading"] = false; deck["dur"] = 8.0; deck["playing"] = true; deck["time"] = 1.0;
+        deck["sync"] = 1; deck["master"] = true; deck["keySync"] = true;
+        session.bridgeState(QJsonArray{deck});
+        QVERIFY(session.flags(0).loading);
+        QVERIFY(session.flags(0).sync && session.flags(0).master && session.flags(0).keySync);
+        MainWindow window(&session);
+        window.resize(1280, 800);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QTest::qWait(400);
+        const QByteArray shot = qgetenv("WAVE_TEST_SHOT_LOADING");
+        if (!shot.isEmpty()) window.grab().save(QString::fromLocal8Bit(shot));
+        // djay's waveform of it ends the loading
+        QByteArray colours, peak, rms;
+        for (int i = 0; i < 80; ++i) colours.append(QByteArray("\xff\xff", 2));
+        for (int i = 0; i < 160; ++i) { peak.append(char(200)); rms.append(char(100)); }
+        const QJsonObject wave{{"n", 1}, {"name", "Ibele"}, {"path", ""}, {"dur", 8.0}, {"rate", 10.0}, {"levelRate", 20.0},
+                               {"colors", QString::fromLatin1(colours.toBase64())}, {"peak", QString::fromLatin1(peak.toBase64())},
+                               {"rms", QString::fromLatin1(rms.toBase64())}, {"beats", QJsonArray{0.0, 0.5}}, {"bars", QJsonArray{1, 2}}};
+        session.bridgeWave(wave);
+        QVERIFY(!session.flags(0).loading);
+        // the next stream is awaited afresh, but not for ever
+        deck["name"] = "Another";
+        session.bridgeState(QJsonArray{deck});
+        QVERIFY(session.flags(0).loading);
+        session.streamWait = 0;
+        session.bridgeState(QJsonArray{deck});
+        QVERIFY(!session.flags(0).loading);
+        // a file Wave can read itself is only loading while djay fetches it
+        session.streamWait = 90;
+        deck["name"] = "A file"; deck["path"] = "C:/x/file.wav";
+        session.bridgeState(QJsonArray{deck});
+        QVERIFY(!session.flags(0).loading);
+    }
+
     void djaysStructureAndTempoAndKeyChangesAreKept() {
         QTemporaryDir dir;
         Session session(dir.filePath("settings.json"), false);
         QJsonObject deck{{"n", 1}, {"loaded", true}, {"playing", true}, {"time", 100.0}, {"dur", 213.33}, {"bpm", 135.0}, {"rate", 1.0},
                          {"sync", 0}, {"loop", false}, {"name", "Cadence (Extended Mix)"}, {"artist", "MPH"}, {"path", ""}};
+        session.streamWait = 0;   // no waveform comes here: drawn, not loading
         session.bridgeState(QJsonArray{deck});
         QJsonObject analysis = QJsonDocument::fromJson(
             R"({"n":1,"hasSeg":true,"seg":[[0,0.5,13,0,"Trim"],[0.5,60,0,0.4,"Intro"],[60,100,6,0.8,"Buildup"],[100,150,7,0.95,"Drop"],[150,213.3,9,0.3,"Outro"]],

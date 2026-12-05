@@ -29,6 +29,7 @@ const std::map<QString, QVariant> &viewDefaults() {
         {"osc_port", 10000},          // where djay's OSC is sent (djay: Settings > OSC)
         {"osc_offset_ms", 0},         // the waveforms ahead (+) or behind (-) djay's reported playhead, for audio latency
         {"start_djay", true},         // Wave starts djay when it isn't running
+        {"guide_done", false},        // the set-up guide was finished or closed (the DJ account shows it until then)
         {"segments", true},           // djay's song structure (Intro, Drop...) on each deck
         {"waveform_source", "djay"},  // djay: its own waveform, read from inside it; wave: Wave's analysis
         {"waveform_colours", "sections"},  // sections: djay's colour for each part of the song; rgb: by frequency

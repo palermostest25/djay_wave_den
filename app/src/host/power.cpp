@@ -42,7 +42,16 @@ QString sleep() {
 QString restart() { return exitWindows(EWX_REBOOT); }
 QString shutDown() { return exitWindows(EWX_SHUTDOWN | EWX_POWEROFF); }
 
+QString signOut() {
+    if (ExitWindowsEx(EWX_LOGOFF | EWX_FORCEIFHUNG, SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_FLAG_PLANNED)) return {};
+    return QStringLiteral("Windows refused (error %1)").arg(GetLastError());
+}
+
+bool desktopRunning() { return FindWindowW(L"Shell_TrayWnd", nullptr) != nullptr; }
+
 QString desktop() {
+    // A second explorer.exe would open a folder window instead.
+    if (desktopRunning()) return {};
     wchar_t windows[MAX_PATH] = {};
     GetWindowsDirectoryW(windows, MAX_PATH);
     const QString explorer = QString::fromWCharArray(windows) + QStringLiteral("\\explorer.exe");
@@ -53,6 +62,8 @@ QString sleep() { return QStringLiteral("Only on Windows"); }
 QString restart() { return QStringLiteral("Only on Windows"); }
 QString shutDown() { return QStringLiteral("Only on Windows"); }
 QString desktop() { return QStringLiteral("Only on Windows"); }
+bool desktopRunning() { return true; }
+QString signOut() { return QStringLiteral("Only on Windows"); }
 #endif
 
 }  // namespace wave::host::power

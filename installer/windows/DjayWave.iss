@@ -37,11 +37,12 @@ VersionInfoVersion={#AppVersion}
 VersionInfoProductName=djay Wave
 
 [Messages]
-WelcomeLabel2=This installs djay Wave {#AppVersion}, the XDJ-AZ style deck screen and touch browser for Algoriddim djay Pro.%n%nWave needs djay Pro (Microsoft Store) with a PRO subscription, for its OSC output: in djay, Settings › OSC, IP address 127.0.0.1, port 10000, then Start.
+WelcomeLabel2=This installs djay Wave {#AppVersion}, the XDJ-AZ style deck screen and touch browser for Algoriddim djay Pro.%n%ndjay Pro comes from the Microsoft Store.
 
 [Tasks]
 Name: "desktopicon"; Description: "Put djay Wave on the desktop"
 Name: "startup"; Description: "Start djay Wave when I sign in"; Flags: unchecked
+Name: "djaccount"; Description: "Set djay Wave up on the DJ account Rekordbox Wave made (Windows IoT; needs administrator permission)"; Flags: unchecked
 
 [Files]
 Source: "..\..\dist\djay Wave.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -52,6 +53,8 @@ Name: "{autodesktop}\djay Wave"; Filename: "{app}\djay Wave.exe"; Tasks: desktop
 Name: "{userstartup}\djay Wave"; Filename: "{app}\djay Wave.exe"; Tasks: startup
 
 [Run]
+; The administrator window that sets up Rekordbox Wave's DJ account (also: Settings > SYSTEM in Wave).
+Filename: "{app}\djay Wave.exe"; Parameters: "--dj-account"; Verb: runas; Flags: shellexec waituntilterminated skipifsilent; Tasks: djaccount
 Filename: "{app}\djay Wave.exe"; Description: "Start djay Wave"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]

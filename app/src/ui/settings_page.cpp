@@ -1,6 +1,7 @@
 #include "ui/settings_page.h"
 
 #include "app/gig.h"
+#include "app/dj_account.h"
 #include "app/install.h"
 #include "app/session.h"
 #include "app/updater.h"
@@ -348,8 +349,8 @@ void SettingsPage::build() {
     status_ = p->row(QStringLiteral("Status"), nullptr, session->status().isEmpty() ? QStringLiteral(" ") : session->status());
     installed_ = p->row(QStringLiteral("djay"), nullptr, QStringLiteral(" "));
     p->row(QStringLiteral("Set up djay"), nullptr,
-           QStringLiteral("In djay: Settings › OSC. Set the IP address to 127.0.0.1 and the port to %1, then press Start. "
-                          "OSC needs djay PRO. Wave then sees every deck: track, time, tempo, key, loops and song sections.").arg(session->oscPort()));
+           QStringLiteral("Nothing to set up: Wave reads the decks from djay itself. Only if it can\u2019t: in djay, Settings > OSC, "
+                          "IP address 127.0.0.1, port %1, then Start (needs djay PRO).").arg(session->oscPort()));
     auto *port = new QSpinBox;
     port->setRange(1024, 65535);
     port->setValue(session->oscPort());
@@ -373,6 +374,8 @@ void SettingsPage::build() {
     p->row(QStringLiteral("Start djay with Wave"), sw("start_djay"), QStringLiteral("djay starts when Wave does, if it isn't running."));
     p->row(QStringLiteral("djay"), buttons({action(QStringLiteral("SHOW DJAY"), [this] { window_->showDjay(); })}),
            QStringLiteral("djay in front, for anything only it can do. Tap Wave to come back."));
+    p->row(QStringLiteral("Set-up guide"), buttons({action(QStringLiteral("SET-UP GUIDE"), [this] { window_->openGuide(); })}),
+           QStringLiteral("Checks, djay, Beatport and Spotify sign-in, four decks."));
     p->row(QStringLiteral("Loading"), nullptr,
            QStringLiteral("LOAD 1-4 in Wave's browser puts the track on that deck. A playing deck is never loaded onto."));
 
@@ -386,6 +389,14 @@ void SettingsPage::build() {
                QStringLiteral("This is the portable download. Install puts it in Program Files with Start menu and desktop shortcuts; "
                               "remove it from Windows' installed apps."));
     }
+#ifdef Q_OS_WIN
+    p->card(QStringLiteral("DJ account"));
+    p->row(QStringLiteral("Rekordbox Wave's DJ account"), buttons({action(QStringLiteral("SET UP…"), [this] {
+               window_->stepBack();   // Windows asks first
+               if (const QString why = djaccount::open(); !why.isEmpty()) window_->showBanner(why, "warn", {}, {}, 8000);
+           })}),
+           QStringLiteral("Windows IoT: make that account start djay Wave, or give it back to Rekordbox Wave. Asks for administrator permission."));
+#endif
     p->card(QStringLiteral("While Wave runs"));
     p->row(QStringLiteral("Keep the screen awake"), sw("keep_awake"), QStringLiteral("No screen saver or sleep during a set."));
     p->card(QStringLiteral("Updates"));

@@ -4,4 +4,7 @@
     <file>check.png</file>
     <file>icon.png</file>
   </qresource>
+  <qresource prefix="/dj">
+    <file>dj-account.ps1</file>
+  </qresource>
 </RCC>

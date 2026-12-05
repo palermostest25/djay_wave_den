@@ -39,6 +39,15 @@ struct DeckStatus {
     double meterDb = -300;
 };
 
+// What only the bridge says about a deck: the lamps on it, and a new track still on its way in.
+// (Kept apart from DeckView, which starts over with every song, and a loading deck has none yet.)
+struct DeckFlags {
+    bool known = false;            // the bridge reports this deck
+    bool sync = false, master = false, keySync = false;  // keySync: djay says this deck's key matches
+    bool loading = false;          // djay is fetching the new track, or hasn't analysed a streamed one yet
+    QString title, artist;         // that track
+};
+
 // What djay knows of a loaded song beyond its waveform (the bridge reads it from djay): the sections (Intro, Buildup,
 // Drop...), the vocal and kick-drum regions, and where the tempo and the key change.
 struct SongStructure {
@@ -128,6 +137,10 @@ public:
     // Where the deck's file is, as djay's bridge reports it ("" otherwise).
     QString bridgePath(int deck) const { return pathHint_[size_t(deck)]; }
 
+    const DeckFlags &flags(int deck) const { return flags_[size_t(deck)]; }
+    // How long a streamed track may say Loading before Wave shows what it has (seconds); tests shorten it.
+    double streamWait = 90;
+
     // Feeds a packet as if djay sent it (tests, the demo feed).
     void feed(const QByteArray &packet, double when);
 
@@ -152,6 +165,8 @@ private:
     void apply(const std::vector<osc::Message> &messages, double when);
     void resolve(int idx);
     void showWaveform(int idx);   // the deck's waveform as Settings asks: djay's own or Wave's, in which colours
+    bool haveDjayWave(int idx) const;   // djay's waveform of the song now on the deck has been read
+    bool updateLoading(int idx);        // flags_'s loading; true when it changed
     bool nameFromFile(int idx);   // the title and artist of the deck's file, where they are known
     void clearDeck(int idx, bool keepSong = false);
     void updateGrid(int idx);
@@ -174,8 +189,10 @@ private:
     std::map<QString, std::pair<QString, QString>> knownFiles_;  // lower-case path -> title, artist
     std::array<SongStructure, 4> structure_;
     std::array<std::shared_ptr<const DjayWave>, 4> djayWave_;  // the last the bridge read; matched to the song by path
-    struct BridgeSong { QString name, artist, path; double duration = 0; bool loaded = false; double songBpm = 0; };
+    struct BridgeSong { QString name, artist, path; double duration = 0; bool loaded = false; double songBpm = 0;
+                        bool busy = false; double since = 0; };  // busy: djay is fetching it; since: when it arrived
     std::array<BridgeSong, 4> bridgeSong_;
+    std::array<DeckFlags, 4> flags_;
     std::array<DeckView, 4> decks_;
     osc::Decks osc_;
     Receiver *receiver_ = nullptr;
