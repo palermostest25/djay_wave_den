@@ -48,7 +48,9 @@ were done there.
 
 ## State of the app
 
-**Read START_HERE.md for the task.** v1.5.0 adds the deck lamps and Loading state, and djay Wave on Rekordbox Wave's DJ account (below). v1.4.0 added KEYBOARD over djay and the BEATPORT/SPOTIFY buttons (bridge command
+**Read START_HERE.md for the task.** Releases are published without asking the owner. v1.5.1: loop-in highlight
+(`Turntable` `loopInPointArmed` and `virtualLoopStart`), Windows' keyboard whenever Wave isn't in front, and the add-on waits
+indefinitely for decks. v1.5.0 adds the deck lamps and Loading state, and djay Wave on Rekordbox Wave's DJ account (below). v1.4.0 added KEYBOARD over djay and the BEATPORT/SPOTIFY buttons (bridge command
 `source`: djay's `CMQMediaLibraryController showMediaSourceWithIdentifier:`, then `presentLibrary` and
 `setLibraryExpanded:` on its delegate), and drops the screen-copy waveform. Streaming was only tried signed out (30 s
 Beatport previews); djay's window animates only while it is painted, so a PrintWindow picture can look unchanged.
