@@ -837,12 +837,12 @@ void BrowserPage::openCategory(const QString &kind) {
         return;
     }
     if (kind == "REKORDBOX" || kind == "USB") {
-        // A source of its own, not a playlist: Rekordbox's collection, or a USB stick (the one, or a list of them).
+        // A source of its own, not a playlist: Rekordbox's collection, or the USB sticks to choose from.
         std::vector<QString> roots;
         for (const DjayPlaylist &p : snapshot_->playlists)
             if (p.parent.isEmpty() && p.folder && (kind == "REKORDBOX" ? p.id == QLatin1String("rbc:root") : p.id.startsWith(QLatin1String("rbu"))) && p.id.endsWith(QLatin1String("root")))
                 roots.push_back(p.id);
-        if (roots.size() == 1) {
+        if (roots.size() == 1 && kind == "REKORDBOX") {   // a stick is always chosen from the list, even a lone one
             for (const DjayPlaylist &p : snapshot_->playlists) if (p.id == roots[0]) { navigate({"playlists", p.id}, p.name.toUpper(), false); return; }
         }
         navigate({"sources", kind}, kind == "USB" ? QStringLiteral("USB") : QStringLiteral("REKORDBOX"), false);
@@ -1087,11 +1087,14 @@ int BrowserPage::step(int delta) {
 }
 
 bool BrowserPage::enter() {
-    if (stack_->currentWidget() == list_ && list_->currentIndex().isValid()) {
-        openItem(list_->currentIndex().row());
+    if (stack_->currentWidget() != list_) return false;
+    if (!list_->currentIndex().isValid()) {   // nothing picked yet: the push picks the first, and a second opens it
+        if (!categories_->rowCount()) return false;
+        step(1);
         return true;
     }
-    return false;
+    openItem(list_->currentIndex().row());
+    return true;
 }
 
 bool BrowserPage::showsList() const { return stack_->currentWidget() == list_; }

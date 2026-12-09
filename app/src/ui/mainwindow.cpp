@@ -941,8 +941,8 @@ void MainWindow::onController(midi::Kind kind, int value, int deck) {
     } else if (kind == midi::Kind::Press) {
         if (browser_->showsList()) browser_->enter();
         else browser_->loadHighlighted(deck);
-    } else if (kind == midi::Kind::Load) {
-        browser_->loadHighlighted(deck);
+    } else if (kind == midi::Kind::Load) {   // LOAD opens a folder too: "Load, or open a folder"
+        if (!browser_->enter()) browser_->loadHighlighted(deck);
     } else if (kind == midi::Kind::Back && !browser_->goBack()) {
         toggleBrowser();
     }
