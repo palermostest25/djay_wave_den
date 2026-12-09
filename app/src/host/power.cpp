@@ -40,11 +40,22 @@ uint32_t lastInput() {
 }
 
 QString sleep() {
-    shutdownPrivilege();   // without it Windows refuses, and only the screen would go off
-    if (SetSuspendState(FALSE, FALSE, FALSE)) return {};
-    // Modern Standby computers (Surface and most recent laptops) have no S3 sleep to ask for: the screen off is the
-    // way in, as the power button does.
-    qInfo("Sleep: Windows has none to ask for here (error %lu), turning the screen off", GetLastError());
+    // Modern Standby computers (Surface and most recent laptops) have no S3 sleep to ask for, and a request for one
+    // is answered with hibernation: the computer shuts down. For them the screen off is the way in, as the power
+    // button does it: Windows goes to Modern Standby by itself with the screen off and nothing holding it up.
+    SYSTEM_POWER_CAPABILITIES caps{};
+    const bool known = GetPwrCapabilities(&caps) != FALSE;
+    const bool s3 = known && (caps.SystemS3 || caps.SystemS2 || caps.SystemS1) && !caps.AoAc;
+    if (s3) {
+        shutdownPrivilege();
+        if (SetSystemPowerState(TRUE, FALSE)) {   // TRUE: sleep, not hibernate
+            qInfo("Sleep: suspended");
+            return {};
+        }
+        qInfo("Sleep: Windows refused (error %lu), turning the screen off", GetLastError());
+    } else {
+        qInfo("Sleep: this computer uses Modern Standby, turning the screen off");
+    }
     SendMessageTimeoutW(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, 2, SMTO_ABORTIFHUNG, 2000, nullptr);
     return {};
 }
