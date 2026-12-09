@@ -120,6 +120,7 @@ private:
     void watchKeyboard();                 // who is in front: that, or Wave's own keyboard setting back
     void raiseKeyboard();                 // the touch keyboard, or the On-Screen Keyboard if that doesn't come
     void openChip();
+    void openBrightness();
     void offerUpdate();
     void ensureDisplay();
     void bind(QScreen *screen);
@@ -133,7 +134,7 @@ private:
     QWidget *root_;
     QFrame *toolbar_;
     Segmented *count_;
-    QPushButton *browseButton_, *djayButton_, *restartButton_, *installButton_, *updateButton_, *settingsButton_, *minimiseButton_, *closeButton_,
+    QPushButton *browseButton_, *djayButton_, *restartButton_, *brightnessButton_, *installButton_, *updateButton_, *settingsButton_, *minimiseButton_, *closeButton_,
         *keyboardButton_ = nullptr;
     QLabel *status_, *battery_, *clock_;
     std::function<void()> bannerCallback_;

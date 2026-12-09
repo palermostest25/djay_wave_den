@@ -5,6 +5,7 @@
 #include "app/session.h"
 #include "core/clock.h"
 #include "core/keys.h"
+#include "host/brightness.h"
 #include "host/djay.h"
 #include "host/power.h"
 #include "ui/browser.h"
@@ -21,6 +22,7 @@
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDialog>
+#include <QFutureWatcher>
 #include <QDir>
 #include <QFileInfo>
 #include <QGridLayout>
@@ -35,6 +37,7 @@
 #include <QPushButton>
 #include <QScreen>
 #include <QShortcut>
+#include <QSlider>
 #include <QStackedWidget>
 #include <QSysInfo>
 #include <QTime>
@@ -71,6 +74,24 @@ QIcon keyboardIcon() {
     for (int row = 0; row < 2; ++row)
         for (int col = 0; col < 7; ++col) p.drawRoundedRect(QRectF(17 + col * 13, 18 + row * 15, 8, 8), 2, 2);
     p.drawRoundedRect(QRectF(32, 51, 56, 9), 3, 3);  // the space bar
+    p.end();
+    return QIcon(pix);
+}
+
+// A sun, drawn: Wave's toolbar font has none.
+QIcon sunIcon() {
+    QPixmap pix(80, 80);
+    pix.fill(Qt::transparent);
+    QPainter p(&pix);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    const QColor ink("#f1f3f5");
+    p.setPen(QPen(ink, 6, Qt::SolidLine, Qt::RoundCap));
+    p.setBrush(Qt::NoBrush);
+    p.drawEllipse(QPointF(40, 40), 13, 13);
+    for (int k = 0; k < 8; ++k) {
+        const double a = k * M_PI / 4;
+        p.drawLine(QPointF(40 + 22 * std::cos(a), 40 + 22 * std::sin(a)), QPointF(40 + 31 * std::cos(a), 40 + 31 * std::sin(a)));
+    }
     p.end();
     return QIcon(pix);
 }
@@ -202,6 +223,12 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
     clock_ = new QLabel(QTime::currentTime().toString("HH:mm"));
     clock_->setObjectName("clock");
     top->addWidget(clock_);
+    brightnessButton_ = toolbarButton(QString(), [this] { openBrightness(); });
+    brightnessButton_->setIcon(sunIcon());
+    brightnessButton_->setIconSize(QSize(28, 28));
+    brightnessButton_->setAccessibleName(QStringLiteral("Brightness"));
+    brightnessButton_->setToolTip(QStringLiteral("Screen brightness"));
+    top->addWidget(brightnessButton_);
     settingsButton_ = toolbarButton(QStringLiteral("SETTINGS"), [this] { toggleSettings(); });
     top->addWidget(settingsButton_);
     minimiseButton_ = toolbarButton(QString(QChar(0x2013)), [this] { showMinimized(); });
@@ -217,6 +244,8 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
         l->setSizePolicy(QSizePolicy::Preferred, l->sizePolicy().verticalPolicy());
     }
     keyboardButton_->setMinimumWidth(keyboardButton_->sizeHint().height());
+    brightnessButton_->setMinimumWidth(brightnessButton_->sizeHint().height() + 12);
+    brightnessButton_->setSizePolicy(QSizePolicy::Fixed, brightnessButton_->sizePolicy().verticalPolicy());
     for (QWidget *w : std::initializer_list<QWidget *>{count_, browseButton_, djayButton_, keyboardButton_, installButton_, updateButton_, clock_, settingsButton_})
         w->setSizePolicy(QSizePolicy::Fixed, w->sizePolicy().verticalPolicy());
     for (QPushButton *b : {minimiseButton_, closeButton_}) {
@@ -487,6 +516,83 @@ void MainWindow::hideBanner(const QString &key) {
     }
 }
 
+// A popup opens behind an always-on-top Wave unless it is on top too.
+static void popupOnTop(QWidget *popup, bool top) {
+#ifdef Q_OS_WIN
+    if (top) SetWindowPos(reinterpret_cast<HWND>(popup->winId()), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+#else
+    Q_UNUSED(popup) Q_UNUSED(top)
+#endif
+}
+
+void MainWindow::openBrightness() {
+    // A big slider under its button. The screen's own backlight where Windows can set it (a Surface, a laptop, most
+    // monitors); otherwise it dims Wave's own picture, as the booth dimmer does.
+    auto *box = new QFrame(this, Qt::Popup);
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    box->setObjectName("chipBox");
+    auto *layout = new QVBoxLayout(box);
+    layout->setContentsMargins(22, 16, 22, 16);
+    layout->setSpacing(10);
+    auto *title = new QLabel(QStringLiteral("Brightness"));
+    title->setStyleSheet(QStringLiteral("font-weight:700; font-size:18px;"));
+    layout->addWidget(title);
+    auto *row = new QHBoxLayout;
+    auto *slider = new QSlider(Qt::Horizontal);
+    slider->setRange(10, 100);
+    slider->setFixedWidth(360);
+    slider->setMinimumHeight(48);
+    slider->setStyleSheet(QStringLiteral(
+        "QSlider { background:transparent; }"
+        "QSlider::groove:horizontal { height:10px; background:#2a2f36; border-radius:5px; }"
+        "QSlider::sub-page:horizontal { background:#1a79eb; border-radius:5px; }"
+        "QSlider::handle:horizontal { width:40px; height:40px; margin:-15px 0; border-radius:20px; background:#f1f3f5; }"));
+    auto *percent = new QLabel;
+    percent->setMinimumWidth(56);
+    percent->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    row->addWidget(slider);
+    row->addWidget(percent);
+    layout->addLayout(row);
+    auto *note = new QLabel(QStringLiteral("Checking this screen…"));
+    note->setStyleSheet(QStringLiteral("color:#9aa3ad; font-size:13px;"));
+    layout->addWidget(note);
+    const auto shown = [percent](int v) { percent->setText(QStringLiteral("%1%").arg(v)); };
+
+    auto hardware = std::make_shared<bool>(false);
+    auto *send = new QTimer(box);   // a drag sends its last place, not every one on the way
+    send->setSingleShot(true);
+    send->setInterval(180);
+    connect(send, &QTimer::timeout, box, [this, slider] { host::brightness::write(quintptr(winId()), slider->value()); });
+    connect(slider, &QSlider::valueChanged, box, [this, shown, hardware, send](int v) {
+        shown(v);
+        if (*hardware) send->start();
+        else { setView("dim", v / 100.0); persist(); }
+    });
+    // Until Windows has said, the slider is the software dimmer's.
+    slider->setEnabled(false);
+    shown(100);
+    auto *watcher = new QFutureWatcher<int>(box);
+    connect(watcher, &QFutureWatcherBase::finished, box, [watcher, slider, note, hardware, shown, this] {
+        const int now = watcher->result();
+        *hardware = now >= 0;
+        slider->blockSignals(true);
+        slider->setValue(*hardware ? std::max(10, now) : int(std::lround(std::clamp(session_->settings.number("dim"), .1, 1.0) * 100)));
+        slider->blockSignals(false);
+        shown(slider->value());
+        slider->setEnabled(true);
+        note->setText(*hardware ? QStringLiteral("The screen's own backlight.")
+                                : QStringLiteral("This screen has no brightness control Windows can set, so this dims Wave's picture."));
+        qCInfo(lcWindow) << "Brightness:" << (*hardware ? QStringLiteral("hardware %1%").arg(now) : QStringLiteral("software only"));
+    });
+    watcher->setFuture(host::brightness::read(quintptr(winId())));
+    box->adjustSize();
+    const QPoint under = brightnessButton_->mapToGlobal(QPoint(brightnessButton_->width() / 2, brightnessButton_->height() + 8));
+    const QRect area = screen()->geometry();
+    box->move(std::clamp(under.x() - box->width() / 2, area.left() + 8, area.right() - box->width() - 8), under.y());
+    box->show();
+    popupOnTop(box, onTop_);
+}
+
 void MainWindow::openChip() {
     // The whole message under its chip; a tap anywhere else puts it away.
     auto *box = new QFrame(this, Qt::Popup);
@@ -524,6 +630,7 @@ void MainWindow::openChip() {
     const QRect area = screen()->geometry();
     box->move(std::clamp(under.x() - box->width() / 2, area.left() + 8, area.right() - box->width() - 8), under.y());
     box->show();
+    popupOnTop(box, onTop_);
 }
 
 // --- Navigation ------------------------------------------------------------------------------------------
@@ -1207,7 +1314,9 @@ void MainWindow::setOnTop(bool on) {
     if (on != onTop_) qCInfo(lcWindow) << "Wave" << (on ? "on top" : "no longer on top");
     onTop_ = on;
 #ifdef Q_OS_WIN
-    SetWindowPos(reinterpret_cast<HWND>(winId()), on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    // Not over a popup that is open: re-asserting would cover it.
+    if (!QApplication::activePopupWidget())
+        SetWindowPos(reinterpret_cast<HWND>(winId()), on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 #else
     if (windowHandle()) windowHandle()->setFlag(Qt::WindowStaysOnTopHint, on);
 #endif
