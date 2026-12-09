@@ -764,6 +764,12 @@ private slots:
         QCOMPARE(spy.count(), 1);
         browser.loadHighlighted(0);
         QCOMPARE(spy.count(), 1);
+        // The USB tile is a list of sticks to choose from, whether or not one is plugged in; a push on an empty list opens nothing.
+        for (auto *tile : browser.findChildren<QAbstractButton *>())
+            if (tile->accessibleName() == QLatin1String("Browse by usb")) { tile->click(); break; }
+        QVERIFY(browser.showsList());
+        QVERIFY(!browser.enter());
+        QCOMPARE(spy.count(), 1);
         browser.shutdown();
     }
 
