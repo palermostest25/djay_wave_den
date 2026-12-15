@@ -130,6 +130,15 @@ function Must([string]$what, [scriptblock]$do) {
     Write-Host "  $what"
     & $do | Out-Null
 }
+# A program run with its error output caught: Windows PowerShell 5.1 turns any line a program writes to stderr into a
+# stopping error while $ErrorActionPreference is Stop, even when that output is redirected. Its exit code is in
+# $LASTEXITCODE afterwards.
+function Native([scriptblock]$run) {
+    $before = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & $run 2>&1 | ForEach-Object { "$_" } }
+    finally { $ErrorActionPreference = $before }
+}
 function Set-Value([string]$path, [string]$name, $value, [string]$type = 'DWord') {
     if (-not (Test-Path $path)) { New-Item -Path $path -Force | Out-Null }
     New-ItemProperty -Path $path -Name $name -Value $value -PropertyType $type -Force | Out-Null
@@ -178,12 +187,12 @@ function With-UserHive([string]$sid, [string]$profilePath, [scriptblock]$do) {
     if (-not $loaded) {
         $file = Join-Path $profilePath 'NTUSER.DAT'
         if (-not (Test-Path $file)) { throw "the account's registry ($file) isn't there" }
-        & reg.exe load 'HKU\DjayWaveBox' $file 2>&1 | Out-Null
+        Native { & reg.exe load 'HKU\DjayWaveBox' $file } | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "the account's registry couldn't be opened (is it signed in somewhere?)" }
     }
     try { & $do $hive }
     finally {
-        if (-not $loaded) { [gc]::Collect(); Start-Sleep -Milliseconds 400; & reg.exe unload 'HKU\DjayWaveBox' 2>&1 | Out-Null }
+        if (-not $loaded) { [gc]::Collect(); Start-Sleep -Milliseconds 400; Native { & reg.exe unload 'HKU\DjayWaveBox' } | Out-Null }
     }
 }
 function Shell-Of([string]$sid) {
@@ -618,7 +627,7 @@ function Set-Lockdown($f) {
         # Kept visible: with it hidden, SIGN OUT in Wave could leave a black screen instead of Windows' sign-in.
         Set-Value $LogonKey 'HideAutoLogonUI' 0
     }
-    $loaders = @(& bcdedit.exe /enum osloader 2>$null | Select-String -Pattern '^identifier').Count
+    $loaders = @(Native { & bcdedit.exe /enum osloader } | Select-String -Pattern '^identifier').Count
     if ($loaders -gt 1) {
         Step 'Windows'' boot menu: "djay Wave" first, chosen after 3 seconds' {
             & bcdedit.exe /set '{current}' description 'djay Wave' | Out-Null
@@ -647,7 +656,7 @@ function Set-Comfort($f) {
     if ($NoFastStartup) { Step 'fast startup off (another system starts from this computer)' { Set-Value 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' 'HiberbootEnabled' 0 } }
     else {
         Step 'fast startup on' {
-            & powercfg.exe /hibernate on 2>&1 | Out-Null
+            Native { & powercfg.exe /hibernate on } | Out-Null
             if ($LASTEXITCODE -ne 0) { Say '    (this computer can''t hibernate, so it has no fast startup)'; return }
             Set-Value 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' 'HiberbootEnabled' 1
         }
@@ -740,7 +749,7 @@ function Undo-Box($f) {
     }
     Step "Windows' logo at boot again" {
         & bcdedit.exe /set '{globalsettings}' bootuxdisabled off | Out-Null
-        & bcdedit.exe /deletevalue '{current}' quietboot 2>$null | Out-Null
+        Native { & bcdedit.exe /deletevalue '{current}' quietboot } | Out-Null
     }
     Step 'the sign-in animation again' {
         Remove-Value $LogonKey 'HideFirstLogonAnimation'
@@ -769,7 +778,7 @@ function Install-Djay {
     $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
     if (-not $winget) { Say '  winget isn''t here (App Installer from the Microsoft Store has it)'; return $false }
     Say '  installing djay Pro from the Microsoft Store (a few minutes)'
-    & $winget.Source install --id $DjayStoreId --source msstore --accept-package-agreements --accept-source-agreements --silent 2>&1 |
+    Native { & $winget.Source install --id $DjayStoreId --source msstore --accept-package-agreements --accept-source-agreements --silent } |
         Where-Object { $_ -match '\w{3}' -and $_ -notmatch '\d+%|^\s*[-\\|/]\s*$' } | ForEach-Object { Say "    $_" }
     $djay = Get-AppxPackage -AllUsers -Name '59BEBC1A.djay' -ErrorAction SilentlyContinue
     if ($djay) { Say "  djay Pro $(@($djay)[0].Version) installed"; return $true }
