@@ -153,7 +153,7 @@ Status DemoBackend::status(bool) {
         s.networks = saved;
     }
     for (const Network &n : s.networks)
-        if (n.connected) { s.connected = n.ssid; s.signal = n.signal; }
+        if (n.connected) { s.connected = n.ssid; s.online = true; s.signal = n.signal; }
     return s;
 }
 

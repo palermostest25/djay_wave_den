@@ -595,7 +595,7 @@ void MainWindow::openBrightness() {
     connect(slider, &QSlider::valueChanged, box, [this, shown, hardware](int v) {
         shown(v);
         if (*hardware) host::brightness::write(quintptr(winId()), v);
-        else { setView("dim", v / 100.0); persist(); }
+        else { setView("dim", v / 100.0); saveTimer_.start(); }
     });
     // Until Windows has said, the slider is the software dimmer's.
     slider->setEnabled(false);
@@ -707,10 +707,15 @@ void MainWindow::pollWifi() {
 void MainWindow::showWifi(const wifi::Status &s) {
     if (!wifiButton_) return;
     wifiButton_->setVisible(s.available);
-    const bool on = !s.connected.isEmpty();
-    wifiButton_->setIcon(wifiIcon(on ? std::max(1, wifi::bars(s.signal)) : 0, !on));
-    wifiButton_->setToolTip(on ? QStringLiteral("Wi-Fi: %1").arg(s.connected) : QStringLiteral("Wi-Fi: not connected"));
-    wifiButton_->setAccessibleName(on ? QStringLiteral("Wi-Fi, connected to %1").arg(s.connected) : QStringLiteral("Wi-Fi, not connected"));
+    const bool on = !s.connected.isEmpty() || s.online;
+    const int iconBars = !on ? 0 : s.signal > 0 ? std::max(1, wifi::bars(s.signal)) : 3;
+    wifiButton_->setIcon(wifiIcon(iconBars, !on));
+    wifiButton_->setToolTip(!s.connected.isEmpty() ? QStringLiteral("Wi-Fi: %1").arg(s.connected)
+                            : s.online             ? QStringLiteral("Wi-Fi: connected")
+                                                   : QStringLiteral("Wi-Fi: not connected"));
+    wifiButton_->setAccessibleName(!s.connected.isEmpty() ? QStringLiteral("Wi-Fi, connected to %1").arg(s.connected)
+                                   : s.online             ? QStringLiteral("Wi-Fi, connected")
+                                                          : QStringLiteral("Wi-Fi, not connected"));
 }
 
 void MainWindow::showPage(const QString &name) {
@@ -1387,8 +1392,10 @@ void MainWindow::stepAway(const QString &what, const QString &open) {
     const QRect area = s ? s->geometry() : QRect(0, 0, 1280, 800);
     const QSize size(260, 54);
     awayButton_->setGeometry(area.center().x() - size.width() / 2, area.top() + 8, size.width(), size.height());
-    if (open.isEmpty()) showMinimized();   // the desktop: Wave out of the way
-    else QDesktopServices::openUrl(QUrl(open));   // opens over Wave, which is no longer on top
+    // Launch any Windows URI while Wave still holds foreground rights, then minimise Wave so closing a dialog or
+    // starting Explorer can't re-activate Wave and hide BACK TO WAVE before Windows' window appears.
+    if (!open.isEmpty()) QDesktopServices::openUrl(QUrl(open));
+    showMinimized();
     awayButton_->show();
     awayButton_->raise();
 #ifdef Q_OS_WIN
@@ -1408,6 +1415,7 @@ void MainWindow::backToWave() {
     reclaimUntil_ = now() + 4;
     comeBack();   // shown again as it was (full screen on its monitor), on top
     grabController();
+    if (wifiPage_ && pages_->currentWidget() == wifiPage_) wifiPage_->refresh(true);   // after LOCATION SETTINGS
 }
 
 void MainWindow::firstRun() {
@@ -1441,12 +1449,15 @@ void MainWindow::setOnTop(bool on) {
 void MainWindow::changeEvent(QEvent *e) {
     // Back in Wave after djay was shown: on top again.
     if (e->type() == QEvent::ActivationChange && isActiveWindow()) {
+        const bool wasAway = steppedAway();
         steppedBack_ = false;
+        keepAway_.stop();
         if (awayButton_) awayButton_->hide();   // back by the taskbar, Alt+Tab or BACK TO WAVE
         if (djayShown_) leaveDjay();
         closeDjayKeyboard();   // after a Windows window too
         showDjayButtons(false);
         setOnTop(session_->settings.flag("always_on_top"));
+        if (wasAway && wifiPage_ && pages_->currentWidget() == wifiPage_) wifiPage_->refresh(true);
     }
     if (e->type() == QEvent::WindowStateChange) {
         paceFrames();

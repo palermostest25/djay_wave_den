@@ -28,7 +28,8 @@ struct Status {
     bool available = false;          // a Wi-Fi adapter Windows can use
     QString adapter;                 // its name
     QString why;                     // when not available, or what went wrong, in words
-    QString connected;               // the network joined now, "" when none
+    QString connected;               // the network joined now, "" when none (or Windows hid the name without location)
+    bool online = false;             // true when the adapter is connected, even if Windows hid the network name
     int signal = 0;
     std::vector<Network> networks;   // the ones around, tidied
     // Windows 11 (24H2 on) lists the networks around only to apps allowed to use location: the list was refused.

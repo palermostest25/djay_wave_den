@@ -1,5 +1,6 @@
 #include "host/brightness.h"
 
+#include <QLoggingCategory>
 #include <QPromise>
 #include <QtConcurrent>
 
@@ -20,6 +21,8 @@
 #include <physicalmonitorenumerationapi.h>
 #include <wbemidl.h>
 #endif
+
+Q_LOGGING_CATEGORY(lcBright, "wave.brightness")
 
 namespace wave::host::brightness {
 
@@ -50,13 +53,11 @@ int ddc(quintptr window, int set) {
 // PowerShell per change took most of a second, so a drag arrived in jumps.
 class Wmi {
 public:
-    ~Wmi() {
-        if (in_) in_->Release();
-        if (path_) SysFreeString(path_);
-        if (wmi_) wmi_->Release();
-    }
+    ~Wmi() { clear(); }
+    void retry() { if (!wmi_) tried_ = false; }
     int current() {
-        IWbemClassObject *o = first(L"SELECT CurrentBrightness FROM WmiMonitorBrightness");
+        IWbemClassObject *o = first(L"SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE");
+        if (!o) o = first(L"SELECT CurrentBrightness FROM WmiMonitorBrightness");
         if (!o) return -1;
         VARIANT v;
         VariantInit(&v);
@@ -66,60 +67,11 @@ public:
         o->Release();
         return r;
     }
-    bool set(int percent) {
-        if (!prepare()) return false;
-        IWbemClassObject *args = nullptr;
-        if (FAILED(in_->SpawnInstance(0, &args)) || !args) return false;
-        VARIANT timeout, level;
-        VariantInit(&timeout);
-        VariantInit(&level);
-        timeout.vt = VT_I4;
-        timeout.lVal = 0;
-        level.vt = VT_UI1;
-        level.bVal = BYTE(std::clamp(percent, 0, 100));
-        args->Put(L"Timeout", 0, &timeout, 0);
-        args->Put(L"Brightness", 0, &level, 0);
-        BSTR method = SysAllocString(L"WmiSetBrightness");
-        const HRESULT hr = wmi_->ExecMethod(path_, method, 0, nullptr, args, nullptr, nullptr);
-        SysFreeString(method);
-        args->Release();
-        return SUCCEEDED(hr);
-    }
-
-private:
-    bool connect() {
-        if (wmi_) return true;
-        if (tried_) return false;
-        tried_ = true;
-        IWbemLocator *locator = nullptr;
-        if (FAILED(CoCreateInstance(CLSID_WbemLocator, nullptr, CLSCTX_INPROC_SERVER, IID_IWbemLocator, reinterpret_cast<void **>(&locator)))) return false;
-        BSTR space = SysAllocString(L"ROOT\\WMI");
-        const HRESULT hr = locator->ConnectServer(space, nullptr, nullptr, nullptr, 0, nullptr, nullptr, &wmi_);
-        SysFreeString(space);
-        locator->Release();
-        if (FAILED(hr)) { wmi_ = nullptr; return false; }
-        CoSetProxyBlanket(wmi_, RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE, nullptr, RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE, nullptr, EOAC_NONE);
-        return true;
-    }
-    IWbemClassObject *first(const wchar_t *query) {
-        if (!connect()) return nullptr;
-        BSTR language = SysAllocString(L"WQL"), text = SysAllocString(query);
-        IEnumWbemClassObject *found = nullptr;
-        const HRESULT hr = wmi_->ExecQuery(language, text, WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY, nullptr, &found);
-        SysFreeString(language);
-        SysFreeString(text);
-        if (FAILED(hr) || !found) return nullptr;
-        IWbemClassObject *o = nullptr;
-        ULONG n = 0;
-        found->Next(5000, 1, &o, &n);
-        found->Release();
-        return n ? o : nullptr;
-    }
-    // The panel's object and the method's arguments, found once.
     bool prepare() {
         if (in_) return true;
         if (!path_) {
-            IWbemClassObject *o = first(L"SELECT * FROM WmiMonitorBrightnessMethods");
+            IWbemClassObject *o = first(L"SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE");
+            if (!o) o = first(L"SELECT * FROM WmiMonitorBrightnessMethods");
             if (!o) return false;
             VARIANT v;
             VariantInit(&v);
@@ -132,11 +84,90 @@ private:
         IWbemClassObject *kind = nullptr;
         const HRESULT hr = wmi_->GetObject(name, 0, nullptr, &kind, nullptr);
         SysFreeString(name);
-        if (FAILED(hr) || !kind) return false;
+        if (FAILED(hr) || !kind) {
+            qCWarning(lcBright) << "WMI GetObject failed:" << Qt::hex << unsigned(hr);
+            return false;
+        }
         const HRESULT got = kind->GetMethod(L"WmiSetBrightness", 0, &in_, nullptr);
         kind->Release();
-        if (FAILED(got)) in_ = nullptr;
+        if (FAILED(got)) {
+            qCWarning(lcBright) << "WMI GetMethod failed:" << Qt::hex << unsigned(got);
+            in_ = nullptr;
+        }
         return in_ != nullptr;
+    }
+    bool set(int percent) {
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            if (!prepare()) return false;
+            IWbemClassObject *args = nullptr;
+            if (FAILED(in_->SpawnInstance(0, &args)) || !args) return false;
+            VARIANT timeout, level;
+            VariantInit(&timeout);
+            VariantInit(&level);
+            timeout.vt = VT_I4;
+            timeout.lVal = 0;
+            level.vt = VT_UI1;
+            level.bVal = BYTE(std::clamp(percent, 0, 100));
+            args->Put(L"Timeout", 0, &timeout, 0);
+            args->Put(L"Brightness", 0, &level, 0);
+            BSTR method = SysAllocString(L"WmiSetBrightness");
+            const HRESULT hr = wmi_->ExecMethod(path_, method, 0, nullptr, args, nullptr, nullptr);
+            SysFreeString(method);
+            args->Release();
+            if (SUCCEEDED(hr)) return true;
+            // After sleep/wake or a display reset the panel's instance path or WMI proxy can go stale: reconnect once.
+            qCWarning(lcBright) << "WMI WmiSetBrightness failed:" << Qt::hex << unsigned(hr) << "(attempt" << (attempt + 1) << ")";
+            clear();
+            tried_ = false;
+        }
+        return false;
+    }
+
+private:
+    void clear() {
+        if (in_) { in_->Release(); in_ = nullptr; }
+        if (path_) { SysFreeString(path_); path_ = nullptr; }
+        if (wmi_) { wmi_->Release(); wmi_ = nullptr; }
+    }
+    static void setBlanket(IUnknown *proxy) {
+        CoSetProxyBlanket(proxy, RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE, nullptr, RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE, nullptr, EOAC_NONE);
+    }
+    bool connect() {
+        if (wmi_) return true;
+        if (tried_) return false;
+        tried_ = true;
+        IWbemLocator *locator = nullptr;
+        const HRESULT created = CoCreateInstance(CLSID_WbemLocator, nullptr, CLSCTX_INPROC_SERVER, IID_IWbemLocator, reinterpret_cast<void **>(&locator));
+        if (FAILED(created)) {
+            qCWarning(lcBright) << "WMI locator failed:" << Qt::hex << unsigned(created);
+            return false;
+        }
+        BSTR space = SysAllocString(L"ROOT\\WMI");
+        const HRESULT hr = locator->ConnectServer(space, nullptr, nullptr, nullptr, 0, nullptr, nullptr, &wmi_);
+        SysFreeString(space);
+        locator->Release();
+        if (FAILED(hr)) {
+            qCWarning(lcBright) << "WMI ConnectServer failed:" << Qt::hex << unsigned(hr);
+            wmi_ = nullptr;
+            return false;
+        }
+        setBlanket(wmi_);
+        return true;
+    }
+    IWbemClassObject *first(const wchar_t *query) {
+        if (!connect()) return nullptr;
+        BSTR language = SysAllocString(L"WQL"), text = SysAllocString(query);
+        IEnumWbemClassObject *found = nullptr;
+        const HRESULT hr = wmi_->ExecQuery(language, text, WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY, nullptr, &found);
+        SysFreeString(language);
+        SysFreeString(text);
+        if (FAILED(hr) || !found) return nullptr;
+        setBlanket(found);   // without CoInitializeSecurity, the enumerator proxy does not inherit wmi_'s impersonation
+        IWbemClassObject *o = nullptr;
+        ULONG n = 0;
+        found->Next(5000, 1, &o, &n);
+        found->Release();
+        return n ? o : nullptr;
     }
 
     IWbemServices *wmi_ = nullptr;
@@ -196,9 +227,12 @@ QFuture<int> read(quintptr window) {
     QFuture<int> future = promise->future();
     promise->start();
     worker().post([promise, window](Wmi &wmi) {
+        wmi.retry();
         int percent = wmi.current();
-        if (percent >= 0) worker().way = Panel;
-        else {
+        if (percent >= 0) {
+            worker().way = Panel;
+            wmi.prepare();   // find the panel's method now, so the first drag step has no pause
+        } else {
             percent = ddc(window, -1);
             worker().way = percent >= 0 ? Monitor : Unknown;
         }

@@ -187,12 +187,13 @@ void WifiPage::refresh(bool scan) {
 void WifiPage::display(const Status &s) {
     status_ = s;
     emit statusChanged(s);
+    const bool on = !s.connected.isEmpty() || s.online;
     if (!s.available) summary_->setText(s.why.isEmpty() ? QStringLiteral("No Wi-Fi") : s.why);
+    else if (!s.connected.isEmpty()) summary_->setText(QStringLiteral("Connected to <b>%1</b>").arg(s.connected.toHtmlEscaped()));
+    else if (s.online && s.needsLocation) summary_->setText(QStringLiteral("Connected (allow location to see the network name)"));
     else if (!s.why.isEmpty()) summary_->setText(s.why);
-    else if (s.connected.isEmpty()) summary_->setText(QStringLiteral("Not connected"));
-    else summary_->setText(QStringLiteral("Connected to <b>%1</b>").arg(s.connected.toHtmlEscaped()));
-    mark(summary_, "tone", s.connected.isEmpty() ? QStringLiteral("warn") : QStringLiteral("ok"));
-    if (s.needsLocation && !s.connected.isEmpty()) summary_->setText(QStringLiteral("Connected to <b>%1</b>").arg(s.connected.toHtmlEscaped()));
+    else summary_->setText(QStringLiteral("Not connected"));
+    mark(summary_, "tone", on ? QStringLiteral("ok") : QStringLiteral("warn"));
     locationBar_->setVisible(s.needsLocation);
     allowLocation_->setVisible(!s.locationLocked);
     locationText_->setText(s.locationLocked
@@ -208,7 +209,7 @@ void WifiPage::display(const Status &s) {
         QStringList bits;
         if (n.connected) bits << QStringLiteral("Connected");
         else if (n.saved) bits << QStringLiteral("Saved");
-        bits << (n.security == wifi::Security::Open ? QStringLiteral("Open") : QStringLiteral("Secured"));
+        if (!s.needsLocation || n.connected) bits << (n.security == wifi::Security::Open ? QStringLiteral("Open") : QStringLiteral("Secured"));
         auto *item = new QListWidgetItem(wifiIcon(wifi::bars(n.signal)), n.ssid + QStringLiteral("\n") + bits.join(QStringLiteral(" · ")));
         item->setData(Qt::UserRole, n.ssid);
         item->setSizeHint(QSize(0, 84));
@@ -259,7 +260,9 @@ void WifiPage::showSelected() {
         return;
     }
     name_->setText(n->ssid);
-    QStringList bits{QStringLiteral("Signal %1 of 4").arg(wifi::bars(n->signal)), wifi::securityName(n->security)};
+    QStringList bits;
+    if (!status_.needsLocation || n->connected || n->signal > 0) bits << QStringLiteral("Signal %1 of 4").arg(wifi::bars(n->signal));
+    if (!status_.needsLocation || n->connected) bits << wifi::securityName(n->security);
     if (n->saved && !n->connected) bits << QStringLiteral("saved: joins without the password");
     details_->setText(bits.join(QStringLiteral(" · ")));
     passwordRow_->setVisible(!n->connected && wifi::needsPassword(*n));
@@ -278,16 +281,16 @@ void WifiPage::say(const QString &text, bool problem) {
     mark(message_, "tone", problem ? QStringLiteral("warn") : QStringLiteral("ok"));
 }
 
-void WifiPage::run(const QString &doing, std::function<QString()> work, std::function<void(const QString &)> then) {
+void WifiPage::run(const QString &doing, std::function<QString()> work, std::function<void(const QString &)> then, bool refreshAfter) {
     ++busy_;
     say(doing);
     showSelected();
     auto *watcher = new QFutureWatcher<QString>(this);
-    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, then] {
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, then, refreshAfter] {
         --busy_;
         then(watcher->result());
         showSelected();
-        refresh(false);
+        if (refreshAfter) refresh(false);
         watcher->deleteLater();
     });
     watcher->setFuture(QtConcurrent::run(std::move(work)));
@@ -343,10 +346,10 @@ void WifiPage::allowLocation() {
     if (busy()) return;
     qCInfo(lcWifiPage) << "Allowing location for the Wi-Fi list";
     run(QStringLiteral("Allowing location…"), [backend = backend_] { return backend->allowLocation(); }, [this](const QString &why) {
-        if (!why.isEmpty()) { say(why, true); return; }
+        if (!why.isEmpty()) { say(why, true); refresh(false); return; }
         say(QStringLiteral("Location allowed: looking for networks."));
         QTimer::singleShot(600, this, [this] { refresh(true); });   // Windows takes a moment to apply it
-    });
+    }, false);
 }
 
 }  // namespace wave

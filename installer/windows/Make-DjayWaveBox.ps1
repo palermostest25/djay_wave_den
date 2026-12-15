@@ -224,6 +224,7 @@ $LocationConsent = 'SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessMa
 function Location-Blocked {
     $why = @()
     if ((Get-Value "HKLM:\$LocationConsent" 'Value') -eq 'Deny') { $why += 'location is off for the computer' }
+    if ((Get-Value "HKLM:\$LocationConsent\NonPackaged" 'Value') -eq 'Deny') { $why += 'desktop apps are denied location' }
     if ((Get-Value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors' 'DisableLocation') -eq 1) { $why += 'a policy switches location off' }
     if ((Get-Value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' 'LetAppsAccessLocation') -eq 2) { $why += 'a policy denies apps location' }
     $lfsvc = Get-Service -Name lfsvc -ErrorAction SilentlyContinue
@@ -709,6 +710,7 @@ function Set-Comfort($f) {
         }
         Step "location allowed, so Windows lists the Wi-Fi networks around to Wave (nothing is tracked)" {
             Set-Value "HKLM:\$LocationConsent" 'Value' 'Allow' 'String'
+            Set-Value "HKLM:\$LocationConsent\NonPackaged" 'Value' 'Allow' 'String'
             Remove-Value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors' 'DisableLocation'
             Remove-Value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' 'LetAppsAccessLocation'
             $lfsvc = Get-Service -Name lfsvc -ErrorAction SilentlyContinue

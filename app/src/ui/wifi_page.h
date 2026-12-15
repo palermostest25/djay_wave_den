@@ -58,7 +58,7 @@ private:
     void say(const QString &text, bool problem = false);
     const wifi::Network *selected() const;
     // ``work`` off the GUI thread, then ``then`` with its answer ("" or why not) back on it.
-    void run(const QString &doing, std::function<QString()> work, std::function<void(const QString &)> then);
+    void run(const QString &doing, std::function<QString()> work, std::function<void(const QString &)> then, bool refreshAfter = true);
 
     std::shared_ptr<wifi::Backend> backend_;
     wifi::Status status_;

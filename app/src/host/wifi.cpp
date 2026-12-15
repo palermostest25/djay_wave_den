@@ -134,7 +134,8 @@ bool locationLocked() {
     const QSettings privacy(QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy"), QSettings::NativeFormat);
     if (privacy.value(QStringLiteral("LetAppsAccessLocation")).toInt() == 2) return true;
     const QSettings machine(QStringLiteral("HKEY_LOCAL_MACHINE") + QLatin1String(kConsent), QSettings::NativeFormat);
-    return machine.value(QStringLiteral("Value")).toString() == QLatin1String("Deny");
+    return machine.value(QStringLiteral("Value")).toString() == QLatin1String("Deny") ||
+           machine.value(QStringLiteral("NonPackaged/Value")).toString() == QLatin1String("Deny");
 }
 
 // The joined network, asked of the adapter itself ("" when none, or when Windows won't say).
@@ -179,6 +180,13 @@ public:
         user.sync();
         qCInfo(lcWifi) << "Location allowed for this account:" << (user.status() == QSettings::NoError);
         if (user.status() != QSettings::NoError) return QStringLiteral("Windows didn't let Wave change the location setting.");
+        if (locationLocked()) {
+            // Works if Wave is running elevated; silently refused for a standard account.
+            QSettings machine(QStringLiteral("HKEY_LOCAL_MACHINE") + QLatin1String(kConsent), QSettings::NativeFormat);
+            machine.setValue(QStringLiteral("Value"), QStringLiteral("Allow"));
+            machine.setValue(QStringLiteral("NonPackaged/Value"), QStringLiteral("Allow"));
+            machine.sync();
+        }
         if (locationLocked())
             return QStringLiteral("Location is off for the whole computer. Run the box script again as an administrator, or turn it on in "
                                   "Windows' settings (LOCATION SETTINGS).");
@@ -201,13 +209,15 @@ public:
         PWLAN_AVAILABLE_NETWORK_LIST list = nullptr;
         const DWORD r = WlanGetAvailableNetworkList(w.handle, &w.adapter, 0, nullptr, &list);
         if (r == ERROR_ACCESS_DENIED) {
-            // Windows 11 24H2 on: the networks around are location. What can still be had: the saved ones, and the one
-            // joined now.
+            // Windows 11 24H2 on: the networks around (and often the joined SSID too) are location. Keep the saved
+            // profiles Windows still names, and remember from WlanEnumInterfaces whether the adapter is connected.
             s.needsLocation = true;
             s.locationLocked = locationLocked();
+            s.online = (w.state == wlan_interface_state_connected);
             s.why = QStringLiteral("Windows shows the networks around only when Wave may use location.");
             s.networks = savedNetworks(w.handle, w.adapter);
             s.connected = joinedNow(w.handle, w.adapter, &s.signal);
+            if (!s.connected.isEmpty()) s.online = true;
             for (Network &n : s.networks)
                 if (n.ssid == s.connected) { n.connected = true; n.signal = s.signal; }
             s.networks = wave::wifi::tidy(std::move(s.networks));
@@ -230,8 +240,9 @@ public:
         }
         WlanFreeMemory(list);
         s.networks = wave::wifi::tidy(std::move(found));
+        s.online = (w.state == wlan_interface_state_connected);
         for (const Network &n : s.networks)
-            if (n.connected) { s.connected = n.ssid; s.signal = n.signal; }
+            if (n.connected) { s.connected = n.ssid; s.online = true; s.signal = n.signal; }
         return s;
     }
 
