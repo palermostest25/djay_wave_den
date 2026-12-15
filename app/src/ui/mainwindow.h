@@ -130,6 +130,7 @@ private:
     void raiseKeyboard();                 // the touch keyboard, or the On-Screen Keyboard if that doesn't come
     void openChip();
     void openBrightness();
+    void openPlayer(int deck);   // a deck's player settings in djay, as on a CDJ: quantize, master tempo, range...
     void pollWifi();                      // what Windows says about Wi-Fi now, for the toolbar's icon
     void showWifi(const wifi::Status &status);
     void offerUpdate();

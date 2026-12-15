@@ -29,6 +29,7 @@ public:
 
 signals:
     void settingsRequested();
+    void playerRequested(int deck);   // a tap on a deck's title: its player settings (quantize, key lock...)
     void zoomBy(double factor);       // multiply the visible beats
 
 protected:
@@ -61,6 +62,7 @@ private:
     struct Overview { uint64_t generation = 0; QSize size; QPixmap pixmap; };
     std::array<Overview, 4> overviews_;                // one per deck: nothing to throw out while it is drawn
     std::map<int, QRectF> clocks_;                      // deck -> its big time readout
+    std::map<int, QRectF> headers_;                     // deck -> its title area (the player settings)
     std::map<int, std::pair<QRectF, double>> overviewsAt_;  // deck -> (overview, track length)
     std::optional<int> previewing_;
     bool needsFrames_ = false;

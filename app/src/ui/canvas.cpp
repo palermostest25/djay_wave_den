@@ -557,6 +557,7 @@ const QPixmap &Canvas::overview(int idx, const DeckView &deck, const QSize &size
 
 void Canvas::drawInfo(QPainter &p, const QRectF &bounds, const std::vector<int> &order) {
     clocks_.clear();
+    headers_.clear();
     overviewsAt_.clear();
     p.fillRect(bounds, QColor("#0b0c0e"));
     p.setPen(QColor("#2a2e33"));
@@ -591,6 +592,7 @@ void Canvas::drawPanel(QPainter &p, int idx, const QRectF &r) {
     text(p, badge, QString::number(idx + 1), line * 1.3, playing ? Qt::white : QColor("#d6dade"), Qt::AlignCenter, true);
     const double textX = badge.right() + gap;
     double textW = inner.right() - textX;
+    if (flags.player.known()) headers_[idx] = QRectF(inner.left(), top, inner.width(), 2 * line);
     // djay's SYNC, sync MASTER and key match, dim until on, at the right of the second line.
     double secondW = textW;
     if (flags.known) {
@@ -692,6 +694,13 @@ void Canvas::drawPanel(QPainter &p, int idx, const QRectF &r) {
         const auto loop = deck.timeline.activeLoop();
         if (loop && original > 0)
             right = chip(p, right, y, chipH, "LOOP " + beatLabel((loop->second - loop->first) * original / 60), kLoopOrange, Qt::black, true).left() - gap;
+        // The player settings that are on, as a CDJ lights them: SLIP, QUANTIZE (with its beat value), MASTER TEMPO.
+        const PlayerSettings &player = flags.player;
+        if (player.slip == 1) right = chip(p, right, y, chipH, QStringLiteral("SLIP"), QColor("#c2373f"), Qt::white, true).left() - gap;
+        if (player.quantize == 1)
+            right = chip(p, right, y, chipH, player.quantizeBeats > 0 ? QStringLiteral("Q ") + beatLabel(player.quantizeBeats) : QStringLiteral("Q"),
+                         QColor("#e0b43a"), Qt::black, true).left() - gap;
+        if (player.keyLock == 1) right = chip(p, right, y, chipH, QStringLiteral("MT"), QColor("#d6dade"), Qt::black, true).left() - gap;
         auto width = [&](const QString &t) { p.setFont(arial(info * .62)); return double(p.fontMetrics().horizontalAdvance(t)); };
         double x = inner.left();
         text(p, QRectF(x, details, std::min(info * 4.6, right - x), info), elapsed ? '-' + clockText(remaining) : clockText(position), info * .62,
@@ -720,6 +729,16 @@ void Canvas::drawPanel(QPainter &p, int idx, const QRectF &r) {
             const double w = width(pctText);
             if (x + w <= right) {
                 text(p, QRectF(x, details, w + 2, info), pctText, info * .62, std::abs(pct) >= .005 ? QColor("#f1f3f5") : QColor("#7d858e"));
+                x += w + gap;
+            }
+        }
+        // The tempo fader's range, as a CDJ shows it beside the tempo: ±8, ±16, WIDE.
+        if (flags.player.range > 0) {
+            const double range = flags.player.range;
+            const QString r = range >= .99 ? QStringLiteral("WIDE") : QStringLiteral("\u00B1%1").arg(range * 100, 0, 'g', 3);
+            const double w = width(r);
+            if (x + w <= right) {
+                text(p, QRectF(x, details, w + 2, info), r, info * .62, QColor("#7d858e"));
                 x += w + gap;
             }
         }
@@ -823,6 +842,11 @@ void Canvas::mousePressEvent(QMouseEvent *e) {
             update();
             return;
         }
+    for (const auto &[idx, box] : headers_)
+        if (box.contains(at)) {
+            emit playerRequested(idx);
+            return;
+        }
     QWidget::mousePressEvent(e);
 }
 
@@ -843,6 +867,8 @@ void Canvas::mouseDoubleClickEvent(QMouseEvent *e) {
     if (previewing_) return;
     for (const auto &[idx, entry] : overviewsAt_)
         if (entry.first.contains(e->position())) return;  // a quick second tap on the overview is another look
+    for (const auto &[idx, box] : headers_)
+        if (box.contains(e->position())) return;            // a second tap on a deck's title: still its player settings
     emit settingsRequested();
 }
 

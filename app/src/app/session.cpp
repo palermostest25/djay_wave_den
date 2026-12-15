@@ -419,8 +419,21 @@ void Session::bridgeState(const QJsonArray &decks) {
         f.keySync = loaded && o.value(QStringLiteral("keySync")).toBool();   // an empty deck matches nothing
         f.title = name;
         f.artist = artist;
+        {
+            PlayerSettings &pl = f.player;
+            pl.quantize = o.value(QStringLiteral("q")).toInt(-1);
+            pl.quantizeBeats = o.value(QStringLiteral("qb")).toDouble(-1);
+            pl.keyLock = o.value(QStringLiteral("mt")).toInt(-1);
+            pl.slip = o.value(QStringLiteral("slip")).toInt(-1);
+            pl.jumpBeats = o.value(QStringLiteral("jump")).toDouble(-1);
+            pl.vinyl = o.value(QStringLiteral("vinyl")).toInt(-1);
+            pl.range = o.value(QStringLiteral("range")).toDouble(-1);
+            pl.ranges.clear();
+            for (const QJsonValue &r : o.value(QStringLiteral("ranges")).toArray())
+                if (r.toDouble() > 0) pl.ranges.push_back(r.toDouble());
+        }
         prev.busy = o.value(QStringLiteral("loaded")).toBool() && o.value(QStringLiteral("loading")).toBool();
-        lampsChanged = lampsChanged || f.known != shown.known || f.sync != shown.sync || f.master != shown.master || f.keySync != shown.keySync ||
+        lampsChanged = lampsChanged || f.known != shown.known || f.sync != shown.sync || f.master != shown.master || f.keySync != shown.keySync || f.player != shown.player ||
                        (prev.busy && (f.title != shown.title || f.artist != shown.artist));
         shown = f;
         lampsChanged = updateLoading(n - 1) || lampsChanged;
@@ -889,6 +902,13 @@ void Session::grabController(int level) {
     if (!controls_ || !bridgeConnected() || level == grabSent_) return;
     grabSent_ = level;
     bridge_->send(QStringLiteral("grab %1").arg(level));
+}
+
+bool Session::setPlayer(int deck, const QString &what, double value) {
+    if (!bridgeConnected() || deck < 0 || deck > 3) return false;
+    qCInfo(lcSession) << "Deck" << deck + 1 << what << value;
+    bridge_->send(QStringLiteral("set %1 %2 %3").arg(deck + 1).arg(what).arg(value, 0, 'g', 6));
+    return true;
 }
 
 bool Session::showSource(const QString &source) {

@@ -48,7 +48,7 @@ were done there.
 
 ## State of the app
 
-**Read START_HERE.md for the task.** Releases are published without asking the owner. v1.6.2: location "disabled by an administrator" on the owner's laptop: the box script and Wave now also see and clear the device-policy copies (PolicyManager AllowLocation / LetAppsAccessLocation, the per-account policy, the location service's own switch, and the local Group Policy file's location entries, which Windows would otherwise write back). The WI-FI page's FIX LOCATION does the same from Wave: an elevated PowerShell (`runas`, Windows' administrator prompt; host/wifi.cpp `kFixLocation`). v1.6.1: the WI-FI list
+**Read START_HERE.md for the task.** Releases are published without asking the owner. v1.7.0: PLAYER settings as a CDJ-3000 has them: a tap on a deck's title in the info bar opens QUANTIZE (and its beat value), MASTER TEMPO, TEMPO RANGE, BEAT JUMP, SLIP and JOG MODE, set in djay through the bridge (`set N WHAT VALUE`); the deck shows Q, MT, SLIP and its ±range as a CDJ's display does. All verified in djay on the probe machine (probe-bridge.yml, test_client). v1.6.2: location "disabled by an administrator" on the owner's laptop: the box script and Wave now also see and clear the device-policy copies (PolicyManager AllowLocation / LetAppsAccessLocation, the per-account policy, the location service's own switch, and the local Group Policy file's location entries, which Windows would otherwise write back). The WI-FI page's FIX LOCATION does the same from Wave: an elevated PowerShell (`runas`, Windows' administrator prompt; host/wifi.cpp `kFixLocation`). v1.6.1: the WI-FI list
 needs location on Windows 11 (ERROR_ACCESS_DENIED otherwise): the page says so, keeps the saved networks, and ALLOW
 LOCATION turns it on; the box script allows it machine-wide. Brightness goes through WMI over COM on one thread (was a
 PowerShell per change: choppy). DESKTOP / STORE UPDATES step Wave aside with a BACK TO WAVE button on top. v1.6.0: `Make-DjayWaveBox.ps1`
@@ -65,6 +65,13 @@ Beatport previews); djay's window animates only while it is painted, so a PrintW
 Since v1.3.x: the bridge in djay (decks, djay's own waveforms, loading, the controller's
 browse controls), Rekordbox and USB sticks in the browser, sections/tempo/key markers.
 
+- Player settings (bridge `set`, probe-verified, each read back): `Turntable` `cueQuantize`/`setCueQuantize:` (djay's
+  Quantize button), `cueQuantization`/`setCueQuantization:` (a `BeatInterval`, `+[BeatInterval withFloat:]`, its
+  `floatValue` in beats), `preservesPitch`/`setPreservesPitch:` (key lock), `slipMode`/`setSlipMode:`,
+  `skippingBeatInterval`/`setSkippingBeatInterval:` (beat jump; 0 until first chosen), `scratchingMode`/`setScratchingMode:`
+  (vinyl). The tempo range is djay's `ARBPMOptionsUIModel` (`initWithTurntable:`, `tempoSliderRanges` 0.04 0.06 0.08 0.10
+  0.16 0.25 0.50 0.75, `setTempoSliderRangeIndex:`): one for every deck. `probe-bridge.yml` with `classes: true` lists
+  djay's classes and methods (methods.txt) for finding more.
 - Deck lamps: `Turntable` `syncButtonState` (not `syncMode`, which only follows once the deck plays), `isSyncMaster`, `isKeyMatched`. djay has no key sync switch: its controller
   "match key" (`turntableN.matchKey`) shifts the pitch once, and `isKeyMatched` then holds on both matching decks.
 - A streaming load: `loading` with `dur` 0, then the song with no analysis for a few seconds, then its waveform.

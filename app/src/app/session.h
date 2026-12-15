@@ -39,6 +39,16 @@ struct DeckStatus {
     double meterDb = -300;
 };
 
+// The deck's player settings as djay has them, as a CDJ's: -1 (or < 0) where this djay doesn't say.
+struct PlayerSettings {
+    int quantize = -1, keyLock = -1, slip = -1, vinyl = -1;   // 0 or 1
+    double quantizeBeats = -1, jumpBeats = -1;                // in beats: 0.125 to 32
+    double range = -1;                                        // the tempo fader's range: 0.08 is ±8% (djay: one for every deck)
+    std::vector<double> ranges;                               // the ones djay offers
+    bool known() const { return quantize >= 0 || keyLock >= 0 || slip >= 0; }
+    bool operator==(const PlayerSettings &) const = default;
+};
+
 // What only the bridge says about a deck: the lamps on it, and a new track still on its way in.
 // (Kept apart from DeckView, which starts over with every song, and a loading deck has none yet.)
 struct DeckFlags {
@@ -46,6 +56,7 @@ struct DeckFlags {
     bool sync = false, master = false, keySync = false;  // keySync: djay says this deck's key matches
     bool loading = false;          // djay is fetching the new track, or hasn't analysed a streamed one yet
     QString title, artist;         // that track
+    PlayerSettings player;
 };
 
 // What djay knows of a loaded song beyond its waveform (the bridge reads it from djay): the sections (Intro, Buildup,
@@ -127,6 +138,9 @@ public:
     void grabController(int level);
     // djay's own library, large, on "beatport" or "spotify"; "back" for its size from before. False if the bridge can't.
     bool showSource(const QString &source);
+    // One of the deck's player settings in djay (deck 0-3): quantize 0|1, qbeats B, keylock 0|1, slip 0|1, jump B,
+    // vinyl 0|1, range FRACTION. False without the bridge.
+    bool setPlayer(int deck, const QString &what, double value);
     void bridgeState(const QJsonArray &decks);
     const SongStructure &structure(int deck) const { return structure_[size_t(deck)]; }
     void bridgeAnalysis(const QJsonObject &analysis);
