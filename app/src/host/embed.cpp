@@ -2,6 +2,7 @@
 
 #ifdef Q_OS_WIN
 #include <windows.h>
+#include <dwmapi.h>
 #endif
 
 namespace wave::host::embed {
@@ -10,6 +11,13 @@ namespace wave::host::embed {
 namespace {
 
 HWND h(quintptr w) { return reinterpret_cast<HWND>(w); }
+
+// A Store app's frame stays "visible" while it is suspended or starting, but Windows doesn't draw it (cloaked): such a
+// window is not on screen, and taking it would leave the page empty.
+bool cloaked(HWND w) {
+    DWORD value = 0;
+    return SUCCEEDED(DwmGetWindowAttribute(w, DWMWA_CLOAKED, &value, sizeof value)) && value != 0;
+}
 
 bool fromExe(HWND w, const wchar_t *exe) {
     DWORD pid = 0;
@@ -37,7 +45,7 @@ BOOL CALLBACK child(HWND w, LPARAM with) {
 
 BOOL CALLBACK top(HWND w, LPARAM with) {
     auto *s = reinterpret_cast<Search *>(with);
-    if (!IsWindowVisible(w)) return TRUE;
+    if (!IsWindowVisible(w) || cloaked(w)) return TRUE;
     wchar_t cls[64] = L"";
     GetClassNameW(w, cls, 64);
     // A Store app's window is ApplicationFrameHost's frame around the app's own (a child of it while it is on screen).
@@ -109,7 +117,21 @@ void place(quintptr hwnd, quintptr wave, const QRect &rect) {
         clip(w, want.right - want.left, want.bottom - want.top);
 }
 
-bool alive(quintptr hwnd) { return IsWindow(h(hwnd)) && IsWindowVisible(h(hwnd)); }
+bool alive(quintptr hwnd) { return IsWindow(h(hwnd)) && IsWindowVisible(h(hwnd)) && !cloaked(h(hwnd)); }
+
+QString describe(quintptr hwnd) {
+    HWND w = h(hwnd);
+    if (!IsWindow(w)) return QStringLiteral("gone");
+    wchar_t cls[64] = L"", title[128] = L"";
+    GetClassNameW(w, cls, 64);
+    GetWindowTextW(w, title, 128);
+    RECT r{};
+    GetWindowRect(w, &r);
+    return QStringLiteral("%1 \"%2\" at %3,%4 %5x%6%7%8")
+        .arg(QString::fromWCharArray(cls), QString::fromWCharArray(title))
+        .arg(r.left).arg(r.top).arg(r.right - r.left).arg(r.bottom - r.top)
+        .arg(IsWindowVisible(w) ? QString() : QStringLiteral(" hidden"), cloaked(w) ? QStringLiteral(" cloaked") : QString());
+}
 
 void giveBack(const Embedded &e) {
     HWND w = h(e.hwnd);
@@ -129,6 +151,7 @@ quintptr settingsWindow() { return 0; }
 std::optional<Embedded> take(quintptr, quintptr, const QRect &) { return std::nullopt; }
 void place(quintptr, quintptr, const QRect &) {}
 bool alive(quintptr) { return false; }
+QString describe(quintptr) { return {}; }
 void giveBack(const Embedded &) {}
 void close(quintptr) {}
 #endif

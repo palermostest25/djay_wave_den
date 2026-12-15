@@ -125,10 +125,11 @@ jobs:
           }
           # Windows' Wi-Fi settings taken into Wave: the whole screen, a few seconds in (a look, not a test: the runner's
           # Windows may have no Settings app or no Wi-Fi page).
-          $env:WAVE_SMOKE_SCREEN = '1'; $env:WAVE_SMOKE_MS = '9000'
+          $env:WAVE_SMOKE_SCREEN = '1'; $env:WAVE_SMOKE_MS = '9000'; $env:DJAY_WAVE_CONFIG_DIR = "$PWD\validation\wifi-config"
           $run = Start-Process "dist\djay Wave.exe" -ArgumentList '--demo','--config','validation\profile.json','--page','wifi','--smoke-test','validation\windows-wifi-screen.png' -Wait -PassThru
           Write-Host "Wi-Fi inside Wave: exit $($run.ExitCode)"
-          Remove-Item Env:WAVE_SMOKE_SCREEN, Env:WAVE_SMOKE_MS
+          Get-ChildItem validation\wifi-config\logs -File -ErrorAction SilentlyContinue | Get-Content | Select-String 'Wi-Fi|Settings' | ForEach-Object { Write-Host $_ }
+          Remove-Item Env:WAVE_SMOKE_SCREEN, Env:WAVE_SMOKE_MS, Env:DJAY_WAVE_CONFIG_DIR
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
           $version = (Select-String -Path app\CMakeLists.txt -Pattern 'project\(DjayWave VERSION ([0-9.]+)').Matches[0].Groups[1].Value

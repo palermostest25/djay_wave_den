@@ -728,7 +728,7 @@ void MainWindow::keepWindowsWifi() {
         if (const quintptr found = host::embed::settingsWindow()) {
             embedded_ = host::embed::take(found, quintptr(winId()), windowsSpace());
             if (embedded_) {
-                qCInfo(lcWindow) << "Windows' Wi-Fi settings are inside Wave";
+                qCInfo(lcWindow) << "Windows' Wi-Fi settings are inside Wave:" << host::embed::describe(found);
                 wifiPage_->setStatus({});
                 setOnTop(session_->settings.flag("always_on_top"));   // it is Wave's now: above Wave either way
                 embedTimer_.start(250);
@@ -747,6 +747,7 @@ void MainWindow::keepWindowsWifi() {
         return;
     }
     if (!host::embed::alive(embedded_->hwnd)) {   // closed from Windows' side
+        qCInfo(lcWindow) << "Windows' Wi-Fi settings went away:" << host::embed::describe(embedded_->hwnd);
         embedded_.reset();
         closeWindowsWifi();
         return;

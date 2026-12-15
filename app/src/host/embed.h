@@ -17,7 +17,8 @@ quintptr settingsWindow();
 // ``rect`` in physical pixels inside Wave's window (its client area).
 std::optional<Embedded> take(quintptr hwnd, quintptr wave, const QRect &rect);
 void place(quintptr hwnd, quintptr wave, const QRect &rect);
-bool alive(quintptr hwnd);               // still there and shown
+bool alive(quintptr hwnd);               // still there and drawn (not hidden, not cloaked)
+QString describe(quintptr hwnd);          // for the log: class, title, where, hidden or cloaked
 void giveBack(const Embedded &embedded); // its frame and owner as they were
 void close(quintptr hwnd);               // as its own close button
 
