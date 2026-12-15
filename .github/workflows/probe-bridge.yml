@@ -7,7 +7,7 @@ on:
     paths: ['probe/bridge/**', 'native/djay_bridge/**', 'probe/bridge.ps1', '.github/workflows/probe-bridge.yml']
 
 permissions:
-  contents: write   # results pushed to the probe-bridge-results branch
+  contents: read    # results are uploaded as the run's artifact (djay-bridge-probe)
 
 jobs:
   probe:
@@ -35,15 +35,9 @@ jobs:
       - name: djay, then the bridge inside it
         shell: powershell
         run: .\probe\bridge.ps1 -Dll "$PWD\native\djay_bridge\djay_bridge.dll" -Client "$PWD\native\djay_bridge\test_client.exe"
-      - name: Push the findings
+      - uses: actions/upload-artifact@v4
         if: always()
-        shell: bash
-        run: |
-          mkdir results
-          find out -type f -size -40M -exec cp --parents {} results/ \;
-          cd results
-          git init -q && git checkout -q -b probe-bridge-results
-          echo "Run ${{ github.run_id }} of ${{ github.sha }}" > RUN.txt
-          git add -A
-          git -c user.name='djay probe' -c user.email='probe@users.noreply.github.com' commit -qm "Bridge probe run ${{ github.run_id }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" probe-bridge-results
+        with:
+          name: djay-bridge-probe
+          path: out/
+          if-no-files-found: warn

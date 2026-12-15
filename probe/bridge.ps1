@@ -1,6 +1,6 @@
 # The bridge probe: djay installed on a GitHub Windows runner and started with a test track, then a test bridge loaded
 # inside it (bridge\djay_probe.dll) that lists what djay's Objective-C runtime knows: its classes, their methods, ivars
-# and properties. Everything lands in .\out (pushed to the probe-bridge-results branch).
+# and properties. Everything lands in .\out (uploaded as the workflow run's artifact).
 param([string]$Dll = "$PSScriptRoot\bridge\djay_probe2.dll", [string]$Injector = "$PSScriptRoot\bridge\inject.exe", [string]$Client = "")
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'

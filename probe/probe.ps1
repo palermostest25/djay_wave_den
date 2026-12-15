@@ -1,6 +1,6 @@
 # djay Pro on a GitHub Windows runner: install it from the Microsoft Store, get it past its first-run screens, find
 # its settings (OSC), play a test track and record what it sends. Everything lands in .\out (pushed to the
-# probe-results branch): notes, screenshots of each step, the UI Automation tree of each screen, OSC packets, the
+# workflow run's artifact): notes, screenshots of each step, the UI Automation tree of each screen, OSC packets, the
 # files djay wrote, and every string in its install that mentions OSC.
 
 $ErrorActionPreference = 'Continue'

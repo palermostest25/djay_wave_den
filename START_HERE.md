@@ -39,7 +39,7 @@ is for debugging only, never install anything on the owner's Mac).
   runtime). It reads the four decks and sends JSON lines on the named pipe `\\.\pipe\djay_wave_state` (state ~33/s, plus an
   `analysis` line per song: section list with names, vocal/kick regions, tempo and key over time), and takes commands on
   `\\.\pipe\djay_wave_cmd` (`play N`, `pause N`, `seek N sec`, `sync N 0|1`, `load N path`, `loop N a b`, `loopoff N`).
-  Proven on a GitHub Windows runner with free djay (probe results on the `probe-bridge-results` branch). Wave's client:
+  Proven on a GitHub Windows runner with free djay (probe results in the tag `probe-bridge-results-2026-12-05`). Wave's client:
   `app/src/host/bridge.cpp` (extracts the DLL from its own resources to `%ProgramData%\DjayWave`, grants app packages
   read access with icacls, injects with CreateRemoteThread/LoadLibraryW). **Never run on a real PC yet.**
 - Direct ObjC facts (from probes): `ARAudioController sharedInstance` -> `turntable1..4` -> `turntable` (a `Turntable`).
@@ -48,7 +48,7 @@ is for debugging only, never install anything on the owner's Mac).
   loadTrack:onTurntable:undoable:userInfo:` posted to the main window thread. `Turntable song` -> `Song`
   (`songStructure.songSegments` with `startTime/endTime/type/energy` and a name in `description`,
   `songVocalSegments`, `songKickDrumSegments`, `currentBpmAtPosition:`, `currentKeyIndexAtPosition:`).
-  Class dump of the whole runtime: branch `probe-bridge-results` (first commit's `out/methods.txt`, `classes.txt`).
+  Class dump of the whole runtime: no longer kept (it was overwritten by a later probe run); rerun the bridge probe to get one.
 - The old screen-copy waveform (a crop of djay's window) has been removed at the owner's request: the bridge reads
   djay's own waveform, which they find far better. Don't bring it back, here or in the tasks below.
 - Unit tests: `app/tests/` (core_tests, app_tests; app_tests can save a window screenshot with `WAVE_TEST_SHOT=path`).
@@ -78,7 +78,7 @@ is for debugging only, never install anything on the owner's Mac).
   side by side and compare. Keep each fix verified before moving on. Add unit tests where the logic is testable.
 - The bridge DLL is `native/djay_bridge/bridge.cpp`; the probe workflow (`.github/workflows/probe-bridge.yml`,
   `probe/bridge.ps1`) runs it on a GitHub Windows runner; use it to test bridge changes without disturbing the PC.
-- Commit with clear messages, open a PR, merge into `main`. Release: bump `project(DjayWave VERSION ...)` in
+- Commit with clear messages, straight to `main`. Release: bump `project(DjayWave VERSION ...)` in
   `app/CMakeLists.txt`, run the workflow "Test and build djay Wave" with `release_tag` (e.g. `v1.3.0`), check it, then
   run it again with `publish_tag` to publish as the latest **full** release (never a pre-release).
   GitHub access: this PC needs `gh auth login` (or a token in your git credential manager) as the repo owner

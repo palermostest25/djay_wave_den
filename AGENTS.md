@@ -29,7 +29,8 @@ bar and the reference for patterns.
 3. **Never change `palermostest25/rkbx_wave_den`.** Read it (clone read-only) for patterns only.
 4. **Never install anything on the owner's Mac.** Windows is the target.
 5. **Full releases only, never a pre-release.** The updater reads the latest full release.
-6. **Merge finished work into `main`** (pull request from your branch, then merge) so the owner can test from `main`.
+6. **Work directly on `main`.** The owner does not want other branches or pull requests: commit to `main` and push, so
+   the owner can test from `main`.
    Releases of finished, checked work are published without asking the owner.
 7. **Never claim something works unless you ran it and saw it.** Say plainly what was not tested (real hardware, Windows
    IoT, the tablet's touch, a real sleep and wake). The owner is angry about untested releases.
@@ -54,7 +55,8 @@ app/                      the Wave application (CMake project, version in app/CM
   vcpkg.json, triplets/   Windows static Qt build for CI
 native/djay_bridge/       bridge.cpp: the DLL injected into djayApp.exe (plus small test programs)
 installer/windows/        DjayWave.iss (Inno Setup installer)
-probe/                    experiments that run djay on a GitHub Windows runner (probe workflows)
+probe/                    experiments that run djay on a GitHub Windows runner (probe workflows; results are each
+                          run's artifact, older ones in the tags probe-results-2026-12-04, probe-bridge-results-2026-12-05)
 research/                 FINDINGS.md (OSC and library notes), osc-capture-mac.jsonl
 .github/workflows/        build.yml (tests, build, release), probe-*.yml
 ```
@@ -171,10 +173,10 @@ black screen, controller events, watch tick that also runs the idle logic).
 
 ## Release procedure
 
-1. Work on a branch from fresh `origin/main` (for example `claude/short-name`). Commit with a clear message.
+1. Work on `main` (pull first). Commit with a clear message.
 2. Bump `project(DjayWave VERSION x.y.z ...)` in `app/CMakeLists.txt` and add a line to **State of the app** in
    `HANDOVER.md` (newest first). Update `README.md` if users see a change.
-3. Open a pull request and merge it into `main`.
+3. Run the tests, then push `main`.
 4. Run the workflow **Test and build djay Wave** (`.github/workflows/build.yml`) on `main`:
    `gh workflow run build.yml --ref main -f release_tag=vX.Y.Z` (builds and drafts the release), watch it, then
    `gh workflow run build.yml --ref main -f publish_tag=vX.Y.Z` (publishes it as the latest full release).
