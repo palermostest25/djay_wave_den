@@ -647,7 +647,8 @@ function Set-Comfort($f) {
     if ($NoFastStartup) { Step 'fast startup off (another system starts from this computer)' { Set-Value 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' 'HiberbootEnabled' 0 } }
     else {
         Step 'fast startup on' {
-            & powercfg.exe /hibernate on | Out-Null
+            & powercfg.exe /hibernate on 2>&1 | Out-Null
+            if ($LASTEXITCODE -ne 0) { Say '    (this computer can''t hibernate, so it has no fast startup)'; return }
             Set-Value 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' 'HiberbootEnabled' 1
         }
     }
@@ -667,12 +668,16 @@ function Set-Comfort($f) {
         Set-Value $UpdateKey 'AUOptions' 2
         Set-Value $UpdateKey 'NoAutoRebootWithLoggedOnUsers' 1
     }
-    Step 'touch keyboard services start with Windows' {
+    Step 'touch keyboard services not switched off' {
+        # Windows 11 protects its text input service (even from administrators) and starts it itself: only one that
+        # was switched off is put back.
         foreach ($name in 'TabletInputService', 'TextInputManagementService') {
             $s = Get-Service -Name $name -ErrorAction SilentlyContinue
             if (-not $s) { continue }
-            Set-Service -Name $name -StartupType Automatic
-            if ($s.Status -ne 'Running') { Start-Service -Name $name -ErrorAction SilentlyContinue }
+            if ($s.StartType -eq 'Disabled') {
+                try { Set-Service -Name $name -StartupType Manual -ErrorAction Stop }
+                catch { Note "Windows' $($s.DisplayName) is switched off and can't be switched on from here: Wave's touch keyboard still works." }
+            }
         }
     }
     if ($f.Wlan) {
