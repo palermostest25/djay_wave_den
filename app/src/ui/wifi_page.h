@@ -34,7 +34,7 @@ public:
     void join();
     void leave();
     void forget();
-    void allowLocation();   // the account's location switches on, then the list again
+    void allowLocation();   // the account's location switches on (or, when locked, FIX LOCATION), then the list again
 
     // For the tests.
     QListWidget *list() const { return list_; }
@@ -45,6 +45,7 @@ public:
 signals:
     void closeRequested();
     void windowsSettingsRequested(const QString &uri);   // a page of Windows' Settings, in front of Wave
+    void adminPrompt(bool showing);                       // Windows is asking for an administrator: Wave not on top
     void statusChanged(const wave::wifi::Status &status);
 
 protected:

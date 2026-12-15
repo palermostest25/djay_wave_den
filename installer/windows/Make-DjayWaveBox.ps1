@@ -237,6 +237,32 @@ function Location-Blocked {
     if ($lfsvc -and $lfsvc.StartType -eq 'Disabled') { $why += 'the location service is switched off' }
     return $why -join ', '
 }
+# A policy in the local Group Policy file comes back at Windows' next policy refresh even after its registry value is
+# removed: the location ones are taken out of the file too (a copy is kept beside it).
+function Remove-LocationPolicies([string]$pol) {
+    if (-not (Test-Path $pol)) { return }
+    try {
+        $b = [IO.File]::ReadAllBytes($pol)
+        $out = New-Object IO.MemoryStream
+        $out.Write($b, 0, 8)
+        $i = 8; $dropped = 0
+        while ($i -lt $b.Length) {
+            $start = $i; $i += 2
+            $j = $i; while ([BitConverter]::ToUInt16($b, $j) -ne 0) { $j += 2 }
+            $key = [Text.Encoding]::Unicode.GetString($b, $i, $j - $i); $i = $j + 4
+            $j = $i; while ([BitConverter]::ToUInt16($b, $j) -ne 0) { $j += 2 }
+            $name = [Text.Encoding]::Unicode.GetString($b, $i, $j - $i); $i = $j + 4
+            $i += 6
+            $size = [BitConverter]::ToUInt32($b, $i); $i += 6 + $size + 2
+            if ($key -match 'LocationAndSensors|AppPrivacy' -and $name -match 'DisableLocation|DisableWindowsLocationProvider|LetAppsAccessLocation') { $dropped++ }
+            else { $out.Write($b, $start, $i - $start) }
+        }
+        if ($dropped -and $i -eq $b.Length) {
+            Copy-Item $pol "$pol.djaywave-backup" -Force
+            [IO.File]::WriteAllBytes($pol, $out.ToArray())
+        }
+    } catch { Note "The local Group Policy file ($pol) couldn't be read: if location turns off again, run this script again." }
+}
 function Leftover([string]$text) { return $text -match 'djay Wave|Rekordbox Wave|djay_wave|rkbx_wave|WaveAppliance' }
 
 # Windows' encrypted store for the automatic sign-in password (LsaStorePrivateData "DefaultPassword"), as Microsoft's
@@ -721,6 +747,11 @@ function Set-Comfort($f) {
             Remove-Value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' 'LetAppsAccessLocation'
             foreach ($name in 'DisableLocationScripting', 'DisableWindowsLocationProvider') {
                 Remove-Value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors' $name
+            }
+            Remove-LocationPolicies "$env:windir\System32\GroupPolicy\Machine\Registry.pol"
+            Remove-LocationPolicies "$env:windir\System32\GroupPolicyUsers\$($f.Sid)\User\Registry.pol"
+            if ((Get-Value 'HKLM:\SOFTWARE\Microsoft\PolicyManager\current\device\System' 'AllowLocation') -eq 0) {
+                Remove-Value 'HKLM:\SOFTWARE\Microsoft\PolicyManager\current\device\System' 'AllowLocation'
             }
             # a device manager's copy of the same settings: back to "the user decides"
             if ((Get-Value 'HKLM:\SOFTWARE\Microsoft\PolicyManager\default\System\AllowLocation' 'value') -eq 0) {

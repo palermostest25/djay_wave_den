@@ -317,6 +317,9 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
         connect(wifiPage_, &WifiPage::statusChanged, this, &MainWindow::showWifi);
         connect(wifiPage_, &WifiPage::windowsSettingsRequested, this,
                 [this](const QString &uri) { stepAway(QStringLiteral("Windows' location settings"), uri); });
+        // Windows' administrator prompt must not open behind an always-on-top Wave.
+        connect(wifiPage_, &WifiPage::adminPrompt, this,
+                [this](bool showing) { setOnTop(!showing && session_->settings.flag("always_on_top")); });
         pages_->addWidget(wifiPage_);
         QTimer::singleShot(1500, this, &MainWindow::pollWifi);
     }

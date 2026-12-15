@@ -195,11 +195,11 @@ void WifiPage::display(const Status &s) {
     else summary_->setText(QStringLiteral("Not connected"));
     mark(summary_, "tone", on ? QStringLiteral("ok") : QStringLiteral("warn"));
     locationBar_->setVisible(s.needsLocation);
-    allowLocation_->setVisible(!s.locationLocked);
+    allowLocation_->setText(s.locationLocked ? QStringLiteral("FIX LOCATION") : QStringLiteral("ALLOW LOCATION"));
     locationText_->setText(s.locationLocked
-        ? QStringLiteral("Windows lists the Wi-Fi networks around only to apps allowed to use location, and location is off for this "
-                         "whole computer. Turn it on in LOCATION SETTINGS (\"Location services\"), or run the box script again. "
-                         "Saved networks still join from here.")
+        ? QStringLiteral("Windows lists the Wi-Fi networks around only to apps allowed to use location, and something has switched "
+                         "location off for this whole computer (Windows calls it \"disabled by an administrator\"). FIX LOCATION "
+                         "clears it: Windows asks for an administrator's password once. Saved networks still join from here.")
         : QStringLiteral("Windows lists the Wi-Fi networks around only to apps allowed to use location. ALLOW LOCATION turns it on "
                          "for Wave (nothing is tracked: Windows only asks so). Saved networks still join from here."));
 
@@ -344,6 +344,18 @@ void WifiPage::forget() {
 
 void WifiPage::allowLocation() {
     if (busy()) return;
+    if (status_.locationLocked) {
+        qCInfo(lcWifiPage) << "Fixing location for the whole computer";
+        emit adminPrompt(true);
+        run(QStringLiteral("Windows is asking for an administrator…"), [backend = backend_] { return backend->fixLocation(); },
+            [this](const QString &why) {
+                emit adminPrompt(false);
+                if (!why.isEmpty()) { say(why, true); refresh(false); return; }
+                say(QStringLiteral("Location is back on: looking for networks."));
+                QTimer::singleShot(1500, this, [this] { refresh(true); });   // the location service starts first
+            }, false);
+        return;
+    }
     qCInfo(lcWifiPage) << "Allowing location for the Wi-Fi list";
     run(QStringLiteral("Allowing location…"), [backend = backend_] { return backend->allowLocation(); }, [this](const QString &why) {
         if (!why.isEmpty()) { say(why, true); refresh(false); return; }

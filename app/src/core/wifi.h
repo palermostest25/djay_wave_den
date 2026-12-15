@@ -63,6 +63,9 @@ public:
     virtual QString forget(const Network &network) = 0;
     // Location allowed for Wave as far as this account can allow it (no administrator); "" or why not.
     virtual QString allowLocation() { return {}; }
+    // Location switched back on for the whole computer: every policy or switch that turned it off is cleared, after
+    // Windows asks for an administrator (the DJ account is a standard one). Then allowLocation. "" or why not.
+    virtual QString fixLocation() { return allowLocation(); }
 };
 
 // Three networks, one joined; a password starting "wrong" fails like a wrong password.

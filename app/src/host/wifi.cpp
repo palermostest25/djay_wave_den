@@ -5,6 +5,9 @@
 
 #ifdef Q_OS_WIN
 #include <windows.h>
+#include <objbase.h>
+#include <sddl.h>
+#include <shellapi.h>
 #include <wlanapi.h>
 
 #include <algorithm>
@@ -174,6 +177,79 @@ std::vector<Network> savedNetworks(HANDLE handle, const GUID &adapter) {
     return out;
 }
 
+// Everything that can switch location off for the whole computer, cleared as an administrator (PowerShell, elevated):
+// the policies (and the local Group Policy file that would put them back), a device manager's copy, the per-account
+// policy of the DJ account (@SID@), the machine's own switches and the location service. Exit 0 when done.
+const char *kFixLocation = R"PS(
+$ErrorActionPreference = 'SilentlyContinue'
+function S($p, $n, $v, $t) { if (-not (Test-Path $p)) { New-Item -Path $p -Force | Out-Null }; New-ItemProperty -Path $p -Name $n -Value $v -PropertyType $t -Force | Out-Null }
+$names = 'DisableLocation', 'DisableLocationScripting', 'DisableWindowsLocationProvider', 'LetAppsAccessLocation', 'LetAppsAccessLocation_ForceDenyTheseApps'
+foreach ($root in 'HKLM:', 'Registry::HKEY_USERS\@SID@') {
+    foreach ($k in 'SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors', 'SOFTWARE\Policies\Microsoft\Windows\AppPrivacy') {
+        foreach ($n in $names) { Remove-ItemProperty -Path "$root\$k" -Name $n }
+    }
+}
+# the local Group Policy file: without this, Windows writes the policy back at its next refresh
+foreach ($pol in "$env:windir\System32\GroupPolicy\Machine\Registry.pol", "$env:windir\System32\GroupPolicyUsers\@SID@\User\Registry.pol") {
+    if (-not (Test-Path $pol)) { continue }
+    try {
+        $b = [IO.File]::ReadAllBytes($pol)
+        $out = New-Object IO.MemoryStream
+        $out.Write($b, 0, 8)
+        $i = 8; $dropped = 0
+        while ($i -lt $b.Length) {
+            $start = $i; $i += 2
+            $j = $i; while ([BitConverter]::ToUInt16($b, $j) -ne 0) { $j += 2 }
+            $key = [Text.Encoding]::Unicode.GetString($b, $i, $j - $i); $i = $j + 4
+            $j = $i; while ([BitConverter]::ToUInt16($b, $j) -ne 0) { $j += 2 }
+            $name = [Text.Encoding]::Unicode.GetString($b, $i, $j - $i); $i = $j + 4
+            $i += 6
+            $size = [BitConverter]::ToUInt32($b, $i); $i += 6 + $size + 2
+            if ($key -match 'LocationAndSensors|AppPrivacy' -and $name -match 'DisableLocation|DisableWindowsLocationProvider|LetAppsAccessLocation') { $dropped++ }
+            else { $out.Write($b, $start, $i - $start) }
+        }
+        if ($dropped -and $i -eq $b.Length) {
+            Copy-Item $pol "$pol.djaywave-backup" -Force
+            [IO.File]::WriteAllBytes($pol, $out.ToArray())
+        }
+    } catch { }
+}
+# a device manager's copy of the same settings: back to "the user decides"
+$m = 'HKLM:\SOFTWARE\Microsoft\PolicyManager'
+if ((Get-ItemProperty "$m\default\System\AllowLocation").value -eq 0) { S "$m\default\System\AllowLocation" 'value' 1 'DWord' }
+if ((Get-ItemProperty "$m\default\Privacy\LetAppsAccessLocation").value -eq 2) { S "$m\default\Privacy\LetAppsAccessLocation" 'value' 0 'DWord' }
+if ((Get-ItemProperty "$m\current\device\System").AllowLocation -eq 0) { Remove-ItemProperty "$m\current\device\System" -Name AllowLocation }
+if ((Get-ItemProperty "$m\current\device\Privacy").LetAppsAccessLocation -eq 2) { Remove-ItemProperty "$m\current\device\Privacy" -Name LetAppsAccessLocation }
+$c = 'SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location'
+foreach ($root in 'HKLM:', 'Registry::HKEY_USERS\@SID@') {
+    S "$root\$c" 'Value' 'Allow' 'String'
+    S "$root\$c\NonPackaged" 'Value' 'Allow' 'String'
+}
+S 'HKLM:\SYSTEM\CurrentControlSet\Services\lfsvc\Service\Configuration' 'Status' 1 'DWord'
+if ((Get-Service lfsvc).StartType -eq 'Disabled') { Set-Service lfsvc -StartupType Manual }
+Start-Service lfsvc
+exit 0
+)PS";
+
+// This account's SID ("S-1-5-21-…"), for its own policies and switches in the administrator's PowerShell.
+QString accountSid() {
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return {};
+    DWORD size = 0;
+    GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+    std::string buffer(size, '\0');
+    QString sid;
+    if (size && GetTokenInformation(token, TokenUser, buffer.data(), size, &size)) {
+        LPWSTR text = nullptr;
+        if (ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER *>(buffer.data())->User.Sid, &text)) {
+            sid = QString::fromWCharArray(text);
+            LocalFree(text);
+        }
+    }
+    CloseHandle(token);
+    return sid;
+}
+
 class Windows : public wave::wifi::Backend {
 public:
     QString allowLocation() override {
@@ -195,6 +271,46 @@ public:
             return QStringLiteral("Location is off for the whole computer. Run the box script again as an administrator, or turn it on in "
                                   "Windows' settings (LOCATION SETTINGS).");
         return {};
+    }
+
+    QString fixLocation() override {
+        const QString sid = accountSid();
+        QString script = QString::fromLatin1(kFixLocation);
+        script.replace(QStringLiteral("@SID@"), sid.isEmpty() ? QStringLiteral(".DEFAULT") : sid);
+        // -EncodedCommand: the script as UTF-16, in Base64, so no quoting can break it.
+        const QByteArray utf16(reinterpret_cast<const char *>(script.utf16()), script.size() * 2);
+        const std::wstring args = (QStringLiteral("-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand ") +
+                                   QString::fromLatin1(utf16.toBase64())).toStdWString();
+        SHELLEXECUTEINFOW run{};
+        run.cbSize = sizeof run;
+        run.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+        run.lpVerb = L"runas";   // Windows' administrator prompt
+        run.lpFile = L"powershell.exe";
+        run.lpParameters = args.c_str();
+        run.nShow = SW_HIDE;
+        // ShellExecuteEx wants COM on its thread (this is a worker's).
+        const bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE));
+        const bool started = ShellExecuteExW(&run);
+        const DWORD e = started ? 0 : GetLastError();
+        if (com) CoUninitialize();
+        if (!started) {
+            qCWarning(lcWifi) << "Fixing location: the administrator prompt failed" << e;
+            if (e == ERROR_CANCELLED)
+                return QStringLiteral("Not fixed: Windows needs an administrator's password (the account you set the box up with).");
+            return QStringLiteral("Windows didn't start the fix (error %1).").arg(e);
+        }
+        DWORD code = 1;
+        if (run.hProcess) {
+            WaitForSingleObject(run.hProcess, 120000);
+            GetExitCodeProcess(run.hProcess, &code);
+            CloseHandle(run.hProcess);
+        }
+        qCInfo(lcWifi) << "Fixing location: done, exit" << code << "; still locked:" << locationLocked();
+        const QString why = allowLocation();
+        if (!why.isEmpty() && locationLocked())
+            return QStringLiteral("Location is still off: this computer may be managed by a work or school (Settings › Accounts › "
+                                  "Access work or school), which switches it off again.");
+        return why;
     }
 
     Status status(bool scan) override {
