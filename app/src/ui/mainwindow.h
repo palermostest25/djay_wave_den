@@ -80,6 +80,7 @@ public:
     // Out of the way so Windows can be used (the desktop, the Store, Settings), djay and Wave still running; BACK TO
     // WAVE stays at the top of the screen and puts Wave back as it was. ``open`` is what to show ({} = the desktop).
     void stepAway(const QString &what, const QString &open = {});
+    void openWindowsWifi();               // Windows' own list of networks (needs no location), BACK TO WAVE on top
     void backToWave();
     bool steppedAway() const;   // BACK TO WAVE is showing
     void toggleKeyboard();

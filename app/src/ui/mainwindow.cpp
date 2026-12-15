@@ -11,6 +11,7 @@
 #include "host/wifi.h"
 #include "ui/browser.h"
 #include "ui/canvas.h"
+#include "ui/player_panel.h"
 #include "ui/settings_page.h"
 #include "ui/setup_guide.h"
 #include "ui/widgets.h"
@@ -319,8 +320,7 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
         wifiPage_ = new WifiPage(wifi_);
         connect(wifiPage_, &WifiPage::closeRequested, this, &MainWindow::toggleWifi);
         connect(wifiPage_, &WifiPage::statusChanged, this, &MainWindow::showWifi);
-        connect(wifiPage_, &WifiPage::windowsSettingsRequested, this,
-                [this](const QString &uri) { stepAway(QStringLiteral("Windows' location settings"), uri); });
+        connect(wifiPage_, &WifiPage::windowsWifiRequested, this, &MainWindow::openWindowsWifi);
         // Windows' administrator prompt must not open behind an always-on-top Wave.
         connect(wifiPage_, &WifiPage::adminPrompt, this,
                 [this](bool showing) { setOnTop(!showing && session_->settings.flag("always_on_top")); });
@@ -630,84 +630,14 @@ void MainWindow::openBrightness() {
 }
 
 void MainWindow::openPlayer(int deck) {
-    // What a CDJ-3000 has on the player, set in djay for this deck: QUANTIZE and its beat value, MASTER TEMPO (djay's
-    // key lock), the tempo range, BEAT JUMP, SLIP and the jog wheel's mode. djay's own state is shown and follows any
-    // change made in djay or on the controller.
+    // A deck's player settings in djay, as a CDJ-3000's touch screen has them (ui/player_panel).
     if (!session_->bridgeConnected()) return;
-    auto *box = new QFrame(this, Qt::Popup);
-    box->setAttribute(Qt::WA_DeleteOnClose);
-    box->setObjectName("chipBox");
-    auto *layout = new QGridLayout(box);
-    layout->setContentsMargins(22, 16, 22, 18);
-    layout->setHorizontalSpacing(16);
-    layout->setVerticalSpacing(12);
-    auto *title = new QLabel(QStringLiteral("DECK %1 · PLAYER").arg(deck + 1));
-    title->setStyleSheet(QStringLiteral("font-weight:700; font-size:18px;"));
-    layout->addWidget(title, 0, 0, 1, 2);
-
-    const auto onOff = std::vector<std::pair<QString, QVariant>>{{QStringLiteral("OFF"), 0}, {QStringLiteral("ON"), 1}};
-    struct Row { QLabel *label; Segmented *choice; };
-    auto rows = std::make_shared<std::map<QString, Row>>();
-    int at = 1;
-    auto add = [&](const QString &key, const QString &name, const std::vector<std::pair<QString, QVariant>> &options,
-                   std::function<void(const QVariant &)> chosen) {
-        auto *label = new QLabel(name);
-        label->setStyleSheet(QStringLiteral("color:#9aa3ad; font-size:14px; font-weight:600;"));
-        auto *choice = new Segmented(options, options.front().second);
-        choice->setMinimumHeight(52);
-        connect(choice, &Segmented::changed, box, std::move(chosen));
-        layout->addWidget(label, at, 0);
-        layout->addWidget(choice, at, 1);
-        ++at;
-        (*rows)[key] = {label, choice};
-    };
-    add(QStringLiteral("quantize"), QStringLiteral("QUANTIZE"),
-        {{QStringLiteral("OFF"), 0.0}, {QStringLiteral("1/8"), .125}, {QStringLiteral("1/4"), .25}, {QStringLiteral("1/2"), .5}, {QStringLiteral("1"), 1.0}},
-        [this, deck](const QVariant &v) {
-            if (v.toDouble() > 0) session_->setPlayer(deck, QStringLiteral("qbeats"), v.toDouble());
-            session_->setPlayer(deck, QStringLiteral("quantize"), v.toDouble() > 0 ? 1 : 0);
-        });
-    add(QStringLiteral("keylock"), QStringLiteral("MASTER TEMPO"), onOff,
-        [this, deck](const QVariant &v) { session_->setPlayer(deck, QStringLiteral("keylock"), v.toInt()); });
-    std::vector<std::pair<QString, QVariant>> ranges;
-    for (double r : session_->flags(deck).player.ranges)
-        ranges.emplace_back(r >= .99 ? QStringLiteral("WIDE") : QStringLiteral("±%1").arg(r * 100, 0, 'g', 3), r);
-    if (!ranges.empty())
-        add(QStringLiteral("range"), QStringLiteral("TEMPO RANGE\n(every deck)"), ranges,
-            [this, deck](const QVariant &v) { session_->setPlayer(deck, QStringLiteral("range"), v.toDouble()); });
-    add(QStringLiteral("jump"), QStringLiteral("BEAT JUMP"),
-        {{QStringLiteral("1/2"), .5}, {QStringLiteral("1"), 1.0}, {QStringLiteral("2"), 2.0}, {QStringLiteral("4"), 4.0},
-         {QStringLiteral("8"), 8.0}, {QStringLiteral("16"), 16.0}, {QStringLiteral("32"), 32.0}},
-        [this, deck](const QVariant &v) { session_->setPlayer(deck, QStringLiteral("jump"), v.toDouble()); });
-    add(QStringLiteral("slip"), QStringLiteral("SLIP"), onOff,
-        [this, deck](const QVariant &v) { session_->setPlayer(deck, QStringLiteral("slip"), v.toInt()); });
-    add(QStringLiteral("vinyl"), QStringLiteral("JOG MODE"), {{QStringLiteral("VINYL"), 1}, {QStringLiteral("CDJ"), 0}},
-        [this, deck](const QVariant &v) { session_->setPlayer(deck, QStringLiteral("vinyl"), v.toInt()); });
-
-    // djay's state into the rows (quietly), and rows djay doesn't have hidden.
-    auto refresh = [this, deck, rows] {
-        const PlayerSettings &p = session_->flags(deck).player;
-        const auto set = [&](const QString &key, bool known, const QVariant &value) {
-            const auto it = rows->find(key);
-            if (it == rows->end()) return;
-            it->second.label->setVisible(known);
-            it->second.choice->setVisible(known);
-            if (known) it->second.choice->setValue(value);
-        };
-        set(QStringLiteral("quantize"), p.quantize >= 0, p.quantize == 1 ? std::max(.125, p.quantizeBeats) : 0.0);
-        set(QStringLiteral("keylock"), p.keyLock >= 0, p.keyLock);
-        set(QStringLiteral("range"), p.range > 0, p.range);
-        set(QStringLiteral("jump"), p.jumpBeats >= 0, p.jumpBeats);   // 0 until djay's length is first chosen
-        set(QStringLiteral("slip"), p.slip >= 0, p.slip);
-        set(QStringLiteral("vinyl"), p.vinyl >= 0, p.vinyl);
-    };
-    refresh();
-    connect(session_, &Session::changed, box, refresh);
-    box->adjustSize();
+    auto *panel = new PlayerPanel(session_, deck, this);
+    panel->adjustSize();
     const QRect area = screen()->geometry();
-    box->move(area.center().x() - box->width() / 2, std::max(area.top() + 60, area.center().y() - box->height() / 2));
-    box->show();
-    popupOnTop(box, onTop_);
+    panel->move(area.center().x() - panel->width() / 2, std::max(area.top() + 60, area.center().y() - panel->height() / 2));
+    panel->show();
+    popupOnTop(panel, onTop_);
 }
 
 void MainWindow::openChip() {
@@ -770,9 +700,21 @@ void MainWindow::toggleSettings() {
     else { canvas_->setFocus(); canvas_->update(); paceFrames(); }
 }
 
+void MainWindow::openWindowsWifi() {
+    // Windows' own list of networks: its quick panel where the taskbar runs, else Settings' Wi-Fi page (a box without
+    // the taskbar). Windows' own lists need no location permission.
+    QString uri = QStringLiteral("ms-settings:network-wifi");
+#ifdef Q_OS_WIN
+    if (FindWindowW(L"Shell_TrayWnd", nullptr)) uri = QStringLiteral("ms-availablenetworks:");
+#endif
+    qCInfo(lcWindow) << "Windows' Wi-Fi list:" << uri;
+    stepAway(QStringLiteral("Windows' Wi-Fi"), uri);
+}
+
 void MainWindow::toggleWifi() {
     if (!wifiPage_) return;
     const bool opening = pages_->currentWidget() != wifiPage_;
+    if (opening && session_->settings.text("wifi_picker") == QLatin1String("windows")) { openWindowsWifi(); return; }
     qCInfo(lcWindow) << (opening ? "Opening" : "Closing") << "WI-FI";
     pages_->setCurrentWidget(opening ? static_cast<QWidget *>(wifiPage_) : canvas_);
     syncNav();

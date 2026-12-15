@@ -1,5 +1,8 @@
 #include "host/wifi.h"
 
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
 #include <QLoggingCategory>
 #include <QSettings>
 
@@ -130,20 +133,49 @@ struct Wlan {
 // Windows 11's location switches, which decide whether an app may see the Wi-Fi networks around.
 const char *kConsent = "\\Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\location";
 
-// Off for the whole computer, or by a policy: only an administrator can turn it on.
-bool locationLocked() {
-    const QSettings policy(QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\LocationAndSensors"), QSettings::NativeFormat);
-    if (policy.value(QStringLiteral("DisableLocation")).toInt() == 1) return true;
-    const QSettings privacy(QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy"), QSettings::NativeFormat);
-    if (privacy.value(QStringLiteral("LetAppsAccessLocation")).toInt() == 2) return true;
-    const QSettings manager(QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\PolicyManager\\default\\System\\AllowLocation"), QSettings::NativeFormat);
-    if (manager.contains(QStringLiteral("value")) && manager.value(QStringLiteral("value")).toInt() == 0) return true;
-    const QSettings userPolicy(QStringLiteral("HKEY_CURRENT_USER\\SOFTWARE\\Policies\\Microsoft\\Windows\\LocationAndSensors"), QSettings::NativeFormat);
-    if (userPolicy.value(QStringLiteral("DisableLocation")).toInt() == 1) return true;
-    const QSettings machine(QStringLiteral("HKEY_LOCAL_MACHINE") + QLatin1String(kConsent), QSettings::NativeFormat);
-    return machine.value(QStringLiteral("Value")).toString() == QLatin1String("Deny") ||
-           machine.value(QStringLiteral("NonPackaged/Value")).toString() == QLatin1String("Deny");
+// Wave's own entry in Windows' list of desktop apps that asked for location: its path, with # for each \.
+QString appConsentKey() {
+    QString path = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+    path.replace(QLatin1Char('\\'), QLatin1Char('#'));
+    return QStringLiteral("Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\location\\NonPackaged\\") + path;
 }
+
+QVariant regValue(const QString &key, const QString &name) {
+    const QSettings k(key, QSettings::NativeFormat);
+    return k.value(name);
+}
+
+// What keeps location off, in words, for the WI-FI page and the log; empty when nothing does. Each one is a switch an
+// earlier set-up, a privacy tool or a device manager can leave: Windows' Settings then says "managed by your
+// organisation" or "disabled by your administrator".
+QStringList locationBlockers() {
+    QStringList why;
+    const QString hklm = QStringLiteral("HKEY_LOCAL_MACHINE\\");
+    auto dword = [](const QString &key, const QString &name) { const QVariant v = regValue(key, name); return v.isValid() ? v.toInt() : -1; };
+    const QString policies = hklm + QStringLiteral("SOFTWARE\\Policies\\Microsoft\\Windows\\LocationAndSensors");
+    if (dword(policies, QStringLiteral("DisableLocation")) == 1) why << QStringLiteral("a policy switches location off");
+    if (dword(policies, QStringLiteral("DisableWindowsLocationProvider")) == 1) why << QStringLiteral("a policy switches Windows' location provider off");
+    if (dword(policies, QStringLiteral("DisableSensors")) == 1) why << QStringLiteral("a policy switches the sensors off");
+    if (dword(hklm + QStringLiteral("SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy"), QStringLiteral("LetAppsAccessLocation")) == 2)
+        why << QStringLiteral("a policy denies apps location");
+    if (dword(QStringLiteral("HKEY_CURRENT_USER\\SOFTWARE\\Policies\\Microsoft\\Windows\\LocationAndSensors"), QStringLiteral("DisableLocation")) == 1)
+        why << QStringLiteral("a policy for this account switches location off");
+    if (dword(hklm + QStringLiteral("SOFTWARE\\Microsoft\\PolicyManager\\current\\device\\System"), QStringLiteral("AllowLocation")) == 0)
+        why << QStringLiteral("a device manager (work or school) forces location off");
+    if (dword(hklm + QStringLiteral("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Sensor\\Overrides\\{BFA794E4-F964-4FDB-90F6-51056BFE4B44}"),
+              QStringLiteral("SensorPermissionState")) == 0)
+        why << QStringLiteral("the location sensor is switched off (a privacy tweak)");
+    if (dword(hklm + QStringLiteral("SYSTEM\\CurrentControlSet\\Services\\lfsvc\\Service\\Configuration"), QStringLiteral("Status")) == 0)
+        why << QStringLiteral("the location service is turned off");
+    if (dword(hklm + QStringLiteral("SYSTEM\\CurrentControlSet\\Services\\lfsvc"), QStringLiteral("Start")) == 4)
+        why << QStringLiteral("the location service is disabled");
+    if (regValue(hklm + QLatin1String(kConsent + 1), QStringLiteral("Value")).toString() == QLatin1String("Deny"))
+        why << QStringLiteral("location services are off for this device");
+    if (regValue(hklm + QLatin1String(kConsent + 1), QStringLiteral("NonPackaged/Value")).toString() == QLatin1String("Deny"))
+        why << QStringLiteral("desktop apps are denied location for this device");
+    return why;
+}
+bool locationLocked() { return !locationBlockers().isEmpty(); }
 
 // The joined network, asked of the adapter itself ("" when none, or when Windows won't say).
 QString joinedNow(HANDLE handle, const GUID &adapter, int *signal) {
@@ -182,11 +214,22 @@ std::vector<Network> savedNetworks(HANDLE handle, const GUID &adapter) {
 // policy of the DJ account (@SID@), the machine's own switches and the location service. Exit 0 when done.
 const char *kFixLocation = R"PS(
 $ErrorActionPreference = 'SilentlyContinue'
-function S($p, $n, $v, $t) { if (-not (Test-Path $p)) { New-Item -Path $p -Force | Out-Null }; New-ItemProperty -Path $p -Name $n -Value $v -PropertyType $t -Force | Out-Null }
-$names = 'DisableLocation', 'DisableLocationScripting', 'DisableWindowsLocationProvider', 'LetAppsAccessLocation', 'LetAppsAccessLocation_ForceDenyTheseApps'
+$logDir = Join-Path $env:ProgramData 'DjayWave'
+if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Force $logDir | Out-Null }
+$log = Join-Path $logDir 'location-fix.log'
+Set-Content $log ("location fix " + (Get-Date -Format s) + " as " + [Environment]::UserName)
+function Log($t) { Add-Content $log $t }
+function S($p, $n, $v, $t) {
+    if (-not (Test-Path $p)) { New-Item -Path $p -Force | Out-Null }
+    try { New-ItemProperty -Path $p -Name $n -Value $v -PropertyType $t -Force -ErrorAction Stop | Out-Null; Log "set $p $n = $v" }
+    catch { Log "could not set $p $n : $($_.Exception.Message)" }
+}
+$names = 'DisableLocation', 'DisableLocationScripting', 'DisableWindowsLocationProvider', 'DisableSensors', 'LetAppsAccessLocation', 'LetAppsAccessLocation_ForceDenyTheseApps'
 foreach ($root in 'HKLM:', 'Registry::HKEY_USERS\@SID@') {
     foreach ($k in 'SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors', 'SOFTWARE\Policies\Microsoft\Windows\AppPrivacy') {
-        foreach ($n in $names) { Remove-ItemProperty -Path "$root\$k" -Name $n }
+        foreach ($n in $names) {
+            if ($null -ne (Get-ItemProperty -Path "$root\$k" -Name $n)) { Remove-ItemProperty -Path "$root\$k" -Name $n; Log "removed $root\$k $n" }
+        }
     }
 }
 # the local Group Policy file: without this, Windows writes the policy back at its next refresh
@@ -225,9 +268,13 @@ foreach ($root in 'HKLM:', 'Registry::HKEY_USERS\@SID@') {
     S "$root\$c" 'Value' 'Allow' 'String'
     S "$root\$c\NonPackaged" 'Value' 'Allow' 'String'
 }
+S "Registry::HKEY_USERS\@SID@\$c\NonPackaged\@APP@" 'Value' 'Allow' 'String'
+# the location sensor itself (what privacy tools switch off), and the location service
+S 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Sensor\Overrides\{BFA794E4-F964-4FDB-90F6-51056BFE4B44}' 'SensorPermissionState' 1 'DWord'
 S 'HKLM:\SYSTEM\CurrentControlSet\Services\lfsvc\Service\Configuration' 'Status' 1 'DWord'
-if ((Get-Service lfsvc).StartType -eq 'Disabled') { Set-Service lfsvc -StartupType Manual }
+if ((Get-Service lfsvc).StartType -eq 'Disabled') { Set-Service lfsvc -StartupType Manual; Log 'location service: manual' }
 Start-Service lfsvc
+Log ("location service: " + (Get-Service lfsvc).Status)
 exit 0
 )PS";
 
@@ -258,6 +305,10 @@ public:
         user.setValue(QStringLiteral("Value"), QStringLiteral("Allow"));
         user.setValue(QStringLiteral("NonPackaged/Value"), QStringLiteral("Allow"));
         user.sync();
+        // Wave's own entry: Windows 11 asks each desktop app once, and a "No" there outlasts the switches above.
+        const std::wstring app = appConsentKey().toStdWString();
+        static const wchar_t allow[] = L"Allow";
+        RegSetKeyValueW(HKEY_CURRENT_USER, app.c_str(), L"Value", REG_SZ, allow, sizeof allow);
         qCInfo(lcWifi) << "Location allowed for this account:" << (user.status() == QSettings::NoError);
         if (user.status() != QSettings::NoError) return QStringLiteral("Windows didn't let Wave change the location setting.");
         if (locationLocked()) {
@@ -267,9 +318,8 @@ public:
             machine.setValue(QStringLiteral("NonPackaged/Value"), QStringLiteral("Allow"));
             machine.sync();
         }
-        if (locationLocked())
-            return QStringLiteral("Location is off for the whole computer. Run the box script again as an administrator, or turn it on in "
-                                  "Windows' settings (LOCATION SETTINGS).");
+        if (const QStringList why = locationBlockers(); !why.isEmpty())
+            return QStringLiteral("Still off: %1.").arg(why.join(QStringLiteral("; ")));
         return {};
     }
 
@@ -277,6 +327,9 @@ public:
         const QString sid = accountSid();
         QString script = QString::fromLatin1(kFixLocation);
         script.replace(QStringLiteral("@SID@"), sid.isEmpty() ? QStringLiteral(".DEFAULT") : sid);
+        QString app = appConsentKey();
+        script.replace(QStringLiteral("@APP@"), app.replace(QLatin1Char('\''), QStringLiteral("''")));
+        qCInfo(lcWifi) << "Fixing location; blocked by:" << locationBlockers();
         // -EncodedCommand: the script as UTF-16, in Base64, so no quoting can break it.
         const QByteArray utf16(reinterpret_cast<const char *>(script.utf16()), script.size() * 2);
         const std::wstring args = (QStringLiteral("-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand ") +
@@ -305,12 +358,11 @@ public:
             GetExitCodeProcess(run.hProcess, &code);
             CloseHandle(run.hProcess);
         }
-        qCInfo(lcWifi) << "Fixing location: done, exit" << code << "; still locked:" << locationLocked();
-        const QString why = allowLocation();
-        if (!why.isEmpty() && locationLocked())
-            return QStringLiteral("Location is still off: this computer may be managed by a work or school (Settings › Accounts › "
-                                  "Access work or school), which switches it off again.");
-        return why;
+        // what the administrator's PowerShell did, into Wave's log
+        QFile log(QDir(QString::fromLocal8Bit(qgetenv("ProgramData"))).filePath(QStringLiteral("DjayWave/location-fix.log")));
+        if (log.open(QIODevice::ReadOnly)) qCInfo(lcWifi).noquote() << "Fixing location, the administrator's side:\n" << log.readAll();
+        qCInfo(lcWifi) << "Fixing location: done, exit" << code << "; still blocked by:" << locationBlockers();
+        return allowLocation();
     }
 
     Status status(bool scan) override {
@@ -332,7 +384,8 @@ public:
             // Windows 11 24H2 on: the networks around (and often the joined SSID too) are location. Keep the saved
             // profiles Windows still names, and remember from WlanEnumInterfaces whether the adapter is connected.
             s.needsLocation = true;
-            s.locationLocked = locationLocked();
+            s.locationBlocked = locationBlockers().join(QStringLiteral("; "));
+            s.locationLocked = !s.locationBlocked.isEmpty();
             s.online = (w.state == wlan_interface_state_connected);
             s.why = QStringLiteral("Windows shows the networks around only when Wave may use location.");
             s.networks = savedNetworks(w.handle, w.adapter);

@@ -36,6 +36,7 @@ struct Status {
     // ``networks`` then holds just the saved ones Windows still names.
     bool needsLocation = false;
     bool locationLocked = false;     // switched off for the whole computer (or by a policy): only an administrator can
+    QString locationBlocked;         // what keeps it off, in words ("a policy switches location off; ...")
 };
 
 int bars(int signal);                               // 0-4, as the icon shows them

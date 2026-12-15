@@ -221,6 +221,7 @@ function Pending-Restart {
 }
 # Windows 11 (24H2 on) lists the Wi-Fi networks around only to apps allowed to use location: Wave's WI-FI needs it.
 $LocationConsent = 'SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location'
+$LocationSensor = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Sensor\Overrides\{BFA794E4-F964-4FDB-90F6-51056BFE4B44}'
 function Location-Blocked {
     $why = @()
     if ((Get-Value "HKLM:\$LocationConsent" 'Value') -eq 'Deny') { $why += 'location is off for the computer' }
@@ -232,6 +233,7 @@ function Location-Blocked {
     if ((Get-Value 'HKLM:\SOFTWARE\Microsoft\PolicyManager\default\System\AllowLocation' 'value') -eq 0) { $why += 'a device policy forces location off' }
     if ((Get-Value 'HKLM:\SOFTWARE\Microsoft\PolicyManager\default\Privacy\LetAppsAccessLocation' 'value') -eq 2) { $why += 'a device policy denies apps location' }
     if ((Get-Value 'HKLM:\SYSTEM\CurrentControlSet\Services\lfsvc\Service\Configuration' 'Status') -eq 0) { $why += 'the location service is turned off' }
+    if ((Get-Value $LocationSensor 'SensorPermissionState') -eq 0) { $why += 'the location sensor is switched off (a privacy tweak)' }
     if ((Get-Value 'HKCU:\SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors' 'DisableLocation') -eq 1) { $why += 'a policy for this account switches location off' }
     $lfsvc = Get-Service -Name lfsvc -ErrorAction SilentlyContinue
     if ($lfsvc -and $lfsvc.StartType -eq 'Disabled') { $why += 'the location service is switched off' }
@@ -760,6 +762,7 @@ function Set-Comfort($f) {
             if ((Get-Value 'HKLM:\SOFTWARE\Microsoft\PolicyManager\default\Privacy\LetAppsAccessLocation' 'value') -eq 2) {
                 Set-Value 'HKLM:\SOFTWARE\Microsoft\PolicyManager\default\Privacy\LetAppsAccessLocation' 'value' 0 'DWord'
             }
+            try { Set-Value $LocationSensor 'SensorPermissionState' 1 'DWord' } catch { Note "Windows kept the location sensor's switch as it was." }
             try { Set-Value 'HKLM:\SYSTEM\CurrentControlSet\Services\lfsvc\Service\Configuration' 'Status' 1 'DWord' } catch { Note "Windows kept the location service's own switch as it was." }
             $lfsvc = Get-Service -Name lfsvc -ErrorAction SilentlyContinue
             if ($lfsvc -and $lfsvc.StartType -eq 'Disabled') { Set-Service -Name lfsvc -StartupType Manual }

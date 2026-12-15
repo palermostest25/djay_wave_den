@@ -60,13 +60,14 @@ WifiPage::WifiPage(std::shared_ptr<wifi::Backend> backend, QWidget *parent) : QW
     locationText_ = new QLabel;
     locationText_->setWordWrap(true);
     bar->addWidget(locationText_, 1);
-    allowLocation_ = button(QStringLiteral("ALLOW LOCATION"));
+    allowLocation_ = button(QStringLiteral("FIX LOCATION"));
     allowLocation_->setObjectName("primary");
     connect(allowLocation_, &QPushButton::clicked, this, &WifiPage::allowLocation);
     bar->addWidget(allowLocation_);
-    QPushButton *settings = button(QStringLiteral("LOCATION SETTINGS"));
-    connect(settings, &QPushButton::clicked, this, [this] { emit windowsSettingsRequested(QStringLiteral("ms-settings:privacy-location")); });
-    bar->addWidget(settings);
+    // Windows' own list needs no location: always a way to join a network.
+    QPushButton *windows = button(QStringLiteral("WINDOWS WI-FI"));
+    connect(windows, &QPushButton::clicked, this, [this] { emit windowsWifiRequested(); });
+    bar->addWidget(windows);
     locationBar_->hide();
     body->addWidget(locationBar_);
 
@@ -195,13 +196,11 @@ void WifiPage::display(const Status &s) {
     else summary_->setText(QStringLiteral("Not connected"));
     mark(summary_, "tone", on ? QStringLiteral("ok") : QStringLiteral("warn"));
     locationBar_->setVisible(s.needsLocation);
-    allowLocation_->setText(s.locationLocked ? QStringLiteral("FIX LOCATION") : QStringLiteral("ALLOW LOCATION"));
-    locationText_->setText(s.locationLocked
-        ? QStringLiteral("Windows lists the Wi-Fi networks around only to apps allowed to use location, and something has switched "
-                         "location off for this whole computer (Windows calls it \"disabled by an administrator\"). FIX LOCATION "
-                         "clears it: Windows asks for an administrator's password once. Saved networks still join from here.")
-        : QStringLiteral("Windows lists the Wi-Fi networks around only to apps allowed to use location. ALLOW LOCATION turns it on "
-                         "for Wave (nothing is tracked: Windows only asks so). Saved networks still join from here."));
+    locationText_->setText(
+        QStringLiteral("Windows lists the networks around only to apps allowed to use location (nothing is tracked). ") +
+        (s.locationLocked ? QStringLiteral("It is off because %1: FIX LOCATION clears that (Windows asks for an administrator's password). ").arg(s.locationBlocked)
+                          : QStringLiteral("FIX LOCATION turns it on for Wave. ")) +
+        QStringLiteral("WINDOWS WI-FI opens Windows' own list, which always works."));
 
     const int scroll = list_->verticalScrollBar() ? list_->verticalScrollBar()->value() : 0;
     list_->clear();

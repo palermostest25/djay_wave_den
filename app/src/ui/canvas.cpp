@@ -732,16 +732,6 @@ void Canvas::drawPanel(QPainter &p, int idx, const QRectF &r) {
                 x += w + gap;
             }
         }
-        // The tempo fader's range, as a CDJ shows it beside the tempo: ±8, ±16, WIDE.
-        if (flags.player.range > 0) {
-            const double range = flags.player.range;
-            const QString r = range >= .99 ? QStringLiteral("WIDE") : QStringLiteral("\u00B1%1").arg(range * 100, 0, 'g', 3);
-            const double w = width(r);
-            if (x + w <= right) {
-                text(p, QRectF(x, details, w + 2, info), r, info * .62, QColor("#7d858e"));
-                x += w + gap;
-            }
-        }
         if (const auto bars = countdown(position, deck.cues, original)) {
             // Only where it fits beside the key and tempo: a narrow panel drops it rather than overlap.
             const QString label = *bars + QStringLiteral(" Bars");

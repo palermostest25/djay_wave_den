@@ -106,10 +106,14 @@ no longer hidden at automatic sign-in, so you may see it briefly at startup. Swi
   the loop.
   Each deck's panel shows djay's **SYNC**, **MASTER** and **KEY SYNC** (lit while djay says the deck's key matches). A
   new streaming track says **Loading** until djay has fetched and analysed it.
-- **Player settings, as on a CDJ-3000**: tap a deck's title in the panel at the bottom for **QUANTIZE** (off, 1/8, 1/4,
-  1/2, 1 beat), **MASTER TEMPO** (djay's key lock), **TEMPO RANGE** (±4 to ±75%, one for every deck in djay),
-  **BEAT JUMP** length, **SLIP** and **JOG MODE** (vinyl or CDJ). They are djay's own settings, so the controller and
-  djay show the same. The deck lights **Q**, **MT** and **SLIP** while they are on, with its ±range beside the tempo.
+- **Player settings, as on a CDJ-3000**: tap a deck's title in the panel at the bottom. **QUANTIZE**, **MASTER TEMPO**
+  (djay's key lock), **SLIP** and **VINYL** (the jog wheel's mode) tiles, the quantize beat, the **BEAT JUMP** length and
+  the **TEMPO RANGE** (±4 to ±75%, one for every deck in djay). **ALL** sets every deck; a deck's own tab then changes
+  just that deck. They are djay's own settings, so the controller and djay show the same. The deck lights **Q**, **MT**
+  and **SLIP** while they are on.
+- **Wi-Fi**: the Wi-Fi icon at the top, or Settings › System. Windows 11 lists the networks around only to apps allowed
+  location: **FIX LOCATION** turns it on (and says what kept it off), **WINDOWS WI-FI** opens Windows' own list, which
+  needs no location. Settings can make the icon open Windows' list instead.
 - **Browser**: djay's library (tracks, playlists, artists, keys, history), your Rekordbox collection, and USB sticks
   with a Rekordbox export (plug them in at any time), with search. **LOAD 1-4** puts a track on that deck and closes
   the browser. A playing deck is never loaded onto.

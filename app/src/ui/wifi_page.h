@@ -44,7 +44,7 @@ public:
 
 signals:
     void closeRequested();
-    void windowsSettingsRequested(const QString &uri);   // a page of Windows' Settings, in front of Wave
+    void windowsWifiRequested();                          // Windows' own list of networks, in front of Wave
     void adminPrompt(bool showing);                       // Windows is asking for an administrator: Wave not on top
     void statusChanged(const wave::wifi::Status &status);
 

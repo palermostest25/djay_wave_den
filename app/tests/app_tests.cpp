@@ -11,6 +11,7 @@
 #include "ui/browser.h"
 #include "ui/canvas.h"
 #include "ui/mainwindow.h"
+#include "ui/player_panel.h"
 #include "ui/widgets.h"
 #include "ui/wifi_page.h"
 
@@ -130,6 +131,35 @@ private slots:
         QCOMPARE(page.status().connected, QString("Booth"));
     }
 
+    void playerPanelAllAndEachDeck() {
+        // ALL lights a setting only when every deck has it (half when some do); a deck's tab shows that deck alone.
+        QTemporaryDir dir;
+        Session session(dir.filePath("settings.json"), true);
+        auto deck = [](int n, int q, int mt, double jump) {
+            return QJsonObject{{"n", n}, {"loaded", false}, {"q", q}, {"qb", .5}, {"mt", mt}, {"slip", 0}, {"jump", jump}, {"vinyl", 1},
+                               {"range", .08}, {"ranges", QJsonArray{.04, .06, .08, .1, .16, .25, .5, .75}}};
+        };
+        session.bridgeState(QJsonArray{deck(1, 1, 1, 4), deck(2, 1, 0, 4)});
+        PlayerPanel panel(&session, -1);
+        panel.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&panel));
+        auto lit = [&](const QString &text) {
+            for (auto *b : panel.findChildren<QPushButton *>()) if (b->text() == text) return b->property("lit").toString();
+            return QStringLiteral("missing");
+        };
+        QCOMPARE(lit("ALL"), QString("on"));
+        QCOMPARE(lit("QUANTIZE"), QString("on"));
+        QCOMPARE(lit("MASTER\nTEMPO"), QString("some"));
+        QCOMPARE(lit("SLIP"), QString("off"));
+        QCOMPARE(lit("4"), QString("on"));
+        QCOMPARE(lit(QString::fromUtf8("±8")), QString("on"));
+        QCOMPARE(lit("DECK 3"), QString("missing"));   // djay didn't report it
+        if (const QByteArray shot = qgetenv("WAVE_TEST_SHOT_PLAYER"); !shot.isEmpty()) panel.grab().save(QString::fromLocal8Bit(shot));
+        panel.showDeck(1);
+        QCOMPARE(lit("DECK 2"), QString("on"));
+        QCOMPARE(lit("MASTER\nTEMPO"), QString("off"));
+    }
+
     void wifiPageAsksForLocation() {
         // Windows 11 lists the networks around only to apps allowed location: the saved ones stay, with the way to allow it.
         auto backend = std::make_shared<wifi::DemoBackend>();
@@ -145,10 +175,9 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(bar->isVisible(), 5000);
         QCOMPARE(page.list()->count(), 1);   // only the saved one, Booth
         QCOMPARE(page.status().connected, QString("Booth"));
-        QSignalSpy settings(&page, &WifiPage::windowsSettingsRequested);
-        for (auto *b : page.findChildren<QPushButton *>()) if (b->text() == "LOCATION SETTINGS") b->click();
-        QCOMPARE(settings.count(), 1);
-        QCOMPARE(settings.at(0).at(0).toString(), QString("ms-settings:privacy-location"));
+        QSignalSpy windows(&page, &WifiPage::windowsWifiRequested);
+        for (auto *b : page.findChildren<QPushButton *>()) if (b->text() == "WINDOWS WI-FI") b->click();
+        QCOMPARE(windows.count(), 1);
         if (const QByteArray shot = qgetenv("WAVE_TEST_SHOT_WIFI_LOCATION"); !shot.isEmpty()) page.grab().save(QString::fromLocal8Bit(shot));
         page.allowLocation();
         QTRY_COMPARE_WITH_TIMEOUT(page.list()->count(), 3, 5000);
