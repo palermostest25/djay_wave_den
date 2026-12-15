@@ -48,7 +48,7 @@ were done there.
 
 ## State of the app
 
-**Read START_HERE.md for the task.** Releases are published without asking the owner. v1.6.1: the WI-FI list
+**Read START_HERE.md for the task.** Releases are published without asking the owner. v1.6.2: location "disabled by an administrator" on the owner's laptop: the box script and Wave now also see and clear the device-policy copies (PolicyManager AllowLocation / LetAppsAccessLocation, the per-account policy, the location service's own switch). v1.6.1: the WI-FI list
 needs location on Windows 11 (ERROR_ACCESS_DENIED otherwise): the page says so, keeps the saved networks, and ALLOW
 LOCATION turns it on; the box script allows it machine-wide. Brightness goes through WMI over COM on one thread (was a
 PowerShell per change: choppy). DESKTOP / STORE UPDATES step Wave aside with a BACK TO WAVE button on top. v1.6.0: `Make-DjayWaveBox.ps1`

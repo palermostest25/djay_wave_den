@@ -227,6 +227,12 @@ function Location-Blocked {
     if ((Get-Value "HKLM:\$LocationConsent\NonPackaged" 'Value') -eq 'Deny') { $why += 'desktop apps are denied location' }
     if ((Get-Value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors' 'DisableLocation') -eq 1) { $why += 'a policy switches location off' }
     if ((Get-Value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' 'LetAppsAccessLocation') -eq 2) { $why += 'a policy denies apps location' }
+    # what a device manager (Intune, a work or school account) or an earlier tweak leaves behind: Windows' own settings page
+    # then says "disabled by your administrator"
+    if ((Get-Value 'HKLM:\SOFTWARE\Microsoft\PolicyManager\default\System\AllowLocation' 'value') -eq 0) { $why += 'a device policy forces location off' }
+    if ((Get-Value 'HKLM:\SOFTWARE\Microsoft\PolicyManager\default\Privacy\LetAppsAccessLocation' 'value') -eq 2) { $why += 'a device policy denies apps location' }
+    if ((Get-Value 'HKLM:\SYSTEM\CurrentControlSet\Services\lfsvc\Service\Configuration' 'Status') -eq 0) { $why += 'the location service is turned off' }
+    if ((Get-Value 'HKCU:\SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors' 'DisableLocation') -eq 1) { $why += 'a policy for this account switches location off' }
     $lfsvc = Get-Service -Name lfsvc -ErrorAction SilentlyContinue
     if ($lfsvc -and $lfsvc.StartType -eq 'Disabled') { $why += 'the location service is switched off' }
     return $why -join ', '
@@ -713,10 +719,23 @@ function Set-Comfort($f) {
             Set-Value "HKLM:\$LocationConsent\NonPackaged" 'Value' 'Allow' 'String'
             Remove-Value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors' 'DisableLocation'
             Remove-Value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' 'LetAppsAccessLocation'
+            foreach ($name in 'DisableLocationScripting', 'DisableWindowsLocationProvider') {
+                Remove-Value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors' $name
+            }
+            # a device manager's copy of the same settings: back to "the user decides"
+            if ((Get-Value 'HKLM:\SOFTWARE\Microsoft\PolicyManager\default\System\AllowLocation' 'value') -eq 0) {
+                Set-Value 'HKLM:\SOFTWARE\Microsoft\PolicyManager\default\System\AllowLocation' 'value' 1 'DWord'
+            }
+            if ((Get-Value 'HKLM:\SOFTWARE\Microsoft\PolicyManager\default\Privacy\LetAppsAccessLocation' 'value') -eq 2) {
+                Set-Value 'HKLM:\SOFTWARE\Microsoft\PolicyManager\default\Privacy\LetAppsAccessLocation' 'value' 0 'DWord'
+            }
+            try { Set-Value 'HKLM:\SYSTEM\CurrentControlSet\Services\lfsvc\Service\Configuration' 'Status' 1 'DWord' } catch { Note "Windows kept the location service's own switch as it was." }
             $lfsvc = Get-Service -Name lfsvc -ErrorAction SilentlyContinue
             if ($lfsvc -and $lfsvc.StartType -eq 'Disabled') { Set-Service -Name lfsvc -StartupType Manual }
             With-UserHive $f.Sid $f.Profile {
                 param($hive)
+                Remove-Value "$hive\SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors" 'DisableLocation'
+                Remove-Value "$hive\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy" 'LetAppsAccessLocation'
                 Set-Value "$hive\$LocationConsent" 'Value' 'Allow' 'String'
                 Set-Value "$hive\$LocationConsent\NonPackaged" 'Value' 'Allow' 'String'
             }

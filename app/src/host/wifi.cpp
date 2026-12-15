@@ -133,6 +133,10 @@ bool locationLocked() {
     if (policy.value(QStringLiteral("DisableLocation")).toInt() == 1) return true;
     const QSettings privacy(QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy"), QSettings::NativeFormat);
     if (privacy.value(QStringLiteral("LetAppsAccessLocation")).toInt() == 2) return true;
+    const QSettings manager(QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\PolicyManager\\default\\System\\AllowLocation"), QSettings::NativeFormat);
+    if (manager.contains(QStringLiteral("value")) && manager.value(QStringLiteral("value")).toInt() == 0) return true;
+    const QSettings userPolicy(QStringLiteral("HKEY_CURRENT_USER\\SOFTWARE\\Policies\\Microsoft\\Windows\\LocationAndSensors"), QSettings::NativeFormat);
+    if (userPolicy.value(QStringLiteral("DisableLocation")).toInt() == 1) return true;
     const QSettings machine(QStringLiteral("HKEY_LOCAL_MACHINE") + QLatin1String(kConsent), QSettings::NativeFormat);
     return machine.value(QStringLiteral("Value")).toString() == QLatin1String("Deny") ||
            machine.value(QStringLiteral("NonPackaged/Value")).toString() == QLatin1String("Deny");
