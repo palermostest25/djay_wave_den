@@ -50,7 +50,8 @@ FILE *open(const wchar_t *name) {
 bool interesting(const char *name) {
     static const char *words[] = {"Deck", "Turntable", "Player", "Playback", "Track", "Song", "Library", "Load", "MediaItem",
                                   "Mixer", "Wave", "Cue", "Loop", "Sync", "Tempo", "Beat", "Engine", "Audio", "OSC", "Midi",
-                                  "MIDI", "Browser", "Queue", "Automix", "Analy", "Grid", "Session", "Controller", "Command", "Action"};
+                                  "MIDI", "Browser", "Queue", "Automix", "Analy", "Grid", "Session", "Controller", "Command", "Action",
+                                  "Quantiz", "Setting", "Pref", "Slip", "Master", "Jog", "Scratch", "Pitch", "Key", "Time", "Mode", "Option"};
     for (const char *w : words)
         if (std::strstr(name, w)) return true;
     return false;

@@ -3,6 +3,11 @@ name: Probe djay bridge (Windows)
 # A test bridge inside djay on GitHub's Windows machine: can it be loaded, and what do djay's Objective-C classes offer?
 on:
   workflow_dispatch:
+    inputs:
+      classes:
+        description: 'Only list djay''s Objective-C classes and methods (methods.txt, classes.txt) instead of driving the real bridge'
+        type: boolean
+        default: false
   push:
     paths: ['probe/bridge/**', 'native/djay_bridge/**', 'probe/bridge.ps1', '.github/workflows/probe-bridge.yml']
 
@@ -33,8 +38,13 @@ jobs:
           cl /nologo /O2 /MT /EHsc /W3 native\djay_bridge\grab_test.cpp /Fe:native\djay_bridge\grab_test.exe /link user32.lib gdi32.lib || exit /b 1
           cl /nologo /O2 /MT /EHsc /W3 native\djay_bridge\test_client.cpp /Fe:native\djay_bridge\test_client.exe || exit /b 1
       - name: djay, then the bridge inside it
+        if: ${{ !inputs.classes }}
         shell: powershell
         run: .\probe\bridge.ps1 -Dll "$PWD\native\djay_bridge\djay_bridge.dll" -Client "$PWD\native\djay_bridge\test_client.exe"
+      - name: djay, then the class lister inside it
+        if: ${{ inputs.classes }}
+        shell: powershell
+        run: .\probe\bridge.ps1 -Dll "$PWD\probe\bridge\djay_probe.dll"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
