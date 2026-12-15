@@ -1,7 +1,7 @@
 # djay Wave, in C++ with Qt 6: Rekordbox Wave's deck screen and browser, fed by djay Pro's OSC and library.
 # See app/README.md.
 cmake_minimum_required(VERSION 3.21)
-project(DjayWave VERSION 1.5.8 LANGUAGES CXX)
+project(DjayWave VERSION 1.6.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -34,6 +34,7 @@ add_library(wavecore STATIC
   src/core/timeline.cpp
   src/core/settings.cpp
   src/core/keys.cpp
+  src/core/wifi.cpp
 )
 target_include_directories(wavecore PUBLIC src)
 target_link_libraries(wavecore PUBLIC Qt6::Core Qt6::Gui)
@@ -80,7 +81,7 @@ if(WAVE_PACKAGED)
   target_compile_definitions(waveapp PUBLIC WAVE_PACKAGED)
 endif()
 if(WIN32)
-  target_link_libraries(waveapp PUBLIC user32 advapi32 shell32 ole32 oleaut32 uuid winmm dwmapi powrprof dxva2)
+  target_link_libraries(waveapp PUBLIC user32 advapi32 shell32 ole32 oleaut32 uuid winmm dwmapi powrprof dxva2 wlanapi)
 elseif(APPLE)
   target_link_libraries(waveapp PUBLIC "-framework ApplicationServices" "-framework CoreMIDI" "-framework CoreFoundation"
                                        "-framework IOKit")

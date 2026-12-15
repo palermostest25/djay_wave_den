@@ -8,11 +8,13 @@
 #include "host/brightness.h"
 #include "host/djay.h"
 #include "host/power.h"
+#include "host/wifi.h"
 #include "ui/browser.h"
 #include "ui/canvas.h"
 #include "ui/settings_page.h"
 #include "ui/setup_guide.h"
 #include "ui/widgets.h"
+#include "ui/wifi_page.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -40,6 +42,7 @@
 #include <QSlider>
 #include <QStackedWidget>
 #include <QSysInfo>
+#include <QtConcurrent>
 #include <QTime>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -223,6 +226,14 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
     clock_ = new QLabel(QTime::currentTime().toString("HH:mm"));
     clock_->setObjectName("clock");
     top->addWidget(clock_);
+    // Wi-Fi: a box has no taskbar, so its signal and its networks are here. Shown once Windows says there is Wi-Fi.
+    wifiButton_ = toolbarButton(QString(), [this] { toggleWifi(); });
+    wifiButton_->setIcon(wifiIcon(0, true));
+    wifiButton_->setIconSize(QSize(28, 28));
+    wifiButton_->setAccessibleName(QStringLiteral("Wi-Fi"));
+    wifiButton_->setToolTip(QStringLiteral("Wi-Fi: the networks around, and joining one"));
+    wifiButton_->hide();
+    top->addWidget(wifiButton_);
     brightnessButton_ = toolbarButton(QString(), [this] { openBrightness(); });
     brightnessButton_->setIcon(sunIcon());
     brightnessButton_->setIconSize(QSize(28, 28));
@@ -245,6 +256,8 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
     }
     keyboardButton_->setMinimumWidth(keyboardButton_->sizeHint().height());
     brightnessButton_->setMinimumWidth(brightnessButton_->sizeHint().height() + 12);
+    wifiButton_->setMinimumWidth(brightnessButton_->sizeHint().height() + 12);
+    wifiButton_->setSizePolicy(QSizePolicy::Fixed, wifiButton_->sizePolicy().verticalPolicy());
     brightnessButton_->setSizePolicy(QSizePolicy::Fixed, brightnessButton_->sizePolicy().verticalPolicy());
     for (QWidget *w : std::initializer_list<QWidget *>{count_, browseButton_, djayButton_, keyboardButton_, installButton_, updateButton_, clock_, settingsButton_})
         w->setSizePolicy(QSizePolicy::Fixed, w->sizePolicy().verticalPolicy());
@@ -297,6 +310,14 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
     pages_->addWidget(browser_);
     settings_ = new SettingsPage(this);
     pages_->addWidget(settings_);
+    wifi_ = session_->demo() ? std::make_shared<wifi::DemoBackend>() : host::wifi::system();
+    if (wifi_) {
+        wifiPage_ = new WifiPage(wifi_);
+        connect(wifiPage_, &WifiPage::closeRequested, this, &MainWindow::toggleWifi);
+        connect(wifiPage_, &WifiPage::statusChanged, this, &MainWindow::showWifi);
+        pages_->addWidget(wifiPage_);
+        QTimer::singleShot(1500, this, &MainWindow::pollWifi);
+    }
     layout->addWidget(pages_, 1);
     dimmer_ = new Dimmer(root_, [this] { const double d = session_->settings.number("dim"); return d > 0 ? d : 1.0; });
 
@@ -462,6 +483,7 @@ void MainWindow::updateStatus() {
 
 void MainWindow::readouts() {
     clock_->setText(QTime::currentTime().toString("HH:mm"));
+    if (++wifiTick_ % 10 == 0) pollWifi();
     updateStatus();
     const Settings &s = session_->settings;
     const auto b = s.flag("battery") ? battery() : std::nullopt;
@@ -637,6 +659,7 @@ void MainWindow::openChip() {
 
 void MainWindow::syncNav() {
     mark(browseButton_, "selected", pages_->currentWidget() == browser_);
+    if (wifiButton_) mark(wifiButton_, "selected", wifiPage_ && pages_->currentWidget() == wifiPage_);
     mark(djayButton_, "selected", djayShown_);
     mark(settingsButton_, "selected", pages_->currentWidget() == settings_);
 #ifdef Q_OS_WIN
@@ -652,7 +675,39 @@ void MainWindow::toggleSettings() {
     else { canvas_->setFocus(); canvas_->update(); paceFrames(); }
 }
 
+void MainWindow::toggleWifi() {
+    if (!wifiPage_) return;
+    const bool opening = pages_->currentWidget() != wifiPage_;
+    qCInfo(lcWindow) << (opening ? "Opening" : "Closing") << "WI-FI";
+    pages_->setCurrentWidget(opening ? static_cast<QWidget *>(wifiPage_) : canvas_);
+    syncNav();
+    if (!opening) { canvas_->setFocus(); canvas_->update(); paceFrames(); }
+}
+
+void MainWindow::pollWifi() {
+    // Off the GUI thread: Windows' Wi-Fi service can be slow to answer. Not while the page asks for itself.
+    if (!wifi_ || wifiPolling_ || (wifiPage_ && wifiPage_->isVisible())) return;
+    wifiPolling_ = true;
+    auto *watcher = new QFutureWatcher<wifi::Status>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher] {
+        wifiPolling_ = false;
+        showWifi(watcher->result());
+        watcher->deleteLater();
+    });
+    watcher->setFuture(QtConcurrent::run([backend = wifi_] { return backend->status(false); }));
+}
+
+void MainWindow::showWifi(const wifi::Status &s) {
+    if (!wifiButton_) return;
+    wifiButton_->setVisible(s.available);
+    const bool on = !s.connected.isEmpty();
+    wifiButton_->setIcon(wifiIcon(on ? std::max(1, wifi::bars(s.signal)) : 0, !on));
+    wifiButton_->setToolTip(on ? QStringLiteral("Wi-Fi: %1").arg(s.connected) : QStringLiteral("Wi-Fi: not connected"));
+    wifiButton_->setAccessibleName(on ? QStringLiteral("Wi-Fi, connected to %1").arg(s.connected) : QStringLiteral("Wi-Fi, not connected"));
+}
+
 void MainWindow::showPage(const QString &name) {
+    if (name == QLatin1String("wifi")) { if (wifiPage_ && pages_->currentWidget() != wifiPage_) toggleWifi(); return; }
     if (name == QLatin1String("browser")) { if (pages_->currentWidget() != browser_) toggleBrowser(); return; }
     if (name == QLatin1String("guide")) { openGuide(); return; }
     if (pages_->currentWidget() != settings_) toggleSettings();
@@ -682,6 +737,9 @@ void MainWindow::escape() {
         else if (!browser_->goBack()) toggleBrowser();
     } else if (pages_->currentWidget() == settings_) {
         toggleSettings();
+    } else if (wifiPage_ && pages_->currentWidget() == wifiPage_) {
+        if (wifiPage_->keyboardShown()) wifiPage_->hideKeyboard();
+        else toggleWifi();
     } else if (isFullScreen()) {
         toggleFullscreen();
     }

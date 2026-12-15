@@ -11,6 +11,7 @@
 #include "core/settings.h"
 #include "core/tsaf.h"
 #include "core/waveform.h"
+#include "core/wifi.h"
 
 #include <QFile>
 #include <QJsonArray>
@@ -19,6 +20,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QtEndian>
+#include <QXmlStreamReader>
 
 #include <cmath>
 #include <set>
@@ -77,6 +79,90 @@ QByteArray wav(const std::vector<float> &samples, int rate) {
 class CoreTests : public QObject {
     Q_OBJECT
 private slots:
+    void wifiSecurityFromWindows() {
+        using wifi::Security;
+        QCOMPARE(wifi::fromWindows(1, 0, false), Security::Open);
+        QCOMPARE(wifi::fromWindows(1, 0x101, true), Security::Wep);      // open with WEP is a WEP network
+        QCOMPARE(wifi::fromWindows(4, 2, true), Security::WpaPersonal);
+        QCOMPARE(wifi::fromWindows(7, 4, true), Security::Wpa2Personal);
+        QCOMPARE(wifi::fromWindows(9, 4, true), Security::Wpa3Personal);
+        QCOMPARE(wifi::fromWindows(6, 4, true), Security::Enterprise);   // RSNA: 802.1X, a user name
+        QCOMPARE(wifi::fromWindows(10, 4, true), Security::Other);       // OWE
+        QVERIFY(!wifi::aesFromWindows(2));
+        QVERIFY(wifi::aesFromWindows(4));
+    }
+
+    void wifiPasswordsAreCheckedBeforeWindowsSeesThem() {
+        using wifi::Security;
+        QVERIFY(wifi::passwordProblem(Security::Wpa2Personal, "short").contains("at least 8"));
+        QVERIFY(wifi::passwordProblem(Security::Wpa2Personal, "eight888").isEmpty());
+        QVERIFY(wifi::passwordProblem(Security::Wpa2Personal, QString(63, 'x')).isEmpty());
+        QVERIFY(!wifi::passwordProblem(Security::Wpa2Personal, QString(64, 'x')).isEmpty());   // 64 must be hex
+        QVERIFY(wifi::passwordProblem(Security::Wpa3Personal, QString(64, 'a')).isEmpty());
+        QVERIFY(wifi::passwordProblem(Security::Wep, "abcde").isEmpty());
+        QVERIFY(wifi::passwordProblem(Security::Wep, "0123456789").isEmpty());
+        QVERIFY(!wifi::passwordProblem(Security::Wep, "abcdef").isEmpty());
+        QVERIFY(wifi::passwordProblem(Security::Open, "").isEmpty());
+        QVERIFY(!wifi::passwordProblem(Security::Enterprise, "whatever").isEmpty());
+        wifi::Network n{"Booth", 80, Security::Wpa2Personal};
+        QVERIFY(wifi::needsPassword(n));
+        n.saved = true;
+        QVERIFY(!wifi::needsPassword(n));
+        n = {"Uni", 80, Security::Enterprise};
+        QVERIFY(!wifi::joinable(n));
+        n.saved = true;   // joined once in Windows' own settings
+        QVERIFY(wifi::joinable(n));
+    }
+
+    void wifiProfileIsWhatWindowsReads() {
+        wifi::Network n{QStringLiteral("Café <Booth> & \"Bar\""), 70, wifi::Security::Wpa2Personal};
+        const QString x = wifi::profileXml(n, QStringLiteral("p&ss<word>'"));
+        QVERIFY(x.contains("<name>Café &lt;Booth&gt; &amp; &quot;Bar&quot;</name>"));
+        QVERIFY(x.contains("<hex>" + QString::fromLatin1(n.ssid.toUtf8().toHex().toUpper()) + "</hex>"));   // the exact bytes
+        QVERIFY(x.contains("<authentication>WPA2PSK</authentication><encryption>AES</encryption>"));
+        QVERIFY(x.contains("<keyType>passPhrase</keyType>"));
+        QVERIFY(x.contains("<keyMaterial>p&amp;ss&lt;word&gt;&apos;</keyMaterial>"));
+        n.aes = false;
+        QVERIFY(wifi::profileXml(n, "password").contains("<encryption>TKIP</encryption>"));
+        QVERIFY(wifi::profileXml(n, QString(64, 'f')).contains("<keyType>networkKey</keyType>"));   // the key itself
+        n.security = wifi::Security::Wpa3Personal;
+        QVERIFY(wifi::profileXml(n, "password").contains("<authentication>WPA3SAE</authentication><encryption>AES</encryption>"));
+        n.security = wifi::Security::Open;
+        const QString open = wifi::profileXml(n, {});
+        QVERIFY(open.contains("<authentication>open</authentication><encryption>none</encryption>"));
+        QVERIFY(!open.contains("sharedKey"));
+        n.security = wifi::Security::Enterprise;
+        QVERIFY(wifi::profileXml(n, "x").isEmpty());
+        // Windows can parse it: well-formed XML
+        QXmlStreamReader reader(wifi::profileXml({"A", 1, wifi::Security::Wep}, "abcde"));
+        while (!reader.atEnd()) reader.readNext();
+        QVERIFY2(!reader.hasError(), qPrintable(reader.errorString()));
+    }
+
+    void wifiListHasOneRowPerNetworkJoinedFirst() {
+        using wifi::Security;
+        std::vector<wifi::Network> in{
+            {"Weak", 20, Security::Wpa2Personal},
+            {"Home", 60, Security::Wpa2Personal, true, false, true, "Home"},   // Windows' row for the saved profile
+            {"Home", 75, Security::Wpa2Personal},                               // and the same network again, unsaved
+            {"", 99, Security::Open},                                           // hidden: no name to show
+            {"Strong", 95, Security::Open},
+            {"Joined", 40, Security::Wpa3Personal, true, true, true, "Joined"},
+        };
+        const auto out = wifi::tidy(in);
+        QCOMPARE(int(out.size()), 4);
+        QCOMPARE(out[0].ssid, QString("Joined"));
+        QCOMPARE(out[1].ssid, QString("Strong"));
+        QCOMPARE(out[2].ssid, QString("Home"));
+        QCOMPARE(out[2].signal, 75);
+        QVERIFY(out[2].saved);
+        QCOMPARE(out[2].profile, QString("Home"));
+        QCOMPARE(out[3].ssid, QString("Weak"));
+        QCOMPARE(wifi::bars(0), 0);
+        QCOMPARE(wifi::bars(20), 1);
+        QCOMPARE(wifi::bars(100), 4);
+    }
+
     void rekordboxKeysMapToDjayKeys() {
         QCOMPARE(keyIndexFromName("Db"), 2);
         QCOMPARE(keyIndexFromName("C#"), 2);

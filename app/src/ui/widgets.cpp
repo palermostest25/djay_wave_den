@@ -1,8 +1,12 @@
 #include "ui/widgets.h"
 
 #include <QHBoxLayout>
+#include <QVBoxLayout>
 #include <QListView>
+#include <QIcon>
 #include <QPainter>
+#include <QPainterPath>
+#include <QPixmap>
 #include <QStyle>
 
 #include <cmath>
@@ -112,9 +116,28 @@ QWidget#browser QHeaderView::section { background:#141414; color:#8a8a8a; border
 QWidget#browser QLabel#message { background:#0d0d0d; color:#9aa3ad; font-size:15px; padding:6px 16px; border-top:1px solid #1d1d1d; }
 QWidget#browser QFrame#loadbar { background:#141414; border-top:1px solid #262626; }
 QWidget#browser QWidget#sourcesPage { background:#0a0a0a; }
-QWidget#browser QWidget#keyboard { background:#111; border-top:1px solid #262626; }
-QWidget#browser QWidget#keyboard QPushButton { background:#222; border:1px solid #333; border-radius:4px; font-size:19px; }
-QWidget#browser QWidget#keyboard QPushButton:pressed { background:#1a79eb; }
+QWidget#wifi { background:#0b0c0e; }
+QWidget#wifi QLabel, QWidget#wifi QWidget { background:transparent; }
+QWidget#wifi QFrame#card { background:#14161a; border:1px solid #1f2328; border-radius:16px; }
+QWidget#wifi QLabel#pageTitle { font-size:30px; font-weight:700; color:#ffffff; }
+QWidget#wifi QLabel#wifiSummary { font-size:18px; color:#ffcc66; }
+QWidget#wifi QLabel#wifiSummary[tone="ok"] { color:#9fe2b4; }
+QWidget#wifi QLabel#wifiName { font-size:26px; font-weight:700; color:#ffffff; }
+QWidget#wifi QLabel#rowHelp { font-size:16px; color:#8d96a0; }
+QWidget#wifi QLabel#wifiMessage { font-size:17px; color:#9fe2b4; }
+QWidget#wifi QLabel#wifiMessage[tone="warn"] { color:#ffcc66; }
+QWidget#wifi QPushButton { min-height:40px; font-size:17px; padding:6px 18px; }
+QWidget#wifi QPushButton#primary { color:#ffffff; background:#1a79eb; border-color:#1a79eb; }
+QWidget#wifi QPushButton#primary:disabled { color:#7b828b; background:#1d2026; border-color:#2a2e35; }
+QWidget#wifi QLineEdit { background:#1f1f1f; color:#fff; border:1px solid #333; border-radius:8px; padding:0 14px; font-size:21px;
+                         min-height:48px; selection-background-color:#1a79eb; }
+QWidget#wifi QLineEdit:focus { border:1px solid #1a79eb; }
+QListWidget#networks { background:#14161a; border:1px solid #1f2328; border-radius:16px; outline:0; padding:6px; font-size:21px; color:#e8eaed; }
+QListWidget#networks::item { padding:6px 14px; margin:2px 0; border-radius:10px; }
+QListWidget#networks::item:selected { background:#1a79eb; color:#ffffff; }
+QWidget#keyboard { background:#111; border-top:1px solid #262626; }
+QWidget#keyboard QPushButton { background:#222; border:1px solid #333; border-radius:4px; font-size:19px; color:#f2f4f6; }
+QWidget#keyboard QPushButton:pressed, QWidget#keyboard QPushButton:checked { background:#1a79eb; }
 QWidget#browser QScrollBar:vertical { width:10px; background:#0a0a0a; }
 QWidget#browser QScrollBar::handle:vertical { background:#3a3a3a; min-height:40px; border-radius:5px; }
 )").arg(px(1), px(.72), px(.6), px(1.25), px(1.3), px(.74), px(1.45));
@@ -225,6 +248,103 @@ QComboBox *combo(const std::vector<std::pair<QString, QVariant>> &options, const
     for (const auto &[text, data] : options) box->addItem(text, data);
     if (value.isValid()) box->setCurrentIndex(std::max(0, box->findData(value)));
     return box;
+}
+
+TouchKeyboard::TouchKeyboard(QLineEdit *target, QWidget *parent) : QWidget(parent), target_(target) {
+    setObjectName("keyboard");
+    setAttribute(Qt::WA_StyledBackground);
+    auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(10, 10, 10, 10);
+    layout->setSpacing(6);
+    auto rows = [this](std::initializer_list<const char *> lines, bool letters) {
+        auto *holder = new QWidget;
+        auto *column = new QVBoxLayout(holder);
+        column->setContentsMargins(0, 0, 0, 0);
+        column->setSpacing(6);
+        for (const char *chars : lines) {
+            auto *row = new QHBoxLayout;
+            row->setSpacing(6);
+            for (const char *c = chars; *c; ++c) {
+                const QChar ch(*c);
+                QPushButton *k = key(QString(ch), [this, ch, letters] {
+                    if (target_) target_->insert(letters && shift_ ? QString(ch.toUpper()) : QString(ch));
+                });
+                if (letters) letters_.emplace_back(k, ch);
+                row->addWidget(k);
+            }
+            column->addLayout(row);
+        }
+        return holder;
+    };
+    letterRows_ = rows({"1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"}, true);
+    symbolRows_ = rows({"1234567890", "!@#$%^&*()", "-_=+[]{}\\|", ";:\"',.<>?/`~"}, false);
+    layout->addWidget(letterRows_);
+    layout->addWidget(symbolRows_);
+    symbolRows_->hide();
+    auto *row = new QHBoxLayout;
+    shift_key_ = key(QStringLiteral("SHIFT"), [this] {
+        shift_ = !shift_;
+        for (auto &[k, c] : letters_) k->setText(shift_ ? QString(c.toUpper()) : QString(c));
+    });
+    shift_key_->setCheckable(true);
+    row->addWidget(shift_key_);
+    symbols_key_ = key(QStringLiteral("#+="), [this] { showSymbols(symbolRows_->isHidden()); });
+    symbols_key_->setCheckable(true);
+    row->addWidget(symbols_key_);
+    for (const char *t : {"-", "'", "/", "."}) row->addWidget(key(QString::fromLatin1(t), [this, t] { if (target_) target_->insert(QString::fromLatin1(t)); }));
+    row->addWidget(key(QStringLiteral("SPACE"), [this] { if (target_) target_->insert(QStringLiteral(" ")); }), 3);
+    QPushButton *del = key(QStringLiteral("DELETE"), [this] { if (target_) target_->backspace(); });
+    del->setAutoRepeat(true);
+    row->addWidget(del);
+    row->addWidget(key(QStringLiteral("CLEAR"), [this] { if (target_) target_->clear(); }));
+    row->addWidget(key(QStringLiteral("DONE"), [this] {
+        hide();
+        if (done) done();
+    }));
+    layout->addLayout(row);
+    hide();
+}
+
+QPushButton *TouchKeyboard::key(const QString &text, std::function<void()> action) {
+    auto *b = new QPushButton(text);
+    b->setMinimumHeight(52);
+    b->setFocusPolicy(Qt::NoFocus);
+    connect(b, &QPushButton::clicked, this, action);
+    return b;
+}
+
+void TouchKeyboard::showSymbols(bool on) {
+    letterRows_->setVisible(!on);
+    symbolRows_->setVisible(on);
+    shift_key_->setEnabled(!on);
+    symbols_key_->setChecked(on);
+}
+
+QIcon wifiIcon(int bars, bool off) {
+    // A dot and three arcs from it, lit from the inside out.
+    QPixmap pix(80, 80);
+    pix.fill(Qt::transparent);
+    QPainter p(&pix);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    const QColor lit("#f1f3f5"), dim("#4a525c");
+    const QPointF base(40, 64);
+    p.setPen(Qt::NoPen);
+    p.setBrush(bars >= 1 && !off ? lit : dim);
+    p.drawEllipse(base, 6.5, 6.5);
+    for (int k = 1; k <= 3; ++k) {
+        const double r = 6.5 + 14.0 * k;
+        p.setPen(QPen(bars > k && !off ? lit : dim, 7, Qt::SolidLine, Qt::RoundCap));
+        p.setBrush(Qt::NoBrush);
+        p.drawArc(QRectF(base.x() - r, base.y() - r, 2 * r, 2 * r), 45 * 16, 90 * 16);
+    }
+    if (off) {
+        p.setPen(QPen(QColor("#ff6b6b"), 7, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(QPointF(16, 16), QPointF(64, 70));
+    }
+    p.end();
+    QIcon icon(pix);
+    icon.addPixmap(pix, QIcon::Selected);   // not greyed on a picked row
+    return icon;
 }
 
 }  // namespace wave

@@ -1,0 +1,231 @@
+#include "host/wifi.h"
+
+#include <QLoggingCategory>
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <wlanapi.h>
+
+#include <algorithm>
+#include <string>
+#endif
+
+Q_LOGGING_CATEGORY(lcWifi, "wave.wifi")
+
+namespace wave::host::wifi {
+
+using wave::wifi::Network;
+using wave::wifi::Status;
+
+#ifdef Q_OS_WIN
+namespace {
+
+QString errorText(DWORD code) {
+    wchar_t *text = nullptr;
+    FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, code, 0,
+                   reinterpret_cast<wchar_t *>(&text), 0, nullptr);
+    QString s = text ? QString::fromWCharArray(text).trimmed() : QStringLiteral("error %1").arg(code);
+    if (text) LocalFree(text);
+    return s;
+}
+
+QString reasonText(DWORD reason) {
+    wchar_t text[512] = {};
+    if (WlanReasonCodeToString(reason, 512, text, nullptr) == ERROR_SUCCESS && text[0]) return QString::fromWCharArray(text).trimmed();
+    return QStringLiteral("reason %1").arg(reason);
+}
+
+QString ssidOf(const DOT11_SSID &s) {
+    return QString::fromUtf8(reinterpret_cast<const char *>(s.ucSSID), int(std::min<ULONG>(s.uSSIDLength, DOT11_SSID_MAX_LENGTH)));
+}
+
+// What Windows says while Wave waits: a scan finished, a connection made or refused.
+struct Waiting {
+    HANDLE scanned = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    HANDLE joined = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    std::wstring profile;
+    volatile LONG ok = 0;
+    volatile DWORD reason = 0;
+    ~Waiting() { CloseHandle(scanned); CloseHandle(joined); }
+};
+
+void WINAPI heard(PWLAN_NOTIFICATION_DATA data, PVOID context) {
+    auto *w = static_cast<Waiting *>(context);
+    if (!data || !w || data->NotificationSource != WLAN_NOTIFICATION_SOURCE_ACM) return;
+    switch (data->NotificationCode) {
+    case wlan_notification_acm_scan_complete:
+    case wlan_notification_acm_scan_fail: SetEvent(w->scanned); break;
+    case wlan_notification_acm_connection_complete:
+    case wlan_notification_acm_connection_attempt_fail: {
+        auto *c = static_cast<PWLAN_CONNECTION_NOTIFICATION_DATA>(data->pData);
+        if (!c || w->profile != c->strProfileName) break;
+        w->reason = c->wlanReasonCode;
+        w->ok = (data->NotificationCode == wlan_notification_acm_connection_complete && c->wlanReasonCode == WLAN_REASON_CODE_SUCCESS) ? 1 : 0;
+        SetEvent(w->joined);
+        break;
+    }
+    default: break;
+    }
+}
+
+// One open handle and the first Wi-Fi adapter, for the time of one call. What Windows tells it lives here too, and
+// outlives the handle: closing the handle waits for a notification still being delivered.
+struct Wlan {
+    Waiting waiting;
+    HANDLE handle = nullptr;
+    GUID adapter{};
+    QString name, problem;
+    WLAN_INTERFACE_STATE state = wlan_interface_state_not_ready;
+    Wlan() {
+        DWORD version = 0;
+        const DWORD r = WlanOpenHandle(2, nullptr, &version, &handle);
+        if (r != ERROR_SUCCESS) {
+            handle = nullptr;
+            problem = r == ERROR_SERVICE_NOT_ACTIVE ? QStringLiteral("Windows' Wi-Fi service (WLAN AutoConfig) isn't running.")
+                                                    : QStringLiteral("Windows' Wi-Fi didn't answer: %1").arg(errorText(r));
+            return;
+        }
+        PWLAN_INTERFACE_INFO_LIST list = nullptr;
+        if (WlanEnumInterfaces(handle, nullptr, &list) != ERROR_SUCCESS || !list || list->dwNumberOfItems == 0) {
+            problem = QStringLiteral("No Wi-Fi on this computer (or it is switched off).");
+        } else {
+            // The connected one if there are several (a USB stick beside the built-in one), else the first.
+            DWORD pick = 0;
+            for (DWORD i = 0; i < list->dwNumberOfItems; ++i)
+                if (list->InterfaceInfo[i].isState == wlan_interface_state_connected) { pick = i; break; }
+            adapter = list->InterfaceInfo[pick].InterfaceGuid;
+            name = QString::fromWCharArray(list->InterfaceInfo[pick].strInterfaceDescription);
+            state = list->InterfaceInfo[pick].isState;
+        }
+        if (list) WlanFreeMemory(list);
+    }
+    ~Wlan() {
+        if (handle) WlanCloseHandle(handle, nullptr);
+    }
+    bool ok() const { return handle && problem.isEmpty(); }
+    // The radio switched off (airplane mode, a switch, Windows' Wi-Fi button).
+    bool radioOff() {
+        DWORD size = 0;
+        PWLAN_RADIO_STATE radio = nullptr;
+        if (WlanQueryInterface(handle, &adapter, wlan_intf_opcode_radio_state, nullptr, &size, reinterpret_cast<PVOID *>(&radio), nullptr) != ERROR_SUCCESS || !radio)
+            return false;
+        bool off = radio->dwNumberOfPhys > 0;
+        for (DWORD i = 0; i < radio->dwNumberOfPhys; ++i)
+            if (radio->PhyRadioState[i].dot11SoftwareRadioState == dot11_radio_state_on && radio->PhyRadioState[i].dot11HardwareRadioState == dot11_radio_state_on)
+                off = false;
+        WlanFreeMemory(radio);
+        return off;
+    }
+    // Listening to Windows (into ``waiting``) until stopListening; false if it can't.
+    bool listen() {
+        return WlanRegisterNotification(handle, WLAN_NOTIFICATION_SOURCE_ACM, TRUE, heard, &waiting, nullptr, nullptr) == ERROR_SUCCESS;
+    }
+    void stopListening() { WlanRegisterNotification(handle, WLAN_NOTIFICATION_SOURCE_NONE, TRUE, nullptr, nullptr, nullptr, nullptr); }
+};
+
+class Windows : public wave::wifi::Backend {
+public:
+    Status status(bool scan) override {
+        Status s;
+        Wlan w;
+        if (!w.ok()) { s.why = w.problem; return s; }
+        s.available = true;
+        s.adapter = w.name;
+        if (w.radioOff()) { s.why = QStringLiteral("Wi-Fi is switched off (airplane mode, or the Wi-Fi button in Windows)."); return s; }
+        if (scan) {
+            const bool listening = w.listen();
+            if (WlanScan(w.handle, &w.adapter, nullptr, nullptr, nullptr) == ERROR_SUCCESS)
+                WaitForSingleObject(w.waiting.scanned, listening ? 5000 : 3000);   // Windows says when; at most a few seconds
+            if (listening) w.stopListening();
+        }
+        PWLAN_AVAILABLE_NETWORK_LIST list = nullptr;
+        const DWORD r = WlanGetAvailableNetworkList(w.handle, &w.adapter, 0, nullptr, &list);
+        if (r != ERROR_SUCCESS || !list) { s.why = QStringLiteral("Windows didn't list the networks: %1").arg(errorText(r)); return s; }
+        std::vector<Network> found;
+        for (DWORD i = 0; i < list->dwNumberOfItems; ++i) {
+            const WLAN_AVAILABLE_NETWORK &a = list->Network[i];
+            if (a.dot11BssType != dot11_BSS_type_infrastructure) continue;
+            Network n;
+            n.ssid = ssidOf(a.dot11Ssid);
+            n.signal = int(a.wlanSignalQuality);
+            n.security = wave::wifi::fromWindows(int(a.dot11DefaultAuthAlgorithm), int(a.dot11DefaultCipherAlgorithm), a.bSecurityEnabled != FALSE);
+            n.aes = wave::wifi::aesFromWindows(int(a.dot11DefaultCipherAlgorithm));
+            n.connected = (a.dwFlags & WLAN_AVAILABLE_NETWORK_CONNECTED) != 0;
+            n.saved = (a.dwFlags & WLAN_AVAILABLE_NETWORK_HAS_PROFILE) != 0;
+            if (n.saved) n.profile = QString::fromWCharArray(a.strProfileName);
+            found.push_back(n);
+        }
+        WlanFreeMemory(list);
+        s.networks = wave::wifi::tidy(std::move(found));
+        for (const Network &n : s.networks)
+            if (n.connected) { s.connected = n.ssid; s.signal = n.signal; }
+        return s;
+    }
+
+    QString join(const Network &network, const QString &password) override {
+        Wlan w;
+        if (!w.ok()) return w.problem;
+        std::wstring profile = network.profile.toStdWString();
+        bool made = false;
+        if (profile.empty() || !password.isEmpty()) {
+            const QString xml = wave::wifi::profileXml(network, password);
+            if (xml.isEmpty()) return QStringLiteral("Wave can't join this kind of network: join it once in Windows' settings.");
+            const std::wstring text = xml.toStdWString();
+            DWORD reason = 0;
+            // For every account (as Windows' own Wi-Fi menu does); a standard account may only be allowed its own.
+            DWORD r = WlanSetProfile(w.handle, &w.adapter, 0, text.c_str(), nullptr, TRUE, nullptr, &reason);
+            if (r == ERROR_ACCESS_DENIED) r = WlanSetProfile(w.handle, &w.adapter, WLAN_PROFILE_USER, text.c_str(), nullptr, TRUE, nullptr, &reason);
+            if (r != ERROR_SUCCESS)
+                return QStringLiteral("Windows didn't take the network's settings: %1").arg(r == ERROR_BAD_PROFILE && reason ? reasonText(reason) : errorText(r));
+            profile = network.ssid.toStdWString();
+            made = true;
+        }
+        w.waiting.profile = profile;
+        const bool listening = w.listen();
+        WLAN_CONNECTION_PARAMETERS p{};
+        p.wlanConnectionMode = wlan_connection_mode_profile;
+        p.strProfile = profile.c_str();
+        p.dot11BssType = dot11_BSS_type_infrastructure;
+        DWORD r = WlanConnect(w.handle, &w.adapter, &p, nullptr);
+        QString why;
+        if (r != ERROR_SUCCESS) why = QStringLiteral("Windows wouldn't join: %1").arg(errorText(r));
+        else if (!listening) {
+            // Without Windows' word, the connection itself is the answer.
+            Sleep(8000);
+            if (status(false).connected != network.ssid) why = QStringLiteral("It didn't join in time.");
+        } else if (WaitForSingleObject(w.waiting.joined, 30000) != WAIT_OBJECT_0) why = QStringLiteral("It didn't join in time.");
+        else if (!w.waiting.ok) why = reasonText(w.waiting.reason);
+        if (listening) w.stopListening();
+        if (!why.isEmpty() && made) WlanDeleteProfile(w.handle, &w.adapter, profile.c_str(), nullptr);   // a wrong password isn't kept
+        qCInfo(lcWifi) << "Join" << network.ssid << (why.isEmpty() ? QStringLiteral("done") : why);
+        return why;
+    }
+
+    QString leave() override {
+        Wlan w;
+        if (!w.ok()) return w.problem;
+        const DWORD r = WlanDisconnect(w.handle, &w.adapter, nullptr);
+        qCInfo(lcWifi) << "Disconnect" << r;
+        return r == ERROR_SUCCESS ? QString() : errorText(r);
+    }
+
+    QString forget(const Network &network) override {
+        Wlan w;
+        if (!w.ok()) return w.problem;
+        if (network.profile.isEmpty()) return {};
+        const std::wstring profile = network.profile.toStdWString();
+        const DWORD r = WlanDeleteProfile(w.handle, &w.adapter, profile.c_str(), nullptr);
+        qCInfo(lcWifi) << "Forget" << network.ssid << r;
+        if (r == ERROR_ACCESS_DENIED) return QStringLiteral("Only an administrator can forget this network (it was saved for every account).");
+        return r == ERROR_SUCCESS || r == ERROR_NOT_FOUND ? QString() : errorText(r);
+    }
+};
+
+}  // namespace
+
+std::shared_ptr<wave::wifi::Backend> system() { return std::make_shared<Windows>(); }
+#else
+std::shared_ptr<wave::wifi::Backend> system() { return nullptr; }
+#endif
+
+}  // namespace wave::host::wifi

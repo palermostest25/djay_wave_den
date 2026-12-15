@@ -54,11 +54,13 @@ app/                      the Wave application (CMake project, version in app/CM
   third_party/sqlcipher/  SQLite amalgamation (used without a key) for Rekordbox's databases
   vcpkg.json, triplets/   Windows static Qt build for CI
 native/djay_bridge/       bridge.cpp: the DLL injected into djayApp.exe (plus small test programs)
-installer/windows/        DjayWave.iss (Inno Setup installer)
+installer/windows/        DjayWave.iss (Inno Setup installer); Make-DjayWaveBox.ps1 (makes a computer a djay Wave box:
+                          cleans earlier attempts, DJ account, Shell Launcher or sign-in start, autologon; -Check,
+                          -DryRun, -Undo; released beside the exe, tested by test-box.yml on GitHub's Windows machine)
 probe/                    experiments that run djay on a GitHub Windows runner (probe workflows; results are each
                           run's artifact, older ones in the tags probe-results-2026-12-04, probe-bridge-results-2026-12-05)
 research/                 FINDINGS.md (OSC and library notes), osc-capture-mac.jsonl
-.github/workflows/        build.yml (tests, build, release), probe-*.yml
+.github/workflows/        build.yml (tests, build, release), test-box.yml (the box script for real), probe-*.yml
 ```
 
 CMake notes: `wavecore` (core code) lists its sources **explicitly** in `app/CMakeLists.txt`: add new `src/core` files
@@ -154,6 +156,10 @@ black screen, controller events, watch tick that also runs the idle logic).
   `host::power::sleep()`. **On Modern Standby machines (Surface) a sleep request hibernates, so `sleep()` only turns the
   screen off there**; computers with S3 are suspended. djay's open audio keeps Windows from idling to sleep, which is
   why Wave does it itself.
+- **Wi-Fi** (`core/wifi`: security, password rules, the WLAN profile XML, list order, a demo backend;
+  `host/wifi`: Windows' Native Wifi, wlanapi; `ui/wifi_page`): the toolbar icon polls every 10 s off the GUI thread; the
+  page scans when shown. A join with a new password writes a profile for all users (falling back to this user's own),
+  waits for Windows' connection notification, and deletes the profile again if it failed. `--demo` uses the demo backend.
 - **Brightness** (`host/brightness`): backlight through WMI or DDC/CI, else Wave's own dimmer (`dim` setting).
 - **Covers** (`ui/artwork`): read from the audio files' tags (ID3, FLAC, AIFF/WAV), Windows thumbnail as a fallback.
 - **Windows IoT / DJ account** (`app/resources/dj-account.ps1`, `app/dj_account.*`): switches the Shell Launcher shell.
@@ -192,6 +198,9 @@ files under `.github/workflows/` needs the `workflow` scope on the token; withou
 ## Known gaps (be honest about these)
 
 - Never run on a real Windows IoT PC: the DJ account switch, Explorer behind Wave, SIGN OUT, djay on a second account.
+  The box script's Shell Launcher, Keyboard Filter, boot logo and after-restart parts likewise (GitHub's Windows machine is
+  Windows Server: test-box.yml covers the rest of it for real, the simple box included).
+- Wi-Fi joining has only run against the demo backend: the wlanapi code compiles in CI but has not joined a real network.
 - Real sleep and wake on the tablet; the real backlight path (WMI) on the Surface.
 - The controller was tested with a simulated DDJ-FLX10 (djay's own packet processor fed bytes), not the hardware.
 - Streaming (Beatport, Spotify) was only tried signed out (30 second previews); Wave's browser does not list streamed

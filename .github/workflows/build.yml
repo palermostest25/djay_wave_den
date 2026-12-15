@@ -119,7 +119,7 @@ jobs:
           if ($check.ExitCode) { throw "This build can't read JPEG artwork or speak HTTPS" }
           $run = Start-Process "dist\djay Wave.exe" -ArgumentList '--demo','--config','validation\profile.json','--smoke-test','validation\windows-demo.png' -Wait -PassThru
           if ($run.ExitCode) { throw "Wave did not start" }
-          foreach ($page in 'settings','browser','djay') {
+          foreach ($page in 'settings','browser','djay','wifi') {
             $run = Start-Process "dist\djay Wave.exe" -ArgumentList '--demo','--config','validation\profile.json','--page',$page,'--smoke-test',"validation\windows-$page.png" -Wait -PassThru
             if ($run.ExitCode) { throw "Wave did not show $page" }
           }

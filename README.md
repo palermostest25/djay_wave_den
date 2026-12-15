@@ -19,7 +19,39 @@ plays it; Wave is the screen.
 When a new release is out, **UPDATE** appears at the top. Stop every deck, update, then **close djay completely and
 open it again**, so the new add-on is loaded.
 
+## Make a computer a djay Wave box (one script)
+
+For a laptop or tablet given over to DJing: it switches on, signs in to a **DJ** account by itself and starts straight
+into djay Wave, with djay behind it. It also **cleans up earlier attempts** (other kiosk or shell settings, old Wave or
+Rekordbox Wave startup entries and tasks), so a computer where things "half work" ends up set up one way.
+
+1. Install the computer's drivers and let **Windows Update** finish (restart until nothing is left).
+2. Sign in as an **administrator** that is *not* the DJ account. Right-click **Start › Terminal (Admin)** and paste:
+
+   ```powershell
+   irm https://github.com/palermostest25/djay_wave_den/releases/latest/download/Make-DjayWaveBox.ps1 | iex
+   ```
+
+3. It lists how the computer is set up now (anything left over is in yellow), then asks **YES** and the DJ account's
+   password. It installs djay Pro from the Microsoft Store if it is missing and the latest djay Wave for the DJ account.
+4. Restart. If Windows has features to turn on, it restarts once or twice by itself, then starts djay Wave.
+5. The first time, Wave's set-up guide adds djay to the DJ account and walks through djay's sign-ins (PRO: **Restore
+   Purchases**).
+
+- **Windows 11 IoT Enterprise** (or Enterprise / Education) makes the full box: no taskbar, the Windows key blocked, no
+  Windows logo, Wave started again if it ever crashes. **Home and Pro** make a simpler one: Wave starts over the normal
+  desktop at sign-in.
+- Only look: add `-Check` (with the file: `powershell -ExecutionPolicy Bypass -File .\Make-DjayWaveBox.ps1 -Check`).
+  `-DryRun` says what it would do.
+- Options: `-User NAME` (default `DJ`), `-KeepWindowsKeys`, `-KeepBootScreen`, `-NoFastStartup` (another system starts
+  from this computer), `-NoAutoSignIn`.
+- **Undo:** run it with `-Undo`: the DJ account gets Windows' normal desktop again and every Windows setting it changed
+  goes back. djay, djay Wave, Rekordbox, Rekordbox Wave and your music are never removed.
+- Safe to run again whenever something looks wrong: it puts every part right. Log: `C:\ProgramData\DjayWave\box.log`.
+
 ## Using it on Rekordbox Wave's Windows IoT setup
+
+(The box script above replaces this; it stays for switching back and forth between the two Waves.)
 
 For a PC where [Rekordbox Wave](https://github.com/palermostest25/rkbx_wave_den)'s Windows IoT appliance already starts
 a DJ account straight into Rekordbox Wave. This switches that account over to djay Wave; you can switch it back.
@@ -90,6 +122,10 @@ no longer hidden at automatic sign-in, so you may see it briefly at startup. Swi
 - **Sleep**: the screen stays on while a deck plays. With every deck stopped and nothing touched for 15 minutes, Wave
   warns for 30 seconds, blacks the screen (touch to bring it back) and puts the computer to sleep. Change the time, or
   choose Never, in Settings > System.
+- **WI-FI** (the signal icon at the top, or Settings › System): the networks around, with their signal. Tap one, type
+  its password on Wave's keyboard (#+= for symbols), **CONNECT**. A wrong password says so and isn't kept;
+  **DISCONNECT** and **FORGET** too. Networks that ask for a user name as well (work, university) are joined once in
+  Windows' settings (X › DESKTOP), then they join from here.
 - **Covers and keys**: the browser and decks show the cover stored in each audio file (streamed tracks have none).
   Keys that mix with the deck you are mixing from are green, and **KEY** starts with an "In key with deck" list.
 - **Warnings** are a short chip in the top bar (such as SLEEP 30). Tap it for the full text.

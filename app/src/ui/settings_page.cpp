@@ -396,8 +396,18 @@ void SettingsPage::build() {
                window_->stepBack();   // Windows asks first
                if (const QString why = djaccount::open(); !why.isEmpty()) window_->showBanner(why, "warn", {}, {}, 8000);
            })}),
-           QStringLiteral("Windows IoT: make that account start djay Wave, or give it back to Rekordbox Wave. Asks for administrator permission."));
+           QStringLiteral("Windows IoT: make that account start djay Wave, or give it back to Rekordbox Wave. Asks for administrator permission. "
+                          "To make a whole computer a djay Wave box, use Make-DjayWaveBox.ps1 (README)."));
 #endif
+    bool wifiHere = session->demo();
+#ifdef Q_OS_WIN
+    wifiHere = true;
+#endif
+    if (wifiHere) {
+        p->card(QStringLiteral("Network"));
+        p->row(QStringLiteral("Wi-Fi"), buttons({action(QStringLiteral("WI-FI…"), [this] { window_->showPage(QStringLiteral("wifi")); })}),
+               QStringLiteral("The networks around, and joining one with its password. Also the signal icon at the top."));
+    }
     p->card(QStringLiteral("While Wave runs"));
     p->row(QStringLiteral("Sleep when nothing is playing"),
            seg("sleep_minutes", {{QStringLiteral("5 min"), 5.0}, {QStringLiteral("15 min"), 15.0}, {QStringLiteral("30 min"), 30.0}, {QStringLiteral("Never"), 0.0}}),

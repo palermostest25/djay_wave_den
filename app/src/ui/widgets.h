@@ -5,10 +5,13 @@
 #include <QAbstractButton>
 #include <QComboBox>
 #include <QFrame>
+#include <QIcon>
+#include <QLineEdit>
 #include <QPushButton>
 #include <QVariant>
 #include <QVariantAnimation>
 
+#include <functional>
 #include <vector>
 
 namespace wave {
@@ -18,6 +21,8 @@ constexpr const char *kAccent = "#1a79eb";
 QString styleSheet(double settingsScale);
 QPushButton *button(const QString &title, QWidget *parent = nullptr);
 void mark(QWidget *widget, const char *property, const QVariant &value);  // set a styled property and restyle
+// The Wi-Fi signal: ``bars`` of 4 lit (0: none), crossed out when ``off`` (not connected).
+QIcon wifiIcon(int bars, bool off = false);
 
 class Switch : public QAbstractButton {
     Q_OBJECT
@@ -47,6 +52,23 @@ signals:
 
 private:
     std::vector<std::pair<QPushButton *, QVariant>> buttons_;
+};
+
+// Wave's own keyboard, docked under what it types into: letters, and a #+= page of symbols (for Wi-Fi passwords).
+class TouchKeyboard : public QWidget {
+public:
+    explicit TouchKeyboard(QLineEdit *target, QWidget *parent = nullptr);
+    void setTarget(QLineEdit *target) { target_ = target; }
+    std::function<void()> done;    // DONE pressed (after it hides)
+
+private:
+    QPushButton *key(const QString &text, std::function<void()> action);
+    void showSymbols(bool on);
+    QLineEdit *target_;
+    bool shift_ = false;
+    std::vector<std::pair<QPushButton *, QChar>> letters_;
+    QWidget *letterRows_ = nullptr, *symbolRows_ = nullptr;
+    QPushButton *shift_key_ = nullptr, *symbols_key_ = nullptr;
 };
 
 QComboBox *combo(const std::vector<std::pair<QString, QVariant>> &options = {}, const QVariant &value = {}, const QString &accessible = {});

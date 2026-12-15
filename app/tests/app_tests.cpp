@@ -12,6 +12,7 @@
 #include "ui/canvas.h"
 #include "ui/mainwindow.h"
 #include "ui/widgets.h"
+#include "ui/wifi_page.h"
 
 #include <QApplication>
 #include <QFile>
@@ -31,6 +32,10 @@
 #include <QBuffer>
 #include <QtEndian>
 #include <QTest>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QPushButton>
 
 using namespace wave;
 
@@ -73,6 +78,80 @@ class AppTests : public QObject {
     Q_OBJECT
 
 private slots:
+    void wifiPageJoinsANetwork() {
+        auto backend = std::make_shared<wifi::DemoBackend>();
+        WifiPage page(backend);
+        page.setStyleSheet(styleSheet(1.0));
+        page.resize(1280, 760);
+        page.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&page));
+        QTRY_COMPARE_WITH_TIMEOUT(page.list()->count(), 3, 5000);
+        QCOMPARE(page.list()->item(0)->data(Qt::UserRole).toString(), QString("Booth"));   // the joined one first
+        QCOMPARE(page.status().connected, QString("Booth"));
+        // a secured network: its password asked for, and checked before Windows sees it
+        page.select("Office 5G");
+        QVERIFY(page.password()->isVisible());
+        QVERIFY(page.keyboardShown());
+        page.password()->setText("short");
+        page.join();
+        QVERIFY(page.message()->text().contains("at least 8"));
+        if (const QByteArray keys = qgetenv("WAVE_TEST_SHOT_WIFI_KEYS"); !keys.isEmpty()) page.grab().save(QString::fromLocal8Bit(keys));
+        page.password()->setText("long enough");
+        page.join();
+        QTRY_VERIFY_WITH_TIMEOUT(!page.busy(), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(page.status().connected, QString("Office 5G"), 5000);
+        QVERIFY(page.message()->text().contains("Connected to Office 5G"));
+        QVERIFY(page.password()->text().isEmpty());
+        const QByteArray shot = qgetenv("WAVE_TEST_SHOT_WIFI");
+        page.select("Club Guest");
+        if (!shot.isEmpty()) page.grab().save(QString::fromLocal8Bit(shot));
+        // an open network joins with no password
+        QVERIFY(!page.password()->isVisible());
+        page.join();
+        QTRY_COMPARE_WITH_TIMEOUT(page.status().connected, QString("Club Guest"), 5000);
+        // forgetting a saved one
+        page.select("Office 5G");
+        page.forget();
+        QTRY_VERIFY_WITH_TIMEOUT(!page.busy(), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(page.message()->text().contains("forgotten"), 5000);
+    }
+
+    void wifiPageSaysAWrongPassword() {
+        auto backend = std::make_shared<wifi::DemoBackend>();
+        WifiPage page(backend);
+        page.show();
+        QTRY_COMPARE_WITH_TIMEOUT(page.list()->count(), 3, 5000);
+        page.select("Office 5G");
+        page.password()->setText("wrongpassword");
+        page.join();
+        QTRY_VERIFY_WITH_TIMEOUT(!page.busy(), 5000);
+        QVERIFY2(page.message()->text().contains("Not connected: The password is wrong"), qPrintable(page.message()->text()));
+        QCOMPARE(page.password()->text(), QString("wrongpassword"));   // kept, to correct
+        QCOMPARE(page.status().connected, QString("Booth"));
+    }
+
+    void wifiFromTheToolbarAndEscape() {
+        QTemporaryDir dir;
+        Session session(dir.filePath("settings.json"), true);   // the demo has pretend Wi-Fi
+        MainWindow window(&session);
+        window.resize(1280, 800);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(window.wifiPage());
+        window.showPage("wifi");
+        auto *pages = window.findChild<QStackedWidget *>();
+        QVERIFY(pages);
+        QCOMPARE(pages->currentWidget(), static_cast<QWidget *>(window.wifiPage()));
+        QTRY_COMPARE_WITH_TIMEOUT(window.wifiPage()->list()->count(), 3, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT([&] {
+            for (auto *b : window.findChildren<QPushButton *>())
+                if (b->accessibleName().startsWith("Wi-Fi, connected to Booth")) return b->isVisible();
+            return false;
+        }(), 5000);
+        QTest::keyClick(&window, Qt::Key_Escape);
+        QVERIFY(pages->currentWidget() != static_cast<QWidget *>(window.wifiPage()));
+    }
+
     void initTestCase() {
         qputenv("DJAY_WAVE_CONFIG_DIR", QDir::tempPath().toUtf8() + "/djay-wave-app-tests");
         qputenv("DJAY_WAVE_LIBRARY", data("djay-library.db").toUtf8());

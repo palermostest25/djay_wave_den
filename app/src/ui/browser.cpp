@@ -436,56 +436,6 @@ private:
     std::optional<DjayTrack> track_;
 };
 
-// Wave's own keyboard, for the search box.
-class TouchKeyboard : public QWidget {
-public:
-    explicit TouchKeyboard(QLineEdit *target, QWidget *parent = nullptr) : QWidget(parent), target_(target) {
-        setObjectName("keyboard");
-        setAttribute(Qt::WA_StyledBackground);
-        auto *layout = new QVBoxLayout(this);
-        layout->setContentsMargins(10, 10, 10, 10);
-        layout->setSpacing(6);
-        for (const char *chars : {"1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"}) {
-            auto *row = new QHBoxLayout;
-            row->setSpacing(6);
-            for (const char *c = chars; *c; ++c) {
-                const QChar ch(*c);
-                QPushButton *k = key(QString(ch), [this, ch] { target_->insert(shift_ ? QString(ch.toUpper()) : QString(ch)); });
-                letters_.emplace_back(k, ch);
-                row->addWidget(k);
-            }
-            layout->addLayout(row);
-        }
-        auto *row = new QHBoxLayout;
-        QPushButton *shift = key(QStringLiteral("SHIFT"), [this] {
-            shift_ = !shift_;
-            for (auto &[k, c] : letters_) k->setText(shift_ ? QString(c.toUpper()) : QString(c));
-        });
-        shift->setCheckable(true);
-        row->addWidget(shift);
-        for (const char *t : {"-", "'", "/", "."}) row->addWidget(key(QString::fromLatin1(t), [this, t] { target_->insert(QString::fromLatin1(t)); }));
-        row->addWidget(key(QStringLiteral("SPACE"), [this] { target_->insert(QStringLiteral(" ")); }), 3);
-        QPushButton *del = key(QStringLiteral("DELETE"), [this] { target_->backspace(); });
-        del->setAutoRepeat(true);
-        row->addWidget(del);
-        row->addWidget(key(QStringLiteral("CLEAR"), [this] { target_->clear(); }));
-        row->addWidget(key(QStringLiteral("DONE"), [this] { hide(); }));
-        layout->addLayout(row);
-        hide();
-    }
-private:
-    QPushButton *key(const QString &text, std::function<void()> action) {
-        auto *b = new QPushButton(text);
-        b->setMinimumHeight(52);
-        b->setFocusPolicy(Qt::NoFocus);
-        connect(b, &QPushButton::clicked, this, action);
-        return b;
-    }
-    QLineEdit *target_;
-    bool shift_ = false;
-    std::vector<std::pair<QPushButton *, QChar>> letters_;
-};
-
 // A press and release in the same place on a list is a tap: it picks the row under it, even where a scroller held
 // the press back. A drag (scrolling) picks nothing.
 class TapPicker : public QObject {

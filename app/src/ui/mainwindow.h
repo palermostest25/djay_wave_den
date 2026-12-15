@@ -5,6 +5,7 @@
 
 #include "app/gig.h"
 #include "app/updater.h"
+#include "core/wifi.h"
 #include "core/idle.h"
 #include "host/midi.h"
 
@@ -32,6 +33,7 @@ class Canvas;
 class BrowserPage;
 class SettingsPage;
 class SetupGuide;
+class WifiPage;
 class Segmented;
 
 class MainWindow : public QMainWindow {
@@ -59,6 +61,8 @@ public:
     void changeFullscreen(bool on);
     void zoomBy(double factor);
     void toggleSettings();
+    void toggleWifi();                    // WI-FI: the networks around, and joining one
+    WifiPage *wifiPage() const { return wifiPage_; }
     void showPage(const QString &name);   // "settings", "browser" or a settings page by name
     void showDjay();                      // djay in front; the WAVE button over it comes back
     void openStreaming(const QString &source);   // djay in front with its library on "beatport" or "spotify"
@@ -121,6 +125,8 @@ private:
     void raiseKeyboard();                 // the touch keyboard, or the On-Screen Keyboard if that doesn't come
     void openChip();
     void openBrightness();
+    void pollWifi();                      // what Windows says about Wi-Fi now, for the toolbar's icon
+    void showWifi(const wifi::Status &status);
     void offerUpdate();
     void ensureDisplay();
     void bind(QScreen *screen);
@@ -134,7 +140,7 @@ private:
     QWidget *root_;
     QFrame *toolbar_;
     Segmented *count_;
-    QPushButton *browseButton_, *djayButton_, *restartButton_, *brightnessButton_, *installButton_, *updateButton_, *settingsButton_, *minimiseButton_, *closeButton_,
+    QPushButton *browseButton_, *djayButton_, *restartButton_, *brightnessButton_, *wifiButton_ = nullptr, *installButton_, *updateButton_, *settingsButton_, *minimiseButton_, *closeButton_,
         *keyboardButton_ = nullptr;
     QLabel *status_, *battery_, *clock_;
     std::function<void()> bannerCallback_;
@@ -149,6 +155,10 @@ private:
     BrowserPage *browser_;
     SettingsPage *settings_ = nullptr;
     SetupGuide *guide_ = nullptr;
+    std::shared_ptr<wifi::Backend> wifi_;  // Windows' Wi-Fi (the demo's in --demo); none elsewhere
+    WifiPage *wifiPage_ = nullptr;
+    bool wifiPolling_ = false;
+    int wifiTick_ = 0;
     QWidget *dimmer_;
 
     std::optional<Update> update_;
