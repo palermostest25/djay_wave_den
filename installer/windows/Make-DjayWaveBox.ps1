@@ -219,6 +219,17 @@ function Pending-Restart {
     return (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') -or
            (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired')
 }
+# Windows 11 (24H2 on) lists the Wi-Fi networks around only to apps allowed to use location: Wave's WI-FI needs it.
+$LocationConsent = 'SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location'
+function Location-Blocked {
+    $why = @()
+    if ((Get-Value "HKLM:\$LocationConsent" 'Value') -eq 'Deny') { $why += 'location is off for the computer' }
+    if ((Get-Value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors' 'DisableLocation') -eq 1) { $why += 'a policy switches location off' }
+    if ((Get-Value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' 'LetAppsAccessLocation') -eq 2) { $why += 'a policy denies apps location' }
+    $lfsvc = Get-Service -Name lfsvc -ErrorAction SilentlyContinue
+    if ($lfsvc -and $lfsvc.StartType -eq 'Disabled') { $why += 'the location service is switched off' }
+    return $why -join ', '
+}
 function Leftover([string]$text) { return $text -match 'djay Wave|Rekordbox Wave|djay_wave|rkbx_wave|WaveAppliance' }
 
 # Windows' encrypted store for the automatic sign-in password (LsaStorePrivateData "DefaultPassword"), as Microsoft's
@@ -331,6 +342,7 @@ function Get-Facts {
     }
     $f.OldSwitch = Test-Path 'HKLM:\SOFTWARE\DjayWave\DjAccount'
     $f.Wlan = Get-Service -Name WlanSvc -ErrorAction SilentlyContinue
+    $f.Location = Location-Blocked
     $f.Pending = Pending-Restart
     return $f
 }
@@ -344,6 +356,7 @@ function Show-Facts($f) {
     if ($f.Pending) { Bad 'Windows Update' 'waiting for a restart' } else { Good 'Windows Update' 'no restart waiting' }
     if ($f.Wlan) { if ($f.Wlan.Status -eq 'Running') { Good 'Wi-Fi service' 'running' } else { Bad 'Wi-Fi service' "$($f.Wlan.Status) (Wave's WI-FI needs it)" } }
     else { Info 'Wi-Fi service' 'none (no Wi-Fi on this computer?)' }
+    if ($f.Location) { Bad 'Location (for the Wi-Fi list)' "$($f.Location): it will be allowed" } else { Good 'Location (for the Wi-Fi list)' 'not blocked' }
 
     Head "The DJ account ($User)"
     if (-not $f.Account) { Bad 'Account' 'not there yet: it will be made' }
@@ -693,6 +706,18 @@ function Set-Comfort($f) {
         Step 'Wi-Fi service starts with Windows (Wave''s WI-FI uses it)' {
             Set-Service -Name WlanSvc -StartupType Automatic
             if ((Get-Service WlanSvc).Status -ne 'Running') { Start-Service WlanSvc }
+        }
+        Step "location allowed, so Windows lists the Wi-Fi networks around to Wave (nothing is tracked)" {
+            Set-Value "HKLM:\$LocationConsent" 'Value' 'Allow' 'String'
+            Remove-Value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors' 'DisableLocation'
+            Remove-Value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy' 'LetAppsAccessLocation'
+            $lfsvc = Get-Service -Name lfsvc -ErrorAction SilentlyContinue
+            if ($lfsvc -and $lfsvc.StartType -eq 'Disabled') { Set-Service -Name lfsvc -StartupType Manual }
+            With-UserHive $f.Sid $f.Profile {
+                param($hive)
+                Set-Value "$hive\$LocationConsent" 'Value' 'Allow' 'String'
+                Set-Value "$hive\$LocationConsent\NonPackaged" 'Value' 'Allow' 'String'
+            }
         }
     }
 }

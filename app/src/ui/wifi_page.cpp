@@ -3,6 +3,7 @@
 #include "ui/widgets.h"
 
 #include <QEvent>
+#include <QFrame>
 #include <QFutureWatcher>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -49,6 +50,25 @@ WifiPage::WifiPage(std::shared_ptr<wifi::Backend> backend, QWidget *parent) : QW
     connect(done, &QPushButton::clicked, this, [this] { hideKeyboard(); emit closeRequested(); });
     top->addWidget(done);
     body->addLayout(top);
+
+    // Windows 11 shows the networks around only to apps allowed to use location: said, with the way to allow it.
+    locationBar_ = new QFrame;
+    locationBar_->setObjectName("locationBar");
+    auto *bar = new QHBoxLayout(locationBar_);
+    bar->setContentsMargins(18, 12, 18, 12);
+    bar->setSpacing(12);
+    locationText_ = new QLabel;
+    locationText_->setWordWrap(true);
+    bar->addWidget(locationText_, 1);
+    allowLocation_ = button(QStringLiteral("ALLOW LOCATION"));
+    allowLocation_->setObjectName("primary");
+    connect(allowLocation_, &QPushButton::clicked, this, &WifiPage::allowLocation);
+    bar->addWidget(allowLocation_);
+    QPushButton *settings = button(QStringLiteral("LOCATION SETTINGS"));
+    connect(settings, &QPushButton::clicked, this, [this] { emit windowsSettingsRequested(QStringLiteral("ms-settings:privacy-location")); });
+    bar->addWidget(settings);
+    locationBar_->hide();
+    body->addWidget(locationBar_);
 
     auto *split = new QHBoxLayout;
     split->setSpacing(22);
@@ -172,6 +192,15 @@ void WifiPage::display(const Status &s) {
     else if (s.connected.isEmpty()) summary_->setText(QStringLiteral("Not connected"));
     else summary_->setText(QStringLiteral("Connected to <b>%1</b>").arg(s.connected.toHtmlEscaped()));
     mark(summary_, "tone", s.connected.isEmpty() ? QStringLiteral("warn") : QStringLiteral("ok"));
+    if (s.needsLocation && !s.connected.isEmpty()) summary_->setText(QStringLiteral("Connected to <b>%1</b>").arg(s.connected.toHtmlEscaped()));
+    locationBar_->setVisible(s.needsLocation);
+    allowLocation_->setVisible(!s.locationLocked);
+    locationText_->setText(s.locationLocked
+        ? QStringLiteral("Windows lists the Wi-Fi networks around only to apps allowed to use location, and location is off for this "
+                         "whole computer. Turn it on in LOCATION SETTINGS (\"Location services\"), or run the box script again. "
+                         "Saved networks still join from here.")
+        : QStringLiteral("Windows lists the Wi-Fi networks around only to apps allowed to use location. ALLOW LOCATION turns it on "
+                         "for Wave (nothing is tracked: Windows only asks so). Saved networks still join from here."));
 
     const int scroll = list_->verticalScrollBar() ? list_->verticalScrollBar()->value() : 0;
     list_->clear();
@@ -307,6 +336,16 @@ void WifiPage::forget() {
     run(QStringLiteral("Forgetting %1…").arg(n.ssid), [backend = backend_, n] { return backend->forget(n); }, [this, n](const QString &why) {
         if (why.isEmpty()) say(QStringLiteral("%1 forgotten: joining it again asks for its password.").arg(n.ssid));
         else say(why, true);
+    });
+}
+
+void WifiPage::allowLocation() {
+    if (busy()) return;
+    qCInfo(lcWifiPage) << "Allowing location for the Wi-Fi list";
+    run(QStringLiteral("Allowing location…"), [backend = backend_] { return backend->allowLocation(); }, [this](const QString &why) {
+        if (!why.isEmpty()) { say(why, true); return; }
+        say(QStringLiteral("Location allowed: looking for networks."));
+        QTimer::singleShot(600, this, [this] { refresh(true); });   // Windows takes a moment to apply it
     });
 }
 

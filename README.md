@@ -46,7 +46,8 @@ Rekordbox Wave startup entries and tasks), so a computer where things "half work
 - Options: `-User NAME` (default `DJ`), `-KeepWindowsKeys`, `-KeepBootScreen`, `-NoFastStartup` (another system starts
   from this computer), `-NoAutoSignIn`.
 - **Undo:** run it with `-Undo`: the DJ account gets Windows' normal desktop again and every Windows setting it changed
-  goes back. djay, djay Wave, Rekordbox, Rekordbox Wave and your music are never removed.
+  goes back, except location, which stays allowed (Windows 11 shows the Wi-Fi networks around only with it).
+  djay, djay Wave, Rekordbox, Rekordbox Wave and your music are never removed.
 - Safe to run again whenever something looks wrong: it puts every part right. Log: `C:\ProgramData\DjayWave\box.log`.
 
 ## Using it on Rekordbox Wave's Windows IoT setup
@@ -125,7 +126,11 @@ no longer hidden at automatic sign-in, so you may see it briefly at startup. Swi
 - **WI-FI** (the signal icon at the top, or Settings › System): the networks around, with their signal. Tap one, type
   its password on Wave's keyboard (#+= for symbols), **CONNECT**. A wrong password says so and isn't kept;
   **DISCONNECT** and **FORGET** too. Networks that ask for a user name as well (work, university) are joined once in
-  Windows' settings (X › DESKTOP), then they join from here.
+  Windows' settings (X › DESKTOP), then they join from here. Windows 11 lists the networks around only to apps allowed
+  to use location: if it isn't, the page says so, keeps the saved networks, and **ALLOW LOCATION** turns it on.
+- **Using Windows without leaving Wave** (X › DESKTOP or STORE UPDATES, or Settings › System › Windows): Wave steps
+  aside with djay still running, for djay's update in the Microsoft Store or a Windows setting. **BACK TO WAVE** stays at
+  the top of the screen and puts Wave back as it was, nothing restarted.
 - **Covers and keys**: the browser and decks show the cover stored in each audio file (streamed tracks have none).
   Keys that mix with the deck you are mixing from are green, and **KEY** starts with an "In key with deck" list.
 - **Warnings** are a short chip in the top bar (such as SLEEP 30). Tap it for the full text.

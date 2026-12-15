@@ -132,6 +132,8 @@ QWidget#wifi QPushButton#primary:disabled { color:#7b828b; background:#1d2026; b
 QWidget#wifi QLineEdit { background:#1f1f1f; color:#fff; border:1px solid #333; border-radius:8px; padding:0 14px; font-size:21px;
                          min-height:48px; selection-background-color:#1a79eb; }
 QWidget#wifi QLineEdit:focus { border:1px solid #1a79eb; }
+QWidget#wifi QFrame#locationBar { background:#3a2a0a; border:1px solid #c98a12; border-radius:12px; }
+QWidget#wifi QFrame#locationBar QLabel { color:#ffe2a8; font-size:17px; }
 QListWidget#networks { background:#14161a; border:1px solid #1f2328; border-radius:16px; outline:0; padding:6px; font-size:21px; color:#e8eaed; }
 QListWidget#networks::item { padding:6px 14px; margin:2px 0; border-radius:10px; }
 QListWidget#networks::item:selected { background:#1a79eb; color:#ffffff; }

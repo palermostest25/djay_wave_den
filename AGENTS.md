@@ -160,7 +160,13 @@ black screen, controller events, watch tick that also runs the idle logic).
   `host/wifi`: Windows' Native Wifi, wlanapi; `ui/wifi_page`): the toolbar icon polls every 10 s off the GUI thread; the
   page scans when shown. A join with a new password writes a profile for all users (falling back to this user's own),
   waits for Windows' connection notification, and deletes the profile again if it failed. `--demo` uses the demo backend.
-- **Brightness** (`host/brightness`): backlight through WMI or DDC/CI, else Wave's own dimmer (`dim` setting).
+  Windows 11 24H2 answers ERROR_ACCESS_DENIED to the network list unless the app may use location: then the page shows
+  the saved networks and ALLOW LOCATION (HKCU ConsentStore\location and its NonPackaged value); the box script allows it
+  machine-wide.
+- **Brightness** (`host/brightness`): backlight through WMI (COM, on one worker thread, latest value wins, so the slider
+  is smooth) or DDC/CI, else Wave's own dimmer (`dim` setting).
+- **Stepping away** (`MainWindow::stepAway`/`backToWave`): Wave off the top (minimised for the desktop), Explorer started
+  in appliance mode, and a topmost BACK TO WAVE button at the top of the screen; Wave's activation hides it.
 - **Covers** (`ui/artwork`): read from the audio files' tags (ID3, FLAC, AIFF/WAV), Windows thumbnail as a fallback.
 - **Windows IoT / DJ account** (`app/resources/dj-account.ps1`, `app/dj_account.*`): switches the Shell Launcher shell.
   QUIT TO DESKTOP relies on exit code 0 doing nothing (`CustomReturnCodes`). Only tried against pretend cmdlets so far.
@@ -201,6 +207,8 @@ files under `.github/workflows/` needs the `workflow` scope on the token; withou
   The box script's Shell Launcher, Keyboard Filter, boot logo and after-restart parts likewise (GitHub's Windows machine is
   Windows Server: test-box.yml covers the rest of it for real, the simple box included).
 - Wi-Fi joining has only run against the demo backend: the wlanapi code compiles in CI but has not joined a real network.
+  The location fix (ERROR_ACCESS_DENIED) and the WMI brightness rewrite are likewise compiled, not tried on the Surface.
+- BACK TO WAVE has only run offscreen in the tests, not over a real Microsoft Store window.
 - Real sleep and wake on the tablet; the real backlight path (WMI) on the Surface.
 - The controller was tested with a simulated DDJ-FLX10 (djay's own packet processor fed bytes), not the hardware.
 - Streaming (Beatport, Spotify) was only tried signed out (30 second previews); Wave's browser does not list streamed

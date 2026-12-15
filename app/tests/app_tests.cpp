@@ -130,6 +130,51 @@ private slots:
         QCOMPARE(page.status().connected, QString("Booth"));
     }
 
+    void wifiPageAsksForLocation() {
+        // Windows 11 lists the networks around only to apps allowed location: the saved ones stay, with the way to allow it.
+        auto backend = std::make_shared<wifi::DemoBackend>();
+        backend->locationOff = true;
+        WifiPage page(backend);
+        page.setStyleSheet(styleSheet(1.0));
+        page.resize(1280, 760);
+        page.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&page));
+        QTRY_VERIFY_WITH_TIMEOUT(page.status().needsLocation, 5000);
+        auto *bar = page.findChild<QWidget *>("locationBar");
+        QVERIFY(bar);
+        QTRY_VERIFY_WITH_TIMEOUT(bar->isVisible(), 5000);
+        QCOMPARE(page.list()->count(), 1);   // only the saved one, Booth
+        QCOMPARE(page.status().connected, QString("Booth"));
+        QSignalSpy settings(&page, &WifiPage::windowsSettingsRequested);
+        for (auto *b : page.findChildren<QPushButton *>()) if (b->text() == "LOCATION SETTINGS") b->click();
+        QCOMPARE(settings.count(), 1);
+        QCOMPARE(settings.at(0).at(0).toString(), QString("ms-settings:privacy-location"));
+        if (const QByteArray shot = qgetenv("WAVE_TEST_SHOT_WIFI_LOCATION"); !shot.isEmpty()) page.grab().save(QString::fromLocal8Bit(shot));
+        page.allowLocation();
+        QTRY_COMPARE_WITH_TIMEOUT(page.list()->count(), 3, 5000);
+        QVERIFY(!bar->isVisible());
+    }
+
+    void stepAwayAndBackToWave() {
+        QTemporaryDir dir;
+        Session session(dir.filePath("settings.json"), true);
+        MainWindow window(&session);
+        window.resize(1280, 800);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(!window.steppedAway());
+        window.stepAway("Windows' desktop");
+        QVERIFY(window.steppedAway());
+        QPushButton *back = nullptr;
+        for (QWidget *w : QApplication::topLevelWidgets())
+            if (w->objectName() == "backToWave") back = qobject_cast<QPushButton *>(w);
+        QVERIFY(back);
+        QVERIFY(back->text().contains("BACK TO WAVE"));
+        back->click();
+        QVERIFY(!window.steppedAway());
+        QTRY_VERIFY_WITH_TIMEOUT(!window.isMinimized(), 5000);
+    }
+
     void wifiFromTheToolbarAndEscape() {
         QTemporaryDir dir;
         Session session(dir.filePath("settings.json"), true);   // the demo has pretend Wi-Fi

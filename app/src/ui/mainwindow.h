@@ -77,6 +77,11 @@ public:
     void startDesktop();                  // Windows' desktop behind Wave, which stays in front
     void openGuide();                     // the set-up guide: checks, djay, Beatport, Spotify, four decks
     void stepBack();                      // not on top for now: a Windows window is about to open
+    // Out of the way so Windows can be used (the desktop, the Store, Settings), djay and Wave still running; BACK TO
+    // WAVE stays at the top of the screen and puts Wave back as it was. ``open`` is what to show ({} = the desktop).
+    void stepAway(const QString &what, const QString &open = {});
+    void backToWave();
+    bool steppedAway() const;   // BACK TO WAVE is showing
     void toggleKeyboard();
     void showKeyboard();
     void powerOff(bool restart);
@@ -149,7 +154,7 @@ private:
     QPointer<QLabel> chipText_;
     QString bannerText_, bannerAction_;
     QString bannerKey_;
-    QTimer bannerTimer_, frameTimer_, watchTimer_, clockTimer_, screenTimer_, updateTimer_, saveTimer_, fieldTimer_;
+    QTimer bannerTimer_, frameTimer_, watchTimer_, clockTimer_, screenTimer_, updateTimer_, saveTimer_, fieldTimer_, keepAway_;
     QStackedWidget *pages_;
     Canvas *canvas_;
     BrowserPage *browser_;
@@ -166,6 +171,7 @@ private:
     std::optional<bool> plugged_;
     bool onTop_ = false, powering_ = false, steppedBack_ = false, djayShown_ = false;
     QPushButton *backButton_ = nullptr, *djayKeyboardButton_ = nullptr;   // over djay
+    QPushButton *awayButton_ = nullptr;   // BACK TO WAVE, over Windows while Wave stepped away
     bool streaming_ = false;              // djay was opened on a streaming service: a track on a deck comes back
     bool djayKeyboard_ = false;           // Wave brought one up over djay
     QString fieldSeen_;                   // the text box it last came up for: put away, it stays away

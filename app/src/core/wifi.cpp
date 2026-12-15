@@ -145,6 +145,13 @@ Status DemoBackend::status(bool) {
     s.available = true;
     s.adapter = QStringLiteral("Wi-Fi");
     s.networks = tidy(networks_);
+    if (locationOff) {
+        s.needsLocation = true;
+        std::vector<Network> saved;
+        for (Network n : s.networks)
+            if (n.saved) { if (!n.connected) n.signal = 0; saved.push_back(n); }
+        s.networks = saved;
+    }
     for (const Network &n : s.networks)
         if (n.connected) { s.connected = n.ssid; s.signal = n.signal; }
     return s;
@@ -170,6 +177,12 @@ QString DemoBackend::forget(const Network &network) {
     std::lock_guard<std::mutex> hold(lock_);
     for (Network &n : networks_)
         if (n.ssid == network.ssid) { n.saved = false; n.connected = false; n.profile.clear(); }
+    return {};
+}
+
+QString DemoBackend::allowLocation() {
+    std::lock_guard<std::mutex> hold(lock_);
+    locationOff = false;
     return {};
 }
 

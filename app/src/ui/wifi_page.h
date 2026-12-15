@@ -34,6 +34,7 @@ public:
     void join();
     void leave();
     void forget();
+    void allowLocation();   // the account's location switches on, then the list again
 
     // For the tests.
     QListWidget *list() const { return list_; }
@@ -43,6 +44,7 @@ public:
 
 signals:
     void closeRequested();
+    void windowsSettingsRequested(const QString &uri);   // a page of Windows' Settings, in front of Wave
     void statusChanged(const wave::wifi::Status &status);
 
 protected:
@@ -68,6 +70,9 @@ private:
     QLineEdit *password_;
     QPushButton *scan_, *show_, *join_, *leave_, *forget_;
     QWidget *passwordRow_;
+    QWidget *locationBar_;
+    QLabel *locationText_;
+    QPushButton *allowLocation_;
     TouchKeyboard *keyboard_;
     QTimer timer_;
 };

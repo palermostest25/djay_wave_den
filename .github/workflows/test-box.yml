@@ -74,6 +74,10 @@ jobs:
           Want ($toast -eq 0) 'no notifications for DJ'
           Want ((Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Power\PowerSettings\0e796bdb-100d-47d6-a2d5-f7d2daa51f51').ACSettingIndex -eq 0) 'no password on waking'
           Want ((Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU').AUOptions -eq 2) 'Windows Update only when chosen'
+          if (Get-Service WlanSvc -ErrorAction SilentlyContinue) {
+            $loc = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location' -ErrorAction SilentlyContinue).Value
+            Want ($loc -eq 'Allow') "location allowed for the Wi-Fi list ($loc)"
+          } else { Write-Host 'skip  location (no Wi-Fi service on this runner)' }
           $v = (Get-Item $exe).VersionInfo
           Write-Host "djay Wave $($v.ProductVersion) $($v.FileVersion)"
           $smoke = Start-Process $exe -ArgumentList '--demo','--config',"$env:RUNNER_TEMP\box.json",'--smoke-test',"$env:RUNNER_TEMP\box.png" -Wait -PassThru

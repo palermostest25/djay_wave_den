@@ -48,7 +48,10 @@ were done there.
 
 ## State of the app
 
-**Read START_HERE.md for the task.** Releases are published without asking the owner. v1.6.0: `Make-DjayWaveBox.ps1`
+**Read START_HERE.md for the task.** Releases are published without asking the owner. v1.6.1: the WI-FI list
+needs location on Windows 11 (ERROR_ACCESS_DENIED otherwise): the page says so, keeps the saved networks, and ALLOW
+LOCATION turns it on; the box script allows it machine-wide. Brightness goes through WMI over COM on one thread (was a
+PowerShell per change: choppy). DESKTOP / STORE UPDATES step Wave aside with a BACK TO WAVE button on top. v1.6.0: `Make-DjayWaveBox.ps1`
 (installer/windows, also a release download): one script that makes a computer a djay Wave box and clears earlier
 attempts (tested for real on GitHub's Windows Server machine by test-box.yml; Shell Launcher parts untested); WI-FI page
 and toolbar icon (Windows' wlanapi; only run against the demo backend so far); Wave's keyboard has a #+= symbols page;

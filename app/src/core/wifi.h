@@ -31,6 +31,10 @@ struct Status {
     QString connected;               // the network joined now, "" when none
     int signal = 0;
     std::vector<Network> networks;   // the ones around, tidied
+    // Windows 11 (24H2 on) lists the networks around only to apps allowed to use location: the list was refused.
+    // ``networks`` then holds just the saved ones Windows still names.
+    bool needsLocation = false;
+    bool locationLocked = false;     // switched off for the whole computer (or by a policy): only an administrator can
 };
 
 int bars(int signal);                               // 0-4, as the icon shows them
@@ -56,6 +60,8 @@ public:
     virtual QString join(const Network &network, const QString &password) = 0;   // "" when joined, else why not
     virtual QString leave() = 0;
     virtual QString forget(const Network &network) = 0;
+    // Location allowed for Wave as far as this account can allow it (no administrator); "" or why not.
+    virtual QString allowLocation() { return {}; }
 };
 
 // Three networks, one joined; a password starting "wrong" fails like a wrong password.
@@ -66,6 +72,8 @@ public:
     QString join(const Network &network, const QString &password) override;
     QString leave() override;
     QString forget(const Network &network) override;
+    QString allowLocation() override;
+    bool locationOff = false;        // as Windows 11 is with location off: no list until allowed
 
 private:
     std::mutex lock_;

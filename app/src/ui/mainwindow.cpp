@@ -315,6 +315,8 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
         wifiPage_ = new WifiPage(wifi_);
         connect(wifiPage_, &WifiPage::closeRequested, this, &MainWindow::toggleWifi);
         connect(wifiPage_, &WifiPage::statusChanged, this, &MainWindow::showWifi);
+        connect(wifiPage_, &WifiPage::windowsSettingsRequested, this,
+                [this](const QString &uri) { stepAway(QStringLiteral("Windows' location settings"), uri); });
         pages_->addWidget(wifiPage_);
         QTimer::singleShot(1500, this, &MainWindow::pollWifi);
     }
@@ -333,6 +335,13 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
     connect(&watchTimer_, &QTimer::timeout, this, &MainWindow::watch);
     watchTimer_.start();
     connect(&fieldTimer_, &QTimer::timeout, this, &MainWindow::watchKeyboard);
+    connect(&keepAway_, &QTimer::timeout, this, [this] {   // BACK TO WAVE stays above what Windows opens meanwhile
+        if (!steppedAway()) { keepAway_.stop(); return; }
+        awayButton_->raise();
+#ifdef Q_OS_WIN
+        SetWindowPos(reinterpret_cast<HWND>(awayButton_->winId()), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+#endif
+    });
     clockTimer_.setInterval(1000);
     connect(&clockTimer_, &QTimer::timeout, this, &MainWindow::readouts);
     clockTimer_.start();
@@ -581,13 +590,11 @@ void MainWindow::openBrightness() {
     const auto shown = [percent](int v) { percent->setText(QStringLiteral("%1%").arg(v)); };
 
     auto hardware = std::make_shared<bool>(false);
-    auto *send = new QTimer(box);   // a drag sends its last place, not every one on the way
-    send->setSingleShot(true);
-    send->setInterval(180);
-    connect(send, &QTimer::timeout, box, [this, slider] { host::brightness::write(quintptr(winId()), slider->value()); });
-    connect(slider, &QSlider::valueChanged, box, [this, shown, hardware, send](int v) {
+    // Every step of a drag goes to the screen at once; the brightness worker skips to the newest when the screen is
+    // slower than the finger.
+    connect(slider, &QSlider::valueChanged, box, [this, shown, hardware](int v) {
         shown(v);
-        if (*hardware) send->start();
+        if (*hardware) host::brightness::write(quintptr(winId()), v);
         else { setView("dim", v / 100.0); persist(); }
     });
     // Until Windows has said, the slider is the software dimmer's.
@@ -1353,6 +1360,56 @@ void MainWindow::stepBack() {
     allowKeyboard();
 }
 
+void MainWindow::stepAway(const QString &what, const QString &open) {
+    qCInfo(lcWindow) << "Stepping away to" << what << "(djay and Wave keep running)";
+    // Appliance: Wave is the shell, so Windows' desktop and taskbar are started first; elsewhere they are there already.
+    if (appliance() && !host::power::desktopRunning()) {
+        if (const QString why = host::power::desktop(); !why.isEmpty()) showBanner(why, "warn", {}, {}, 8000);
+    }
+    if (djayShown_) leaveDjay();
+    stepBack();
+    if (!awayButton_) {
+        awayButton_ = new QPushButton(QStringLiteral("\u2039  BACK TO WAVE"));   // no parent: showing it must not bring Wave up
+        connect(this, &QObject::destroyed, awayButton_, &QObject::deleteLater);
+        awayButton_->setObjectName("backToWave");
+        awayButton_->setAccessibleName(QStringLiteral("BACK TO WAVE"));
+        awayButton_->setAttribute(Qt::WA_ShowWithoutActivating);
+        awayButton_->setAttribute(Qt::WA_TranslucentBackground);
+        awayButton_->setAttribute(Qt::WA_QuitOnClose, false);
+        awayButton_->setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+        awayButton_->setFocusPolicy(Qt::NoFocus);
+        awayButton_->setStyleSheet(QStringLiteral(
+            "QPushButton { color: white; background: #1a79eb; border: 2px solid #8fc1ff; border-radius: 14px; padding: 0 22px; "
+            "font-weight: 800; font-size: 18px; } QPushButton:pressed { background: #2b87f3; }"));
+        connect(awayButton_, &QPushButton::clicked, this, &MainWindow::backToWave);
+    }
+    const QScreen *s = screen() ? screen() : QGuiApplication::primaryScreen();
+    const QRect area = s ? s->geometry() : QRect(0, 0, 1280, 800);
+    const QSize size(260, 54);
+    awayButton_->setGeometry(area.center().x() - size.width() / 2, area.top() + 8, size.width(), size.height());
+    if (open.isEmpty()) showMinimized();   // the desktop: Wave out of the way
+    else QDesktopServices::openUrl(QUrl(open));   // opens over Wave, which is no longer on top
+    awayButton_->show();
+    awayButton_->raise();
+#ifdef Q_OS_WIN
+    SetWindowPos(reinterpret_cast<HWND>(awayButton_->winId()), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+#endif
+    keepAway_.start(2000);   // over whatever opens later too (the Store comes up after a moment)
+}
+
+bool MainWindow::steppedAway() const { return awayButton_ && awayButton_->isVisible(); }
+
+void MainWindow::backToWave() {
+    qCInfo(lcWindow) << "BACK TO WAVE";
+    keepAway_.stop();
+    if (awayButton_) awayButton_->hide();
+    steppedBack_ = false;
+    closeDjayKeyboard();
+    reclaimUntil_ = now() + 4;
+    comeBack();   // shown again as it was (full screen on its monitor), on top
+    grabController();
+}
+
 void MainWindow::firstRun() {
 #if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
     if (session_->demo()) return;
@@ -1385,6 +1442,7 @@ void MainWindow::changeEvent(QEvent *e) {
     // Back in Wave after djay was shown: on top again.
     if (e->type() == QEvent::ActivationChange && isActiveWindow()) {
         steppedBack_ = false;
+        if (awayButton_) awayButton_->hide();   // back by the taskbar, Alt+Tab or BACK TO WAVE
         if (djayShown_) leaveDjay();
         closeDjayKeyboard();   // after a Windows window too
         showDjayButtons(false);
@@ -1534,7 +1592,8 @@ void MainWindow::showPowerMenu() {
     question->setStyleSheet(QStringLiteral("font-size:20px; font-weight:700;"));
     layout->addWidget(question);
     layout->addWidget(new QLabel(QStringLiteral("QUIT TO DESKTOP closes djay and Wave and leaves you on Windows' desktop.\n"
-                                                "DESKTOP shows the desktop with djay and Wave still running.\n"
+                                                "DESKTOP shows Windows (the Store, Settings) with djay and Wave still running: BACK TO WAVE at the top returns.\n"
+                                                "STORE UPDATES opens the Microsoft Store's updates, for djay.\n"
                                                 "SIGN OUT closes both, so you can pick your other account.")));
     auto *grid = new QGridLayout;
     grid->setSpacing(10);
@@ -1554,7 +1613,8 @@ void MainWindow::showPowerMenu() {
     QPushButton *leave = button(QStringLiteral("SIGN OUT"), 1, 0);
     QPushButton *desk = button(QStringLiteral("DESKTOP"), 1, 1);
     QPushButton *quit = button(QStringLiteral("QUIT TO DESKTOP"), 1, 2);
-    button(QStringLiteral("CANCEL"), 2, 0, 3);
+    QPushButton *store = button(QStringLiteral("STORE UPDATES"), 2, 0, 3);
+    button(QStringLiteral("CANCEL"), 3, 0, 3);
     box.exec();
     if (chosen == sleep) {
         qCInfo(lcWindow) << "Appliance: sleep";
@@ -1567,10 +1627,9 @@ void MainWindow::showPowerMenu() {
     } else if (chosen == quit) {
         quitToDesktop();
     } else if (chosen == desk) {
-        qCInfo(lcWindow) << "Appliance: Windows' desktop for maintenance";
-        if (const QString why = host::power::desktop(); !why.isEmpty()) { showBanner(why, "warn", {}, {}, 6000); return; }
-        setOnTop(false);
-        showMinimized();  // the taskbar brings Wave back
+        stepAway(QStringLiteral("Windows' desktop"));
+    } else if (chosen == store) {
+        stepAway(QStringLiteral("the Microsoft Store"), QStringLiteral("ms-windows-store://downloadsandupdates"));
     }
 }
 

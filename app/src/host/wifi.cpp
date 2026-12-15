@@ -1,6 +1,7 @@
 #include "host/wifi.h"
 
 #include <QLoggingCategory>
+#include <QSettings>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -123,8 +124,67 @@ struct Wlan {
     void stopListening() { WlanRegisterNotification(handle, WLAN_NOTIFICATION_SOURCE_NONE, TRUE, nullptr, nullptr, nullptr, nullptr); }
 };
 
+// Windows 11's location switches, which decide whether an app may see the Wi-Fi networks around.
+const char *kConsent = "\\Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\location";
+
+// Off for the whole computer, or by a policy: only an administrator can turn it on.
+bool locationLocked() {
+    const QSettings policy(QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\LocationAndSensors"), QSettings::NativeFormat);
+    if (policy.value(QStringLiteral("DisableLocation")).toInt() == 1) return true;
+    const QSettings privacy(QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy"), QSettings::NativeFormat);
+    if (privacy.value(QStringLiteral("LetAppsAccessLocation")).toInt() == 2) return true;
+    const QSettings machine(QStringLiteral("HKEY_LOCAL_MACHINE") + QLatin1String(kConsent), QSettings::NativeFormat);
+    return machine.value(QStringLiteral("Value")).toString() == QLatin1String("Deny");
+}
+
+// The joined network, asked of the adapter itself ("" when none, or when Windows won't say).
+QString joinedNow(HANDLE handle, const GUID &adapter, int *signal) {
+    DWORD size = 0;
+    PWLAN_CONNECTION_ATTRIBUTES c = nullptr;
+    if (WlanQueryInterface(handle, &adapter, wlan_intf_opcode_current_connection, nullptr, &size, reinterpret_cast<PVOID *>(&c), nullptr) != ERROR_SUCCESS || !c)
+        return {};
+    QString ssid;
+    if (c->isState == wlan_interface_state_connected) {
+        ssid = ssidOf(c->wlanAssociationAttributes.dot11Ssid);
+        *signal = int(c->wlanAssociationAttributes.wlanSignalQuality);
+    }
+    WlanFreeMemory(c);
+    return ssid;
+}
+
+// The networks Windows has saved (it names them even without location): each joins without its password.
+std::vector<Network> savedNetworks(HANDLE handle, const GUID &adapter) {
+    std::vector<Network> out;
+    PWLAN_PROFILE_INFO_LIST list = nullptr;
+    if (WlanGetProfileList(handle, &adapter, nullptr, &list) != ERROR_SUCCESS || !list) return out;
+    for (DWORD i = 0; i < list->dwNumberOfItems; ++i) {
+        Network n;
+        n.profile = QString::fromWCharArray(list->ProfileInfo[i].strProfileName);
+        n.ssid = n.profile;
+        n.saved = true;
+        n.security = wave::wifi::Security::Wpa2Personal;   // not known without the list; a saved one needs no password
+        out.push_back(n);
+    }
+    WlanFreeMemory(list);
+    return out;
+}
+
 class Windows : public wave::wifi::Backend {
 public:
+    QString allowLocation() override {
+        // What the Settings app's own switches write for this account: location for apps, and for desktop apps.
+        QSettings user(QStringLiteral("HKEY_CURRENT_USER") + QLatin1String(kConsent), QSettings::NativeFormat);
+        user.setValue(QStringLiteral("Value"), QStringLiteral("Allow"));
+        user.setValue(QStringLiteral("NonPackaged/Value"), QStringLiteral("Allow"));
+        user.sync();
+        qCInfo(lcWifi) << "Location allowed for this account:" << (user.status() == QSettings::NoError);
+        if (user.status() != QSettings::NoError) return QStringLiteral("Windows didn't let Wave change the location setting.");
+        if (locationLocked())
+            return QStringLiteral("Location is off for the whole computer. Run the box script again as an administrator, or turn it on in "
+                                  "Windows' settings (LOCATION SETTINGS).");
+        return {};
+    }
+
     Status status(bool scan) override {
         Status s;
         Wlan w;
@@ -140,6 +200,19 @@ public:
         }
         PWLAN_AVAILABLE_NETWORK_LIST list = nullptr;
         const DWORD r = WlanGetAvailableNetworkList(w.handle, &w.adapter, 0, nullptr, &list);
+        if (r == ERROR_ACCESS_DENIED) {
+            // Windows 11 24H2 on: the networks around are location. What can still be had: the saved ones, and the one
+            // joined now.
+            s.needsLocation = true;
+            s.locationLocked = locationLocked();
+            s.why = QStringLiteral("Windows shows the networks around only when Wave may use location.");
+            s.networks = savedNetworks(w.handle, w.adapter);
+            s.connected = joinedNow(w.handle, w.adapter, &s.signal);
+            for (Network &n : s.networks)
+                if (n.ssid == s.connected) { n.connected = true; n.signal = s.signal; }
+            s.networks = wave::wifi::tidy(std::move(s.networks));
+            return s;
+        }
         if (r != ERROR_SUCCESS || !list) { s.why = QStringLiteral("Windows didn't list the networks: %1").arg(errorText(r)); return s; }
         std::vector<Network> found;
         for (DWORD i = 0; i < list->dwNumberOfItems; ++i) {

@@ -408,6 +408,13 @@ void SettingsPage::build() {
         p->row(QStringLiteral("Wi-Fi"), buttons({action(QStringLiteral("WI-FI…"), [this] { window_->showPage(QStringLiteral("wifi")); })}),
                QStringLiteral("The networks around, and joining one with its password. Also the signal icon at the top."));
     }
+    p->card(QStringLiteral("Windows"));
+    p->row(QStringLiteral("Use Windows"), buttons({action(QStringLiteral("DESKTOP"), [this] { window_->stepAway(QStringLiteral("Windows' desktop")); }),
+                                                  action(QStringLiteral("STORE UPDATES"), [this] {
+                                                      window_->stepAway(QStringLiteral("the Microsoft Store"), QStringLiteral("ms-windows-store://downloadsandupdates"));
+                                                  })}),
+           QStringLiteral("To fix something in Windows (djay's update in the Microsoft Store, a setting) with djay and Wave still running. "
+                          "BACK TO WAVE at the top of the screen puts Wave back, nothing restarted."));
     p->card(QStringLiteral("While Wave runs"));
     p->row(QStringLiteral("Sleep when nothing is playing"),
            seg("sleep_minutes", {{QStringLiteral("5 min"), 5.0}, {QStringLiteral("15 min"), 15.0}, {QStringLiteral("30 min"), 30.0}, {QStringLiteral("Never"), 0.0}}),
