@@ -41,7 +41,7 @@ jobs:
       - run: cmake -S app -B app-build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build app-build
       - run: QT_QPA_PLATFORM=offscreen ctest --test-dir app-build --output-on-failure --timeout 300
   app:
-    # Windows: one static exe (Qt from vcpkg, built once and cached). macOS: Qt's frameworks, Apple silicon.
+    # Windows: one static exe (Qt from vcpkg, built once and cached). macOS isn't supported (djay is sandboxed there).
     if: ${{ !startsWith(inputs.publish_tag, 'v') }}
     strategy:
       fail-fast: false
@@ -49,18 +49,11 @@ jobs:
         include:
           - os: windows-latest
             triplet: x64-windows-wave
-          - os: macos-15
-            arch: arm64
     runs-on: ${{ matrix.os }}
     env:
       VCPKG_TAG: '2025.07.25'
     steps:
       - uses: actions/checkout@v4
-      - uses: jurplel/install-qt-action@v4
-        if: runner.os != 'Windows'
-        with:
-          version: '6.8.3'
-          cache: true
       - name: Set up MSVC
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
@@ -121,6 +114,7 @@ jobs:
           $foreign = $deps | Where-Object { $_ -match '^(Qt|lib|msvcp|vcruntime|sqlite)' }
           if ($foreign) { throw "Wave needs DLLs it doesn't carry: $foreign" }
           Copy-Item "dist\djay Wave.exe" dist\djay-Wave-Windows-x64.exe
+          Copy-Item installer\windows\Make-DjayWaveBox.ps1 dist\   # the box script: irm .../latest/download/Make-DjayWaveBox.ps1 | iex
           $check = Start-Process "dist\djay Wave.exe" -ArgumentList '--self-check' -Wait -PassThru
           if ($check.ExitCode) { throw "This build can't read JPEG artwork or speak HTTPS" }
           $run = Start-Process "dist\djay Wave.exe" -ArgumentList '--demo','--config','validation\profile.json','--smoke-test','validation\windows-demo.png' -Wait -PassThru
@@ -176,29 +170,12 @@ jobs:
           if ($run.ExitCode) { throw "--uninstall-now failed" }
           Start-Sleep -Seconds 6
           if (Test-Path "$env:ProgramFiles\djay Wave") { throw "Wave's folder is still there" }
-      - name: Package for macOS
-        if: runner.os == 'macOS'
-        run: |
-          mkdir -p dist validation dmg
-          cp -R "app-build/djay Wave.app" dmg/
-          macdeployqt "dmg/djay Wave.app"
-          codesign --force --deep --sign - --identifier io.github.palermostest25.djay-wave "dmg/djay Wave.app"
-          codesign --verify --deep --strict "dmg/djay Wave.app"
-          "dmg/djay Wave.app/Contents/MacOS/djay Wave" --self-check
-          "dmg/djay Wave.app/Contents/MacOS/djay Wave" --demo --config validation/profile.json --smoke-test "$PWD/validation/mac-demo.png"
-          ln -s /Applications dmg/Applications
-          for attempt in 1 2 3; do
-            rm -f dist/djay-Wave-macOS-AppleSilicon.dmg
-            hdiutil create -volname "djay Wave" -srcfolder dmg -format UDZO dist/djay-Wave-macOS-AppleSilicon.dmg && break
-            [ "$attempt" = 3 ] && exit 1
-            echo "hdiutil failed (attempt $attempt): trying again"; sleep 10
-          done
       - uses: actions/upload-artifact@v4
         with:
           name: wave-release-${{ matrix.os }}
           path: |
             dist/djay-Wave-*.exe
-            dist/*.dmg
+            dist/Make-DjayWaveBox.ps1
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()

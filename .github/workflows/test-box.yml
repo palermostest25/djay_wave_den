@@ -1,0 +1,104 @@
+name: Test the box script (Windows)
+
+# Make-DjayWaveBox.ps1 for real on GitHub's Windows machine: leftovers from earlier attempts planted, the box made
+# (djay from the Store, the DJ account, the latest djay Wave, sign-in, power...), every part looked at, made again,
+# undone. GitHub's machine is Windows Server: no Shell Launcher there, so this tests the "simple box" path and
+# everything around it. Restarts, Shell Launcher and Keyboard Filter need a real Windows IoT Enterprise computer.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['installer/windows/Make-DjayWaveBox.ps1', '.github/workflows/test-box.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  box:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: powershell   # Windows PowerShell 5.1, what an ordinary Windows has
+    env:
+      BOX: installer\windows\Make-DjayWaveBox.ps1
+      DJ_PASSWORD: Box-Test-2026!   # a throwaway account on a throwaway machine
+    steps:
+      - uses: actions/checkout@v4
+      - name: Plant leftovers from earlier attempts
+        run: |
+          $action = New-ScheduledTaskAction -Execute 'C:\Users\DJ\AppData\Local\Programs\Rekordbox Wave\Rekordbox Wave.exe' -Argument '--appliance'
+          Register-ScheduledTask -TaskName 'Rekordbox Wave appliance' -Action $action -Trigger (New-ScheduledTaskTrigger -AtStartup) -User SYSTEM -Force | Out-Null
+          Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -Name 'Rekordbox Wave' -Value '"C:\Rekordbox Wave\Rekordbox Wave.exe" --appliance'
+          New-Item 'HKLM:\SOFTWARE\DjayWave\DjAccount' -Force | Out-Null
+          Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' -Name DefaultPassword -Value 'old-plain-text'
+      - name: Check only
+        run: |
+          & ".\$env:BOX" -Check
+          if ($LASTEXITCODE -ne 0) { throw "exit $LASTEXITCODE" }
+      - name: Dry run
+        run: |
+          & ".\$env:BOX" -DryRun -Yes
+          if ($LASTEXITCODE -ne 0) { throw "exit $LASTEXITCODE" }
+      - name: Make the box
+        run: |
+          & ".\$env:BOX" -Yes -User DJ -Password $env:DJ_PASSWORD
+          if ($LASTEXITCODE -ne 0) { throw "exit $LASTEXITCODE" }
+      - name: Look at every part
+        run: |
+          $bad = @()
+          function Want($ok, $what) { if ($ok) { Write-Host "ok    $what" } else { Write-Host "WRONG $what"; $script:bad += $what } }
+          $dj = Get-LocalUser DJ -ErrorAction SilentlyContinue
+          Want $dj 'the DJ account is there'
+          Want (-not (Get-LocalGroupMember -SID S-1-5-32-544 | Where-Object { $_.SID -eq $dj.SID })) 'it is a standard account'
+          $profile = (Get-CimInstance Win32_UserProfile | Where-Object { $_.SID -eq $dj.SID.Value }).LocalPath
+          Want $profile "its folder is there ($profile)"
+          $exe = Join-Path $profile 'AppData\Local\Programs\djay Wave\djay Wave.exe'
+          Want (Test-Path $exe) "djay Wave is there ($exe)"
+          Want (Test-Path (Join-Path $profile 'AppData\Roaming\Microsoft\Windows\Start Menu\Programs\djay Wave.lnk')) 'its Start menu shortcut'
+          $acl = (Get-Acl (Split-Path $exe)).Access | Where-Object { $_.IdentityReference -like '*\DJ' -and $_.FileSystemRights -match 'Modify|FullControl' }
+          Want $acl 'DJ can replace it (updates)'
+          $w = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+          Want ($w.AutoAdminLogon -eq '1' -and $w.DefaultUserName -eq 'DJ') 'signs in to DJ by itself'
+          Want (-not $w.DefaultPassword) 'no readable password in the registry'
+          Want ($w.Shell -eq 'explorer.exe') "the shell for everyone is explorer.exe ($($w.Shell))"
+          Want (-not (Get-ScheduledTask -TaskName 'Rekordbox Wave appliance' -ErrorAction SilentlyContinue)) 'the old appliance task is gone'
+          Want (-not (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -Name 'Rekordbox Wave' -ErrorAction SilentlyContinue)) 'the old startup entry is gone'
+          Want (-not (Test-Path 'HKLM:\SOFTWARE\DjayWave\DjAccount')) 'the old DJ account switch is gone'
+          Want (Get-AppxPackage -AllUsers -Name '59BEBC1A.djay') 'djay Pro is installed'
+          & reg.exe load 'HKU\BoxTest' (Join-Path $profile 'NTUSER.DAT') | Out-Null
+          $run = (Get-ItemProperty 'Registry::HKEY_USERS\BoxTest\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).'djay Wave'
+          $toast = (Get-ItemProperty 'Registry::HKEY_USERS\BoxTest\Software\Microsoft\Windows\CurrentVersion\PushNotifications' -ErrorAction SilentlyContinue).ToastEnabled
+          [gc]::Collect(); Start-Sleep 1; & reg.exe unload 'HKU\BoxTest' | Out-Null
+          Want ($run -like "*djay Wave.exe*--appliance --desktop") "DJ starts djay Wave at sign-in ($run)"
+          Want ($toast -eq 0) 'no notifications for DJ'
+          Want ((Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Power\PowerSettings\0e796bdb-100d-47d6-a2d5-f7d2daa51f51').ACSettingIndex -eq 0) 'no password on waking'
+          Want ((Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU').AUOptions -eq 2) 'Windows Update only when chosen'
+          $v = (Get-Item $exe).VersionInfo
+          Write-Host "djay Wave $($v.ProductVersion) $($v.FileVersion)"
+          $smoke = Start-Process $exe -ArgumentList '--demo','--config',"$env:RUNNER_TEMP\box.json",'--smoke-test',"$env:RUNNER_TEMP\box.png" -Wait -PassThru
+          Want ($smoke.ExitCode -eq 0) 'the copied djay Wave starts'
+          if ($bad.Count) { throw "Wrong: $($bad -join '; ')" }
+      - name: Make it again (safe to run twice)
+        run: |
+          & ".\$env:BOX" -Yes -User DJ -Password $env:DJ_PASSWORD
+          if ($LASTEXITCODE -ne 0) { throw "exit $LASTEXITCODE" }
+      - name: Undo
+        run: |
+          & ".\$env:BOX" -Undo -Yes -User DJ
+          if ($LASTEXITCODE -ne 0) { throw "exit $LASTEXITCODE" }
+          $w = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+          if ($w.AutoAdminLogon -ne '0') { throw 'still signs in by itself' }
+          if (Test-Path 'HKLM:\SOFTWARE\Policies\Microsoft\Power\PowerSettings\0e796bdb-100d-47d6-a2d5-f7d2daa51f51') { throw 'the wake setting is still there' }
+          if ((Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' -ErrorAction SilentlyContinue).AUOptions) { throw 'the update setting is still there' }
+      - name: Check after undo
+        run: |
+          & ".\$env:BOX" -Check
+          if ($LASTEXITCODE -ne 0) { throw "exit $LASTEXITCODE" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: box-test
+          path: |
+            C:\ProgramData\DjayWave\box.log
+            ${{ runner.temp }}\box.png
+          if-no-files-found: warn
