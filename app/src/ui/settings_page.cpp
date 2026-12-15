@@ -405,13 +405,8 @@ void SettingsPage::build() {
 #endif
     if (wifiHere) {
         p->card(QStringLiteral("Network"));
-        p->row(QStringLiteral("Wi-Fi"), buttons({action(QStringLiteral("WI-FI…"), [this] { window_->showPage(QStringLiteral("wifi")); }),
-                                                 action(QStringLiteral("WINDOWS WI-FI"), [this] { window_->openWindowsWifi(); })}),
-               QStringLiteral("The networks around, and joining one with its password. WINDOWS WI-FI is Windows' own list, which works even "
-                              "when location is off; BACK TO WAVE at the top brings Wave back."));
-        p->row(QStringLiteral("Wi-Fi icon at the top opens"),
-               seg("wifi_picker", {{QStringLiteral("Wave's list"), QStringLiteral("wave")}, {QStringLiteral("Windows' list"), QStringLiteral("windows")}}),
-               QStringLiteral("Windows' list needs no location permission."));
+        p->row(QStringLiteral("Wi-Fi"), buttons({action(QStringLiteral("WI-FI…"), [this] { window_->showPage(QStringLiteral("wifi")); })}),
+               QStringLiteral("Windows' own Wi-Fi settings, shown inside Wave: the networks around, and joining one. DONE brings the decks back."));
     }
     p->card(QStringLiteral("Windows"));
     p->row(QStringLiteral("Use Windows"), buttons({action(QStringLiteral("DESKTOP"), [this] { window_->stepAway(QStringLiteral("Windows' desktop")); }),

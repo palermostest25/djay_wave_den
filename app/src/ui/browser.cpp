@@ -607,6 +607,7 @@ BrowserPage::BrowserPage(QWidget *parent)
     loads->setContentsMargins(14, 12, 14, 12);
     loads->addStretch(1);
     auto *decks = new QWidget;
+    decks->setObjectName("loadDecks");   // the bar's own grey behind the buttons, not a black strip
     deckRow_ = new QHBoxLayout(decks);
     deckRow_->setContentsMargins(0, 0, 0, 0);
     deckRow_->setSpacing(10);

@@ -115,28 +115,8 @@ QWidget#browser QHeaderView::section { background:#141414; color:#8a8a8a; border
                                        font-size:14px; font-weight:600; }
 QWidget#browser QLabel#message { background:#0d0d0d; color:#9aa3ad; font-size:15px; padding:6px 16px; border-top:1px solid #1d1d1d; }
 QWidget#browser QFrame#loadbar { background:#141414; border-top:1px solid #262626; }
+QWidget#browser QWidget#loadDecks { background:transparent; }
 QWidget#browser QWidget#sourcesPage { background:#0a0a0a; }
-QWidget#wifi { background:#0b0c0e; }
-QWidget#wifi QLabel, QWidget#wifi QWidget { background:transparent; }
-QWidget#wifi QFrame#card { background:#14161a; border:1px solid #1f2328; border-radius:16px; }
-QWidget#wifi QLabel#pageTitle { font-size:30px; font-weight:700; color:#ffffff; }
-QWidget#wifi QLabel#wifiSummary { font-size:18px; color:#ffcc66; }
-QWidget#wifi QLabel#wifiSummary[tone="ok"] { color:#9fe2b4; }
-QWidget#wifi QLabel#wifiName { font-size:26px; font-weight:700; color:#ffffff; }
-QWidget#wifi QLabel#rowHelp { font-size:16px; color:#8d96a0; }
-QWidget#wifi QLabel#wifiMessage { font-size:17px; color:#9fe2b4; }
-QWidget#wifi QLabel#wifiMessage[tone="warn"] { color:#ffcc66; }
-QWidget#wifi QPushButton { min-height:40px; font-size:17px; padding:6px 18px; }
-QWidget#wifi QPushButton#primary { color:#ffffff; background:#1a79eb; border-color:#1a79eb; }
-QWidget#wifi QPushButton#primary:disabled { color:#7b828b; background:#1d2026; border-color:#2a2e35; }
-QWidget#wifi QLineEdit { background:#1f1f1f; color:#fff; border:1px solid #333; border-radius:8px; padding:0 14px; font-size:21px;
-                         min-height:48px; selection-background-color:#1a79eb; }
-QWidget#wifi QLineEdit:focus { border:1px solid #1a79eb; }
-QWidget#wifi QFrame#locationBar { background:#3a2a0a; border:1px solid #c98a12; border-radius:12px; }
-QWidget#wifi QFrame#locationBar QLabel { color:#ffe2a8; font-size:17px; }
-QListWidget#networks { background:#14161a; border:1px solid #1f2328; border-radius:16px; outline:0; padding:6px; font-size:21px; color:#e8eaed; }
-QListWidget#networks::item { padding:6px 14px; margin:2px 0; border-radius:10px; }
-QListWidget#networks::item:selected { background:#1a79eb; color:#ffffff; }
 QWidget#keyboard { background:#111; border-top:1px solid #262626; }
 QWidget#keyboard QPushButton { background:#222; border:1px solid #333; border-radius:4px; font-size:19px; color:#f2f4f6; }
 QWidget#keyboard QPushButton:pressed, QWidget#keyboard QPushButton:checked { background:#1a79eb; }
@@ -220,6 +200,13 @@ Segmented::Segmented(const std::vector<std::pair<QString, QVariant>> &options, c
 QVariant Segmented::value() const {
     for (const auto &[b, data] : buttons_) if (b->isChecked()) return data;
     return {};
+}
+
+void Segmented::clear() {
+    for (auto &[b, data] : buttons_) {
+        b->setChecked(false);
+        mark(b, "selected", false);
+    }
 }
 
 void Segmented::setValue(const QVariant &value, bool notify) {

@@ -48,7 +48,11 @@ were done there.
 
 ## State of the app
 
-**Read START_HERE.md for the task.** Releases are published without asking the owner. v1.7.1: the PLAYER panel is its own sheet (ui/player_panel) with ALL
+**Read START_HERE.md for the task.** Releases are published without asking the owner. v1.7.2: Wave's own Wi-Fi page and all its
+location code are gone (the owner's laptop kept location "disabled by an administrator"); the Wi-Fi icon opens Windows'
+Wi-Fi settings taken into a Wave page (host/embed, ui/windows_page), so the desktop isn't seen. The PLAYER panel is back
+to 1.7.0's look (label and choice rows) with a SET FOR row (ALL or one deck) instead of 1.7.1's rounded sheet, which the
+owner disliked. The browser's LOAD buttons no longer sit on a black strip. v1.7.1: the PLAYER panel is its own sheet (ui/player_panel) with ALL
 and a tab per deck; the ±range is off the deck; JOG MODE is gone (it set the wrong switch, and the owner doesn't want it). Location: still "disabled by an admin" on the owner's laptop after
 1.6.2's FIX LOCATION, so FIX LOCATION now names what blocks it (host/wifi.cpp `locationBlockers`), also sets the location
 sensor override (`Sensor\Overrides\{BFA794E4-…}` `SensorPermissionState`, the usual privacy-tool switch), the location

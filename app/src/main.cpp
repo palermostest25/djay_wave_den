@@ -249,7 +249,9 @@ int main(int argc, char **argv) {
     if (smokeTest)
         QTimer::singleShot(qEnvironmentVariableIntValue("WAVE_SMOKE_MS") > 0 ? qEnvironmentVariableIntValue("WAVE_SMOKE_MS") : 900, &window, [&window, &app, path = args.value(smoke)] {
             QDir().mkpath(QFileInfo(path).absolutePath());
-            const bool ok = window.isVisible() && window.grab().save(path);
+            // WAVE_SMOKE_SCREEN: the whole screen, with any window of Windows' that Wave shows inside itself.
+            const bool screen = qEnvironmentVariableIsSet("WAVE_SMOKE_SCREEN") && window.screen();
+            const bool ok = window.isVisible() && (screen ? window.screen()->grabWindow(0) : window.grab()).save(path);
             window.close();
             app.exit(ok ? 0 : 1);
         });

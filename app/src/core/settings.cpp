@@ -24,7 +24,7 @@ const std::map<QString, QVariant> &viewDefaults() {
         {"bar_numbers", true}, {"settings_scale", 1.0}, {"always_on_top", true}, {"refresh_hz", 60}, {"style", "Rekordbox"},
         {"sleep_minutes", 15.0}, {"settings_version", Settings::kVersion}, {"tap_to_open", "single"}, {"sampler_zoom", true},
         {"sampler_zoom_reverse", false}, {"touch_keyboard_off", true}, {"touch_keyboard_restore", QVariant()},
-        {"dim", 1.0}, {"battery", true}, {"master_bpm", true}, {"keyboard", "wave"}, {"wifi_picker", "wave"},
+        {"dim", 1.0}, {"battery", true}, {"master_bpm", true}, {"keyboard", "wave"},
         // djay
         {"osc_port", 10000},          // where djay's OSC is sent (djay: Settings > OSC)
         {"osc_offset_ms", 0},         // the waveforms ahead (+) or behind (-) djay's reported playhead, for audio latency

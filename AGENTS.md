@@ -156,13 +156,12 @@ black screen, controller events, watch tick that also runs the idle logic).
   `host::power::sleep()`. **On Modern Standby machines (Surface) a sleep request hibernates, so `sleep()` only turns the
   screen off there**; computers with S3 are suspended. djay's open audio keeps Windows from idling to sleep, which is
   why Wave does it itself.
-- **Wi-Fi** (`core/wifi`: security, password rules, the WLAN profile XML, list order, a demo backend;
-  `host/wifi`: Windows' Native Wifi, wlanapi; `ui/wifi_page`): the toolbar icon polls every 10 s off the GUI thread; the
-  page scans when shown. A join with a new password writes a profile for all users (falling back to this user's own),
-  waits for Windows' connection notification, and deletes the profile again if it failed. `--demo` uses the demo backend.
-  Windows 11 24H2 answers ERROR_ACCESS_DENIED to the network list unless the app may use location: then the page shows
-  the saved networks and ALLOW LOCATION (HKCU ConsentStore\location and its NonPackaged value); the box script allows it
-  machine-wide.
+- **Wi-Fi**: Wave has no network list of its own (Windows 11 hides the list from apps without location, which the
+  owner's laptop has locked). The icon (`host/wifi` `status()`, wlanapi, polled every 10 s off the GUI thread) only shows
+  the connection; tapping it opens `ms-settings:network-wifi` while Wave is on top, then `host/embed` takes Settings'
+  window (ApplicationFrameWindow around SystemSettings.exe) into the WI-FI page (`ui/windows_page`): owned by Wave, its
+  frame removed, its caption buttons cut away by a window region, kept on the page's rectangle every 250 ms. DONE or
+  ESC closes it. If Settings never appears in 10 s, it falls back to stepAway with BACK TO WAVE.
 - **Brightness** (`host/brightness`): backlight through WMI (COM, on one worker thread, latest value wins, so the slider
   is smooth) or DDC/CI, else Wave's own dimmer (`dim` setting).
 - **Stepping away** (`MainWindow::stepAway`/`backToWave`): Wave off the top (minimised for the desktop), Explorer started
@@ -206,8 +205,8 @@ files under `.github/workflows/` needs the `workflow` scope on the token; withou
 - Never run on a real Windows IoT PC: the DJ account switch, Explorer behind Wave, SIGN OUT, djay on a second account.
   The box script's Shell Launcher, Keyboard Filter, boot logo and after-restart parts likewise (GitHub's Windows machine is
   Windows Server: test-box.yml covers the rest of it for real, the simple box included).
-- Wi-Fi joining has only run against the demo backend: the wlanapi code compiles in CI but has not joined a real network.
-  The location fix (ERROR_ACCESS_DENIED) and the WMI brightness rewrite are likewise compiled, not tried on the Surface.
+- Windows' Settings inside Wave (host/embed) has not run on a real screen: CI only compiles it. The WMI brightness
+  rewrite is likewise compiled, not tried on the Surface.
 - BACK TO WAVE has only run offscreen in the tests, not over a real Microsoft Store window.
 - Real sleep and wake on the tablet; the real backlight path (WMI) on the Surface.
 - The controller was tested with a simulated DDJ-FLX10 (djay's own packet processor fed bytes), not the hardware.

@@ -15,7 +15,7 @@
 #include "ui/settings_page.h"
 #include "ui/setup_guide.h"
 #include "ui/widgets.h"
-#include "ui/wifi_page.h"
+#include "ui/windows_page.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -235,7 +235,7 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
     wifiButton_->setIcon(wifiIcon(0, true));
     wifiButton_->setIconSize(QSize(28, 28));
     wifiButton_->setAccessibleName(QStringLiteral("Wi-Fi"));
-    wifiButton_->setToolTip(QStringLiteral("Wi-Fi: the networks around, and joining one"));
+    wifiButton_->setToolTip(QStringLiteral("Wi-Fi: Windows' Wi-Fi settings, inside Wave"));
     wifiButton_->hide();
     top->addWidget(wifiButton_);
     brightnessButton_ = toolbarButton(QString(), [this] { openBrightness(); });
@@ -315,18 +315,12 @@ MainWindow::MainWindow(Session *session, QWidget *parent)
     pages_->addWidget(browser_);
     settings_ = new SettingsPage(this);
     pages_->addWidget(settings_);
-    wifi_ = session_->demo() ? std::make_shared<wifi::DemoBackend>() : host::wifi::system();
-    if (wifi_) {
-        wifiPage_ = new WifiPage(wifi_);
-        connect(wifiPage_, &WifiPage::closeRequested, this, &MainWindow::toggleWifi);
-        connect(wifiPage_, &WifiPage::statusChanged, this, &MainWindow::showWifi);
-        connect(wifiPage_, &WifiPage::windowsWifiRequested, this, &MainWindow::openWindowsWifi);
-        // Windows' administrator prompt must not open behind an always-on-top Wave.
-        connect(wifiPage_, &WifiPage::adminPrompt, this,
-                [this](bool showing) { setOnTop(!showing && session_->settings.flag("always_on_top")); });
-        pages_->addWidget(wifiPage_);
-        QTimer::singleShot(1500, this, &MainWindow::pollWifi);
-    }
+    wifiPage_ = new WindowsPage;
+    wifiPage_->setTitle(QStringLiteral("WI-FI"));
+    connect(wifiPage_, &WindowsPage::done, this, &MainWindow::closeWindowsWifi);
+    pages_->addWidget(wifiPage_);
+    connect(&embedTimer_, &QTimer::timeout, this, &MainWindow::keepWindowsWifi);
+    QTimer::singleShot(1500, this, &MainWindow::pollWifi);
     layout->addWidget(pages_, 1);
     dimmer_ = new Dimmer(root_, [this] { const double d = session_->settings.number("dim"); return d > 0 ? d : 1.0; });
 
@@ -630,7 +624,7 @@ void MainWindow::openBrightness() {
 }
 
 void MainWindow::openPlayer(int deck) {
-    // A deck's player settings in djay, as a CDJ-3000's touch screen has them (ui/player_panel).
+    // A deck's player settings in djay, ALL decks or one (ui/player_panel).
     if (!session_->bridgeConnected()) return;
     auto *panel = new PlayerPanel(session_, deck, this);
     panel->adjustSize();
@@ -684,7 +678,7 @@ void MainWindow::openChip() {
 
 void MainWindow::syncNav() {
     mark(browseButton_, "selected", pages_->currentWidget() == browser_);
-    if (wifiButton_) mark(wifiButton_, "selected", wifiPage_ && pages_->currentWidget() == wifiPage_);
+    if (wifiButton_) mark(wifiButton_, "selected", pages_->currentWidget() == wifiPage_);
     mark(djayButton_, "selected", djayShown_);
     mark(settingsButton_, "selected", pages_->currentWidget() == settings_);
 #ifdef Q_OS_WIN
@@ -701,29 +695,102 @@ void MainWindow::toggleSettings() {
 }
 
 void MainWindow::openWindowsWifi() {
-    // Windows' own list of networks: its quick panel where the taskbar runs, else Settings' Wi-Fi page (a box without
-    // the taskbar). Windows' own lists need no location permission.
-    QString uri = QStringLiteral("ms-settings:network-wifi");
+    // Windows' own Wi-Fi settings (they need no location permission), inside Wave as Rekordbox Wave shows Rekordbox's
+    // windows: the page comes up, Settings opens behind Wave (which is on top meanwhile, so the desktop is never seen),
+    // and its window is taken into the page, without its frame (host/embed).
+    if (djayShown_) leaveDjay();
+    qCInfo(lcWindow) << "WI-FI: Windows' Wi-Fi settings, inside Wave";
+    pages_->setCurrentWidget(wifiPage_);
+    syncNav();
 #ifdef Q_OS_WIN
-    if (FindWindowW(L"Shell_TrayWnd", nullptr)) uri = QStringLiteral("ms-availablenetworks:");
+    wifiPage_->setStatus(QStringLiteral("Opening Windows' Wi-Fi settings…"));
+    setOnTop(true);
+    allowKeyboard();   // Windows' keyboard for a network's password
+    embedWaitUntil_ = now() + 10;
+    QDesktopServices::openUrl(QUrl(QStringLiteral("ms-settings:network-wifi")));
+    embedTimer_.start(100);
+#else
+    wifiPage_->setStatus(QStringLiteral("Windows' Wi-Fi settings open here, inside Wave, on Windows."));
 #endif
-    qCInfo(lcWindow) << "Windows' Wi-Fi list:" << uri;
-    stepAway(QStringLiteral("Windows' Wi-Fi"), uri);
+}
+
+QRect MainWindow::windowsSpace() const {
+    QWidget *space = wifiPage_->space();
+    const double ratio = devicePixelRatioF();
+    const QRect r(space->mapTo(this, QPoint(0, 0)), space->size());
+    return QRect(qRound(r.x() * ratio), qRound(r.y() * ratio), qRound(r.width() * ratio), qRound(r.height() * ratio));
+}
+
+void MainWindow::keepWindowsWifi() {
+    if (pages_->currentWidget() != wifiPage_) { closeWindowsWifi(); return; }
+    if (isMinimized()) return;   // Windows hides it with Wave
+    if (!embedded_) {
+        if (const quintptr found = host::embed::settingsWindow()) {
+            embedded_ = host::embed::take(found, quintptr(winId()), windowsSpace());
+            if (embedded_) {
+                qCInfo(lcWindow) << "Windows' Wi-Fi settings are inside Wave";
+                wifiPage_->setStatus({});
+                setOnTop(session_->settings.flag("always_on_top"));   // it is Wave's now: above Wave either way
+                embedTimer_.start(250);
+            }
+        } else if (now() > embedWaitUntil_) {   // never came up: Windows' list as before, BACK TO WAVE on top
+            qCWarning(lcWindow) << "Windows' Settings did not open: Windows' Wi-Fi list instead";
+            embedTimer_.stop();
+            pages_->setCurrentWidget(canvas_);
+            syncNav();
+            QString uri = QStringLiteral("ms-settings:network-wifi");
+#ifdef Q_OS_WIN
+            if (FindWindowW(L"Shell_TrayWnd", nullptr)) uri = QStringLiteral("ms-availablenetworks:");
+#endif
+            stepAway(QStringLiteral("Windows' Wi-Fi"), uri);
+        }
+        return;
+    }
+    if (!host::embed::alive(embedded_->hwnd)) {   // closed from Windows' side
+        embedded_.reset();
+        closeWindowsWifi();
+        return;
+    }
+    host::embed::place(embedded_->hwnd, quintptr(winId()), windowsSpace());
+}
+
+void MainWindow::closeWindowsWifi() {
+    const bool waiting = embedTimer_.isActive() && !embedded_;
+    embedTimer_.stop();
+    if (waiting) {   // left before Settings came up: it isn't left open behind Wave
+        embedWaitUntil_ = 0;
+        QTimer::singleShot(2000, this, [this] {
+            if (embedded_) return;
+            if (const quintptr w = host::embed::settingsWindow()) host::embed::close(w);
+        });
+    }
+    if (embedded_) {
+        qCInfo(lcWindow) << "Closing Windows' Wi-Fi settings";
+        const host::embed::Embedded taken = *embedded_;
+        embedded_.reset();
+        host::embed::close(taken.hwnd);
+        // Still there a moment later (it didn't close): its frame back, so it is an ordinary window again.
+        QTimer::singleShot(1500, [taken] { if (host::embed::alive(taken.hwnd)) host::embed::giveBack(taken); });
+    }
+    closeDjayKeyboard();
+    setOnTop(session_->settings.flag("always_on_top"));
+    if (pages_->currentWidget() != wifiPage_) return;
+    pages_->setCurrentWidget(canvas_);
+    syncNav();
+    comeBack();
+    canvas_->setFocus();
+    canvas_->update();
+    paceFrames();
 }
 
 void MainWindow::toggleWifi() {
-    if (!wifiPage_) return;
-    const bool opening = pages_->currentWidget() != wifiPage_;
-    if (opening && session_->settings.text("wifi_picker") == QLatin1String("windows")) { openWindowsWifi(); return; }
-    qCInfo(lcWindow) << (opening ? "Opening" : "Closing") << "WI-FI";
-    pages_->setCurrentWidget(opening ? static_cast<QWidget *>(wifiPage_) : canvas_);
-    syncNav();
-    if (!opening) { canvas_->setFocus(); canvas_->update(); paceFrames(); }
+    if (pages_->currentWidget() == wifiPage_) closeWindowsWifi();
+    else openWindowsWifi();
 }
 
 void MainWindow::pollWifi() {
-    // Off the GUI thread: Windows' Wi-Fi service can be slow to answer. Not while the page asks for itself.
-    if (!wifi_ || wifiPolling_ || (wifiPage_ && wifiPage_->isVisible())) return;
+    // Off the GUI thread: Windows' Wi-Fi service can be slow to answer.
+    if (wifiPolling_) return;
     wifiPolling_ = true;
     auto *watcher = new QFutureWatcher<wifi::Status>(this);
     connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher] {
@@ -731,7 +798,14 @@ void MainWindow::pollWifi() {
         showWifi(watcher->result());
         watcher->deleteLater();
     });
-    watcher->setFuture(QtConcurrent::run([backend = wifi_] { return backend->status(false); }));
+    watcher->setFuture(QtConcurrent::run([demo = session_->demo()] {
+        if (!demo) return host::wifi::status();
+        wifi::Status s;   // the demo's: connected to a booth network
+        s.available = s.online = true;
+        s.connected = QStringLiteral("Booth");
+        s.signal = 80;
+        return s;
+    }));
 }
 
 void MainWindow::showWifi(const wifi::Status &s) {
@@ -749,7 +823,7 @@ void MainWindow::showWifi(const wifi::Status &s) {
 }
 
 void MainWindow::showPage(const QString &name) {
-    if (name == QLatin1String("wifi")) { if (wifiPage_ && pages_->currentWidget() != wifiPage_) toggleWifi(); return; }
+    if (name == QLatin1String("wifi")) { if (pages_->currentWidget() != wifiPage_) openWindowsWifi(); return; }
     if (name == QLatin1String("browser")) { if (pages_->currentWidget() != browser_) toggleBrowser(); return; }
     if (name == QLatin1String("guide")) { openGuide(); return; }
     if (pages_->currentWidget() != settings_) toggleSettings();
@@ -779,9 +853,8 @@ void MainWindow::escape() {
         else if (!browser_->goBack()) toggleBrowser();
     } else if (pages_->currentWidget() == settings_) {
         toggleSettings();
-    } else if (wifiPage_ && pages_->currentWidget() == wifiPage_) {
-        if (wifiPage_->keyboardShown()) wifiPage_->hideKeyboard();
-        else toggleWifi();
+    } else if (pages_->currentWidget() == wifiPage_) {
+        closeWindowsWifi();
     } else if (isFullScreen()) {
         toggleFullscreen();
     }
@@ -1160,7 +1233,7 @@ void MainWindow::watch() {
     grabController();
     const double t = now();
     // Back in front after djay took the screen to load a track.
-    if (t < reclaimUntil_ && !isActiveWindow() && !djayShown_) comeBack();
+    if (t < reclaimUntil_ && !isActiveWindow() && !djayShown_ && !embedded_) comeBack();
     const uint32_t pid = host::djayPid();
     if (!pid && djayShown_) {   // djay was closed from its own window: nothing to stand in front of
         leaveDjay();
@@ -1445,7 +1518,6 @@ void MainWindow::backToWave() {
     reclaimUntil_ = now() + 4;
     comeBack();   // shown again as it was (full screen on its monitor), on top
     grabController();
-    if (wifiPage_ && pages_->currentWidget() == wifiPage_) wifiPage_->refresh(true);   // after LOCATION SETTINGS
 }
 
 void MainWindow::firstRun() {
@@ -1479,7 +1551,6 @@ void MainWindow::setOnTop(bool on) {
 void MainWindow::changeEvent(QEvent *e) {
     // Back in Wave after djay was shown: on top again.
     if (e->type() == QEvent::ActivationChange && isActiveWindow()) {
-        const bool wasAway = steppedAway();
         steppedBack_ = false;
         keepAway_.stop();
         if (awayButton_) awayButton_->hide();   // back by the taskbar, Alt+Tab or BACK TO WAVE
@@ -1487,7 +1558,6 @@ void MainWindow::changeEvent(QEvent *e) {
         closeDjayKeyboard();   // after a Windows window too
         showDjayButtons(false);
         setOnTop(session_->settings.flag("always_on_top"));
-        if (wasAway && wifiPage_ && pages_->currentWidget() == wifiPage_) wifiPage_->refresh(true);
     }
     if (e->type() == QEvent::WindowStateChange) {
         paceFrames();
@@ -1808,6 +1878,9 @@ void MainWindow::closeEvent(QCloseEvent *e) {
         return;
     }
     qCInfo(lcWindow) << "Wave is closing";
+    embedTimer_.stop();
+    if (embedded_) host::embed::close(embedded_->hwnd);   // Windows' Wi-Fi settings go with Wave
+    embedded_.reset();
     keepAwake(false);
     fieldTimer_.stop();
     closeDjayKeyboard();

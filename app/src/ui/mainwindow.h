@@ -6,6 +6,7 @@
 #include "app/gig.h"
 #include "app/updater.h"
 #include "core/wifi.h"
+#include "host/embed.h"
 #include "core/idle.h"
 #include "host/midi.h"
 
@@ -33,7 +34,7 @@ class Canvas;
 class BrowserPage;
 class SettingsPage;
 class SetupGuide;
-class WifiPage;
+class WindowsPage;
 class Segmented;
 
 class MainWindow : public QMainWindow {
@@ -61,8 +62,7 @@ public:
     void changeFullscreen(bool on);
     void zoomBy(double factor);
     void toggleSettings();
-    void toggleWifi();                    // WI-FI: the networks around, and joining one
-    WifiPage *wifiPage() const { return wifiPage_; }
+    void toggleWifi();                    // WI-FI: Windows' own Wi-Fi settings, shown inside Wave
     void showPage(const QString &name);   // "settings", "browser" or a settings page by name
     void showDjay();                      // djay in front; the WAVE button over it comes back
     void openStreaming(const QString &source);   // djay in front with its library on "beatport" or "spotify"
@@ -80,7 +80,8 @@ public:
     // Out of the way so Windows can be used (the desktop, the Store, Settings), djay and Wave still running; BACK TO
     // WAVE stays at the top of the screen and puts Wave back as it was. ``open`` is what to show ({} = the desktop).
     void stepAway(const QString &what, const QString &open = {});
-    void openWindowsWifi();               // Windows' own list of networks (needs no location), BACK TO WAVE on top
+    void openWindowsWifi();               // Windows' Wi-Fi settings taken into Wave's WI-FI page (host/embed)
+    void closeWindowsWifi();              // DONE: closed, and the decks again
     void backToWave();
     bool steppedAway() const;   // BACK TO WAVE is showing
     void toggleKeyboard();
@@ -134,6 +135,8 @@ private:
     void openPlayer(int deck);   // a deck's player settings in djay, as on a CDJ: quantize, master tempo, range...
     void pollWifi();                      // what Windows says about Wi-Fi now, for the toolbar's icon
     void showWifi(const wifi::Status &status);
+    void keepWindowsWifi();               // finds Windows' window, then keeps it filling the page
+    QRect windowsSpace() const;           // the page's space for it, in physical pixels inside Wave
     void offerUpdate();
     void ensureDisplay();
     void bind(QScreen *screen);
@@ -162,8 +165,10 @@ private:
     BrowserPage *browser_;
     SettingsPage *settings_ = nullptr;
     SetupGuide *guide_ = nullptr;
-    std::shared_ptr<wifi::Backend> wifi_;  // Windows' Wi-Fi (the demo's in --demo); none elsewhere
-    WifiPage *wifiPage_ = nullptr;
+    WindowsPage *wifiPage_ = nullptr;
+    QTimer embedTimer_;
+    std::optional<host::embed::Embedded> embedded_;   // Windows' window, while it is inside Wave
+    double embedWaitUntil_ = 0;
     bool wifiPolling_ = false;
     int wifiTick_ = 0;
     QWidget *dimmer_;

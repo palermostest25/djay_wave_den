@@ -46,6 +46,7 @@ public:
     Segmented(const std::vector<std::pair<QString, QVariant>> &options, const QVariant &value, QWidget *parent = nullptr);
     QVariant value() const;
     void setValue(const QVariant &value, bool notify = false);
+    void clear();   // none chosen (as when the decks it stands for differ)
 
 signals:
     void changed(const QVariant &value);

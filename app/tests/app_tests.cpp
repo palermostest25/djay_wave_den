@@ -13,7 +13,6 @@
 #include "ui/mainwindow.h"
 #include "ui/player_panel.h"
 #include "ui/widgets.h"
-#include "ui/wifi_page.h"
 
 #include <QApplication>
 #include <QFile>
@@ -79,58 +78,6 @@ class AppTests : public QObject {
     Q_OBJECT
 
 private slots:
-    void wifiPageJoinsANetwork() {
-        auto backend = std::make_shared<wifi::DemoBackend>();
-        WifiPage page(backend);
-        page.setStyleSheet(styleSheet(1.0));
-        page.resize(1280, 760);
-        page.show();
-        QVERIFY(QTest::qWaitForWindowExposed(&page));
-        QTRY_COMPARE_WITH_TIMEOUT(page.list()->count(), 3, 5000);
-        QCOMPARE(page.list()->item(0)->data(Qt::UserRole).toString(), QString("Booth"));   // the joined one first
-        QCOMPARE(page.status().connected, QString("Booth"));
-        // a secured network: its password asked for, and checked before Windows sees it
-        page.select("Office 5G");
-        QVERIFY(page.password()->isVisible());
-        QVERIFY(page.keyboardShown());
-        page.password()->setText("short");
-        page.join();
-        QVERIFY(page.message()->text().contains("at least 8"));
-        if (const QByteArray keys = qgetenv("WAVE_TEST_SHOT_WIFI_KEYS"); !keys.isEmpty()) page.grab().save(QString::fromLocal8Bit(keys));
-        page.password()->setText("long enough");
-        page.join();
-        QTRY_VERIFY_WITH_TIMEOUT(!page.busy(), 5000);
-        QTRY_COMPARE_WITH_TIMEOUT(page.status().connected, QString("Office 5G"), 5000);
-        QVERIFY(page.message()->text().contains("Connected to Office 5G"));
-        QVERIFY(page.password()->text().isEmpty());
-        const QByteArray shot = qgetenv("WAVE_TEST_SHOT_WIFI");
-        page.select("Club Guest");
-        if (!shot.isEmpty()) page.grab().save(QString::fromLocal8Bit(shot));
-        // an open network joins with no password
-        QVERIFY(!page.password()->isVisible());
-        page.join();
-        QTRY_COMPARE_WITH_TIMEOUT(page.status().connected, QString("Club Guest"), 5000);
-        // forgetting a saved one
-        page.select("Office 5G");
-        page.forget();
-        QTRY_VERIFY_WITH_TIMEOUT(!page.busy(), 5000);
-        QTRY_VERIFY_WITH_TIMEOUT(page.message()->text().contains("forgotten"), 5000);
-    }
-
-    void wifiPageSaysAWrongPassword() {
-        auto backend = std::make_shared<wifi::DemoBackend>();
-        WifiPage page(backend);
-        page.show();
-        QTRY_COMPARE_WITH_TIMEOUT(page.list()->count(), 3, 5000);
-        page.select("Office 5G");
-        page.password()->setText("wrongpassword");
-        page.join();
-        QTRY_VERIFY_WITH_TIMEOUT(!page.busy(), 5000);
-        QVERIFY2(page.message()->text().contains("Not connected: The password is wrong"), qPrintable(page.message()->text()));
-        QCOMPARE(page.password()->text(), QString("wrongpassword"));   // kept, to correct
-        QCOMPARE(page.status().connected, QString("Booth"));
-    }
-
     void playerPanelAllAndEachDeck() {
         // ALL lights a setting only when every deck has it (half when some do); a deck's tab shows that deck alone.
         QTemporaryDir dir;
@@ -141,82 +88,38 @@ private slots:
         };
         session.bridgeState(QJsonArray{deck(1, 1, 1, 4), deck(2, 1, 0, 4)});
         PlayerPanel panel(&session, -1);
+        panel.setStyleSheet(styleSheet(1.0));
         panel.show();
         QVERIFY(QTest::qWaitForWindowExposed(&panel));
-        auto lit = [&](const QString &text) {
-            for (auto *b : panel.findChildren<QPushButton *>()) if (b->text() == text) return b->property("lit").toString();
-            return QStringLiteral("missing");
-        };
-        QCOMPARE(lit("ALL"), QString("on"));
-        QCOMPARE(lit("QUANTIZE"), QString("on"));
-        QCOMPARE(lit("MASTER\nTEMPO"), QString("some"));
-        QCOMPARE(lit("SLIP"), QString("off"));
-        QCOMPARE(lit("4"), QString("on"));
-        QCOMPARE(lit(QString::fromUtf8("±8")), QString("on"));
-        QCOMPARE(lit("DECK 3"), QString("missing"));   // djay didn't report it
+        auto chosen = [&](const QString &what) { return panel.row(what)->value(); };
+        QCOMPARE(chosen("decks").toInt(), -1);                 // ALL
+        QCOMPARE(chosen("quantize").toDouble(), .5);            // both decks: on at 1/2
+        QVERIFY(!chosen("keylock").isValid());                  // the decks differ: none chosen
+        QCOMPARE(chosen("slip").toDouble(), 0.0);
+        QCOMPARE(chosen("jump").toDouble(), 4.0);
+        QCOMPARE(chosen("range").toDouble(), .08);
+        QVERIFY(panel.findChildren<QPushButton *>().size() > 0);
+        for (auto *b : panel.findChildren<QPushButton *>()) QVERIFY(b->text() != "DECK 3");   // djay didn't report it
         if (const QByteArray shot = qgetenv("WAVE_TEST_SHOT_PLAYER"); !shot.isEmpty()) panel.grab().save(QString::fromLocal8Bit(shot));
         panel.showDeck(1);
-        QCOMPARE(lit("DECK 2"), QString("on"));
-        QCOMPARE(lit("MASTER\nTEMPO"), QString("off"));
+        QCOMPARE(chosen("decks").toInt(), 1);
+        QCOMPARE(chosen("keylock").toDouble(), 0.0);
     }
 
-    void wifiPageAsksForLocation() {
-        // Windows 11 lists the networks around only to apps allowed location: the saved ones stay, with the way to allow it.
-        auto backend = std::make_shared<wifi::DemoBackend>();
-        backend->locationOff = true;
-        WifiPage page(backend);
-        page.setStyleSheet(styleSheet(1.0));
-        page.resize(1280, 760);
-        page.show();
-        QVERIFY(QTest::qWaitForWindowExposed(&page));
-        QTRY_VERIFY_WITH_TIMEOUT(page.status().needsLocation, 5000);
-        auto *bar = page.findChild<QWidget *>("locationBar");
-        QVERIFY(bar);
-        QTRY_VERIFY_WITH_TIMEOUT(bar->isVisible(), 5000);
-        QCOMPARE(page.list()->count(), 1);   // only the saved one, Booth
-        QCOMPARE(page.status().connected, QString("Booth"));
-        QSignalSpy windows(&page, &WifiPage::windowsWifiRequested);
-        for (auto *b : page.findChildren<QPushButton *>()) if (b->text() == "WINDOWS WI-FI") b->click();
-        QCOMPARE(windows.count(), 1);
-        if (const QByteArray shot = qgetenv("WAVE_TEST_SHOT_WIFI_LOCATION"); !shot.isEmpty()) page.grab().save(QString::fromLocal8Bit(shot));
-        page.allowLocation();
-        QTRY_COMPARE_WITH_TIMEOUT(page.list()->count(), 3, 5000);
-        QVERIFY(!bar->isVisible());
-    }
-
-    void wifiPageShowsConnectedWhenWindowsHidesSsid() {
-        // On Windows 11 24H2, current-connection queries can also be refused without location: the adapter is still
-        // known to be connected, and saved networks stay listed without a fake 0/4 signal.
-        struct HiddenSsid : wifi::Backend {
-            wifi::Status status(bool) override {
-                wifi::Status s;
-                s.available = true;
-                s.online = true;
-                s.needsLocation = true;
-                s.locationLocked = true;
-                s.why = QStringLiteral("Windows shows the networks around only when Wave may use location.");
-                wifi::Network saved{QStringLiteral("Booth"), 0, wifi::Security::Wpa2Personal, true, false, true, QStringLiteral("Booth")};
-                s.networks = {saved};
-                return s;
-            }
-            QString join(const wifi::Network &, const QString &) override { return {}; }
-            QString leave() override { return {}; }
-            QString forget(const wifi::Network &) override { return {}; }
-        };
-        WifiPage page(std::make_shared<HiddenSsid>());
-        page.setStyleSheet(styleSheet(1.0));
-        page.resize(1280, 760);
-        page.show();
-        QVERIFY(QTest::qWaitForWindowExposed(&page));
-        QTRY_VERIFY_WITH_TIMEOUT(page.status().needsLocation, 5000);
-        auto *summary = page.findChild<QLabel *>("wifiSummary");
-        QVERIFY(summary);
-        QVERIFY2(summary->text().contains("Connected"), qPrintable(summary->text()));
-        QCOMPARE(page.list()->count(), 1);
-        page.select("Booth");
-        auto *details = page.findChild<QLabel *>("rowHelp");
-        QVERIFY(details);
-        QVERIFY2(!details->text().contains("Signal 0 of 4"), qPrintable(details->text()));
+    void wifiIsWindowsOwnInsideWave() {
+        // The Wi-Fi icon opens a page of Wave that Windows' Wi-Fi settings fill; ESC (or DONE) brings the decks back.
+        QTemporaryDir dir;
+        Session session(dir.filePath("settings.json"), true);
+        MainWindow window(&session);
+        window.resize(1280, 800);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        auto *pages = window.findChild<QStackedWidget *>();
+        QVERIFY(pages);
+        window.showPage("wifi");
+        QCOMPARE(pages->currentWidget()->objectName(), QString("windowsPage"));
+        QTest::keyClick(&window, Qt::Key_Escape);
+        QVERIFY(pages->currentWidget()->objectName() != QString("windowsPage"));
     }
 
     void stepAwayAndBackToWave() {

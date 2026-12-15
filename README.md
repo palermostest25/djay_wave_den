@@ -106,14 +106,14 @@ no longer hidden at automatic sign-in, so you may see it briefly at startup. Swi
   the loop.
   Each deck's panel shows djay's **SYNC**, **MASTER** and **KEY SYNC** (lit while djay says the deck's key matches). A
   new streaming track says **Loading** until djay has fetched and analysed it.
-- **Player settings, as on a CDJ-3000**: tap a deck's title in the panel at the bottom. **QUANTIZE**, **MASTER TEMPO**
-  (djay's key lock) and **SLIP** tiles, the quantize beat, the **BEAT JUMP** length and
-  the **TEMPO RANGE** (±4 to ±75%, one for every deck in djay). **ALL** sets every deck; a deck's own tab then changes
-  just that deck. They are djay's own settings, so the controller and djay show the same. The deck lights **Q**, **MT**
+- **Player settings, as on a CDJ-3000**: tap a deck's title in the panel at the bottom. **QUANTIZE** (off or its beat
+  value), **MASTER TEMPO** (djay's key lock), the **TEMPO RANGE** (±4 to ±75%, one for every deck in djay), the
+  **BEAT JUMP** length and **SLIP**. **SET FOR: ALL** sets every deck; choosing one deck then changes just that deck
+  (under ALL, a row the decks differ on has nothing chosen). They are djay's own settings, so the controller and djay show the same. The deck lights **Q**, **MT**
   and **SLIP** while they are on.
-- **Wi-Fi**: the Wi-Fi icon at the top, or Settings › System. Windows 11 lists the networks around only to apps allowed
-  location: **FIX LOCATION** turns it on (and says what kept it off), **WINDOWS WI-FI** opens Windows' own list, which
-  needs no location. Settings can make the icon open Windows' list instead.
+- **Wi-Fi**: the Wi-Fi icon at the top, or Settings › System, opens Windows' own Wi-Fi settings inside Wave (as
+  Rekordbox Wave shows Rekordbox's windows): no desktop, and no location permission needed. Windows' touch keyboard
+  comes up for a password. **DONE** brings the decks back.
 - **Browser**: djay's library (tracks, playlists, artists, keys, history), your Rekordbox collection, and USB sticks
   with a Rekordbox export (plug them in at any time), with search. **LOAD 1-4** puts a track on that deck and closes
   the browser. A playing deck is never loaded onto.
@@ -131,11 +131,6 @@ no longer hidden at automatic sign-in, so you may see it briefly at startup. Swi
 - **Sleep**: the screen stays on while a deck plays. With every deck stopped and nothing touched for 15 minutes, Wave
   warns for 30 seconds, blacks the screen (touch to bring it back) and puts the computer to sleep. Change the time, or
   choose Never, in Settings > System.
-- **WI-FI** (the signal icon at the top, or Settings › System): the networks around, with their signal. Tap one, type
-  its password on Wave's keyboard (#+= for symbols), **CONNECT**. A wrong password says so and isn't kept;
-  **DISCONNECT** and **FORGET** too. Networks that ask for a user name as well (work, university) are joined once in
-  Windows' settings (X › DESKTOP), then they join from here. Windows 11 lists the networks around only to apps allowed
-  to use location: if it isn't, the page says so, keeps the saved networks, and **ALLOW LOCATION** turns it on.
 - **Using Windows without leaving Wave** (X › DESKTOP or STORE UPDATES, or Settings › System › Windows): Wave steps
   aside with djay still running, for djay's update in the Microsoft Store or a Windows setting. **BACK TO WAVE** stays at
   the top of the screen and puts Wave back as it was, nothing restarted.

@@ -1,49 +1,39 @@
-// The player settings a CDJ-3000 has on its touch screen, for djay's decks: QUANTIZE and its beat value, MASTER TEMPO
-// (djay's key lock), SLIP, BEAT JUMP and the TEMPO RANGE. ALL sets every deck at once; a deck's own tab then changes
-// just that deck. What is lit is djay's own state, and follows changes made in djay.
+// A deck's player settings in djay, as a CDJ has them: QUANTIZE and its beat value, MASTER TEMPO (djay's key lock), the
+// TEMPO RANGE, BEAT JUMP and SLIP. ALL sets every deck at once; a deck's own choice then changes just that deck. What
+// is chosen is djay's own state, and follows changes made in djay; under ALL a row whose decks differ has none chosen.
 #pragma once
 
 #include <QFrame>
 #include <QVariant>
 
-#include <functional>
-#include <vector>
+#include <map>
 
 class QLabel;
-class QPushButton;
 
 namespace wave {
 
 class Session;
-struct PlayerSettings;
+class Segmented;
 
 class PlayerPanel : public QFrame {
     Q_OBJECT
 public:
-    // deck: the tab shown first, 0-3, or -1 for ALL.
+    // deck: the deck shown first, 0-3, or -1 for ALL.
     PlayerPanel(Session *session, int deck, QWidget *parent = nullptr);
     int deck() const { return deck_; }
     void showDeck(int deck);   // -1: ALL
+    Segmented *row(const QString &what) const;   // "decks", "quantize", "keylock", "range", "jump", "slip"
 
 private:
-    struct Choice { QPushButton *button; QString what; double value; };
     void refresh();
     std::vector<int> targets() const;   // the decks a change goes to
     void apply(const QString &what, double value);
-    QPushButton *tile(const QString &text, const QString &what);
-    QWidget *pills(const QString &what, const std::vector<std::pair<QString, double>> &options);
 
     Session *session_;
     int deck_ = -1;
-    std::vector<std::pair<QPushButton *, int>> tabs_;
-    std::vector<std::pair<QPushButton *, QString>> tiles_;   // on/off: quantize, keylock, slip
-    std::vector<Choice> choices_;                            // values: qbeats, jump, range
-    QWidget *rangeRow_ = nullptr;
-    QLabel *note_ = nullptr;
+    Segmented *decks_ = nullptr;
+    struct Row { QLabel *label; Segmented *choice; };
+    std::map<QString, Row> rows_;
 };
-
-// Lit, half lit (some decks of ALL) or off, from what each target deck says (-1: unknown).
-enum class Lit { Off, Some, On };
-Lit litFrom(const std::vector<double> &values, double want);
 
 }  // namespace wave

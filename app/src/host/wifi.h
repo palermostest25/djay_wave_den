@@ -1,14 +1,10 @@
-// Wi-Fi on this computer, through Windows' Native Wifi (wlanapi): the networks around, joining one with its password,
-// leaving, forgetting. A djay Wave box has no taskbar, so this is how it gets online (streaming, updates).
+// Whether this computer is on Wi-Fi, for the icon in Wave's top bar (Windows' Native Wifi). Nothing is changed here.
 #pragma once
 
 #include "core/wifi.h"
 
-#include <memory>
-
 namespace wave::host::wifi {
 
-// Windows' Wi-Fi, or nullptr where there is none to drive (not Windows).
-std::shared_ptr<wave::wifi::Backend> system();
+wave::wifi::Status status();   // available false where there is no Wi-Fi to ask (not Windows, no adapter)
 
 }  // namespace wave::host::wifi
