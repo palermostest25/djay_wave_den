@@ -75,6 +75,17 @@ void clip(HWND w, int width, int height) {
     SetWindowRgn(w, all, TRUE);   // Windows owns the region from here
 }
 
+// Just above Wave: in the always-on-top band when Wave is in it (a plain "top" would still be under Wave).
+bool above(HWND w, HWND wave) {
+    for (HWND x = GetWindow(w, GW_HWNDNEXT); x; x = GetWindow(x, GW_HWNDNEXT))
+        if (x == wave) return true;
+    return false;
+}
+void raiseOver(HWND w, HWND wave) {
+    const bool top = (GetWindowLongPtrW(wave, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+    SetWindowPos(w, top ? HWND_TOPMOST : HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
 RECT onScreen(HWND wave, const QRect &rect) {
     POINT origin{0, 0};
     ClientToScreen(wave, &origin);
@@ -100,6 +111,7 @@ std::optional<Embedded> take(quintptr hwnd, quintptr wave, const QRect &rect) {
     const RECT r = onScreen(h(wave), rect);
     SetWindowPos(w, HWND_TOP, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
     clip(w, r.right - r.left, r.bottom - r.top);
+    raiseOver(w, h(wave));
     SetForegroundWindow(w);
     return e;
 }
@@ -108,6 +120,7 @@ void place(quintptr hwnd, quintptr wave, const QRect &rect) {
     HWND w = h(hwnd);
     if (!IsWindow(w)) return;
     if (IsIconic(w)) ShowWindow(w, SW_RESTORE);
+    if (!above(w, h(wave))) raiseOver(w, h(wave));   // Wave put back on top (setOnTop) would cover it
     const RECT want = onScreen(h(wave), rect);
     RECT now{};
     GetWindowRect(w, &now);

@@ -1543,6 +1543,7 @@ void MainWindow::setOnTop(bool on) {
     // Not over a popup that is open: re-asserting would cover it.
     if (!QApplication::activePopupWidget())
         SetWindowPos(reinterpret_cast<HWND>(winId()), on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    if (embedded_) host::embed::place(embedded_->hwnd, quintptr(winId()), windowsSpace());   // Windows' window stays above Wave
 #else
     if (windowHandle()) windowHandle()->setFlag(Qt::WindowStaysOnTopHint, on);
 #endif
