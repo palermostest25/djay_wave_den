@@ -91,6 +91,20 @@ int main(int argc, char **argv) {
     send("loop 2 40 42"); Sleep(300); send("seek 2 39.5");
     for (int i = 0; i < 4; ++i) show("loop 40-42", 2);
     send("loopoff 2"); show("loop off", 2);
+    // the player settings, as on a CDJ: each one set, then read back from djay
+    send("set 2 quantize 1"); show("quantize on", 2);
+    send("set 2 qbeats 0.5"); show("quantize 1/2", 2);
+    send("set 2 quantize 0"); show("quantize off", 2);
+    send("set 2 keylock 1"); show("keylock on", 2);
+    send("set 2 keylock 0"); show("keylock off", 2);
+    send("set 2 slip 1"); show("slip on", 2);
+    send("set 2 slip 0"); show("slip off", 2);
+    send("set 2 jump 8"); show("jump 8", 2);
+    send("set 2 jump 1"); show("jump 1", 2);
+    send("set 2 vinyl 0"); show("vinyl off", 2);
+    send("set 2 vinyl 1"); show("vinyl on", 2);
+    send("set 2 range 0.16"); show("range 16%", 2);
+    send("set 2 range 0.08"); show("range 8%", 2);
     char cmd[600];
     std::snprintf(cmd, sizeof cmd, "load 3 %s", track);
     send(cmd); Sleep(4000); show("after load deck 3", 3);

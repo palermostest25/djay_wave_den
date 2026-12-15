@@ -3,7 +3,7 @@
 // in (one text line each). Every call into djay is guarded; a failure is logged, never fatal to djay.
 //   \\.\pipe\djay_wave_state   -> {"v":1,"decks":[{"n":1,"loaded":true,"playing":true,"time":12.3,...}, ...]}
 //   and once per song, "analysis" (sections, tempo, key) and "wave" (djay's own waveform and beat grid) lines
-//   \\.\pipe\djay_wave_cmd     <- play N | pause N | seek N SECONDS | sync N 0|1 | load N PATH | loop N A B | loopoff N | grab 0|1
+//   \\.\pipe\djay_wave_cmd     <- play N | pause N | seek N SECONDS | sync N 0|1 | set N WHAT VALUE | load N PATH | loop N A B | loopoff N | grab 0|1
 #include <windows.h>
 
 #include <cmath>
@@ -337,6 +337,82 @@ double clockSeconds() {
     return double(count.QuadPart) / double(rate.QuadPart);
 }
 
+// ---- the deck's player settings, as a CDJ has them: djay's QUANTIZE and its beat value, key lock (a CDJ's MASTER
+// TEMPO), SLIP, the beat-jump length, the jog wheel's vinyl mode and the tempo fader's range. Turntable has all but the
+// range, which djay keeps in its BPM options (ARBPMOptionsUIModel, one per deck, made once and kept).
+Id g_bpmModel[4] = {};
+char g_ranges[4][128] = {};
+Id bpmModel(int i) {
+    if (g_bpmModel[i] || !g_turntable[i]) return g_bpmModel[i];
+    Id c = cls("ARBPMOptionsUIModel");
+    Id made = c ? send<Id>(c, "alloc") : nullptr;
+    if (!made || !can(made, "initWithTurntable:")) return nullptr;
+    g_bpmModel[i] = send<Id>(made, "initWithTurntable:", g_turntable[i]);
+    // the ranges djay offers, as fractions (0.08 for ±8%), said once
+    Id list = g_bpmModel[i] && can(g_bpmModel[i], "tempoSliderRanges") ? send<Id>(g_bpmModel[i], "tempoSliderRanges") : nullptr;
+    size_t n = static_cast<size_t>(std::snprintf(g_ranges[i], sizeof g_ranges[i], "["));
+    const unsigned long long count = list ? send<unsigned long long>(list, "count") : 0;
+    for (unsigned long long k = 0; k < count && k < 10 && n + 12 < sizeof g_ranges[i]; ++k) {
+        Id number = send<Id>(list, "objectAtIndex:", k);
+        n += static_cast<size_t>(std::snprintf(g_ranges[i] + n, sizeof g_ranges[i] - n, "%s%.4f", k ? "," : "", number ? send<double>(number, "doubleValue") : 0.0));
+    }
+    std::snprintf(g_ranges[i] + n, sizeof g_ranges[i] - n, "]");
+    say("deck %d tempo ranges %s", i + 1, g_ranges[i]);
+    return g_bpmModel[i];
+}
+
+float beatsOf(Id interval) { return interval && can(interval, "floatValue") ? send<float>(interval, "floatValue") : -1.0f; }
+int flagOf(Id t, const char *sel) { return can(t, sel) ? (send<int>(t, sel) & 0xff ? 1 : 0) : -1; }
+
+// As JSON fields, each ending in a comma; -1 where this djay doesn't have it.
+void playerJson(int i, char *out, size_t size) {
+    Id t = g_turntable[i];
+    Id model = bpmModel(i);
+    const double range = model && can(model, "tempoSliderRange") ? send<double>(model, "tempoSliderRange") : -1.0;
+    std::snprintf(out, size, "\"q\":%d,\"qb\":%.4f,\"mt\":%d,\"slip\":%d,\"jump\":%.4f,\"vinyl\":%d,\"range\":%.4f,\"ranges\":%s,",
+                  flagOf(t, "cueQuantize"), double(can(t, "cueQuantization") ? beatsOf(send<Id>(t, "cueQuantization")) : -1.0f),
+                  flagOf(t, "preservesPitch"), flagOf(t, "slipMode"),
+                  double(can(t, "skippingBeatInterval") ? beatsOf(send<Id>(t, "skippingBeatInterval")) : -1.0f),
+                  flagOf(t, "scratchingMode"), range, g_ranges[i][0] ? g_ranges[i] : "[]");
+}
+
+// "set N WHAT VALUE": quantize 0|1, qbeats B, keylock 0|1, slip 0|1, jump B, vinyl 0|1, range FRACTION (the nearest djay
+// offers). B in beats (0.125 to 32).
+bool setPlayer(int i, const char *what, float v) {
+    Id t = g_turntable[i];
+    const int on = v != 0 ? 1 : 0;
+    auto interval = [](float beats) { Id c = cls("BeatInterval"); return c ? send<Id>(c, "withFloat:", beats) : nullptr; };
+    if (!std::strcmp(what, "quantize") && can(t, "setCueQuantize:")) send<void>(t, "setCueQuantize:", on);
+    else if (!std::strcmp(what, "keylock") && can(t, "setPreservesPitch:")) send<void>(t, "setPreservesPitch:", on);
+    else if (!std::strcmp(what, "slip") && can(t, "setSlipMode:")) send<void>(t, "setSlipMode:", on);
+    else if (!std::strcmp(what, "vinyl") && can(t, "setScratchingMode:")) send<void>(t, "setScratchingMode:", on);
+    else if (!std::strcmp(what, "qbeats") && v > 0 && can(t, "setCueQuantization:")) {
+        Id b = interval(v);
+        if (!b) return false;
+        send<void>(t, "setCueQuantization:", b);
+    } else if (!std::strcmp(what, "jump") && v > 0 && can(t, "setSkippingBeatInterval:")) {
+        Id b = interval(v);
+        if (!b) return false;
+        send<void>(t, "setSkippingBeatInterval:", b);
+    } else if (!std::strcmp(what, "range") && v > 0) {
+        Id model = bpmModel(i);
+        Id list = model && can(model, "tempoSliderRanges") ? send<Id>(model, "tempoSliderRanges") : nullptr;
+        const unsigned long long count = list ? send<unsigned long long>(list, "count") : 0;
+        long long best = -1;
+        double distance = 1e9;
+        for (unsigned long long k = 0; k < count; ++k) {
+            Id number = send<Id>(list, "objectAtIndex:", k);
+            const double d = number ? std::fabs(send<double>(number, "doubleValue") - double(v)) : 1e9;
+            if (d < distance) { distance = d; best = static_cast<long long>(k); }
+        }
+        if (best < 0 || !can(model, "setTempoSliderRangeIndex:")) return false;
+        send<void>(model, "setTempoSliderRangeIndex:", best);
+        if (can(t, "adjustTempoMinMaxValuesAccordingToPrefs")) send<void>(t, "adjustTempoMinMaxValuesAccordingToPrefs");
+    } else return false;
+    say("deck %d %s %.3f", i + 1, what, double(v));
+    return true;
+}
+
 // One deck as JSON. Plain C so it can sit inside __try.
 bool deckJson(int i, char *out, size_t size) {
     __try {
@@ -391,13 +467,15 @@ bool deckJson(int i, char *out, size_t size) {
             }
             std::snprintf(cues + c, sizeof cues - c, "],");
         }
+        char player[300] = "";
+        playerJson(i, player, sizeof player);
         std::snprintf(out, size,
-                      "{%s\"n\":%d,\"at\":%.6f,\"songBpm\":%.3f,\"key\":%lld,\"loaded\":%s,\"loading\":%s,\"playing\":%s,\"time\":%.4f,\"dur\":%.3f,\"bpm\":%.3f,\"rate\":%.5f,\"sync\":%d,\"master\":%s,\"keySync\":%s,"
+                      "{%s\"n\":%d,\"at\":%.6f,\"songBpm\":%.3f,\"key\":%lld,\"loaded\":%s,\"loading\":%s,\"playing\":%s,\"time\":%.4f,\"dur\":%.3f,\"bpm\":%.3f,\"rate\":%.5f,\"sync\":%d,\"master\":%s,\"keySync\":%s,%s"
                       "\"loop\":%s,\"loopA\":%.4f,\"loopB\":%.4f,\"loopIn\":%.4f,\"name\":\"%s\",\"artist\":\"%s\",\"path\":\"%s\"}",
                       cues, i + 1, at, !busy && track && can(t, "bpm") ? double(send<float>(t, "bpm")) : 0.0, key, track ? "true" : "false", send<int>(t, "loading") ? "true" : "false", send<int>(t, "isPlaying") ? "true" : "false",
                       audioTime,double(send<float>(t, "songDuration")), double(send<float>(t, "displayBPM")),
                       double(send<float>(t, "currentAudioRate")), sync, send<int>(t, "isSyncMaster") ? "true" : "false",
-                      !busy && track && can(t, "isKeyMatched") && send<int>(t, "isKeyMatched") ? "true" : "false",
+                      !busy && track && can(t, "isKeyMatched") && send<int>(t, "isKeyMatched") ? "true" : "false", player,
                       loop ? "true" : "false", loop ? loopA : 0.0, loop ? loopB : 0.0, loopIn >= 0 && loopIn < 86400 ? loopIn : -1.0, name, artist, path);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -814,6 +892,12 @@ bool runCommand(const char *line) {
         else if (!std::strcmp(verb, "pause")) send<void>(t, "setIsPlaying:", 0);
         else if (!std::strcmp(verb, "seek")) send<void>(t, "setStartPosition:tripsMuteUntilCue:", static_cast<float>(std::atof(rest)), 0);
         else if (!std::strcmp(verb, "sync")) send<void>(t, "setSyncMode:", std::atoi(rest));
+        else if (!std::strcmp(verb, "set")) {
+            char what[24] = "";
+            float v = 0;
+            if (std::sscanf(rest, "%23s %f", what, &v) != 2) return false;
+            return setPlayer(i, what, v);
+        }
         else if (!std::strcmp(verb, "loop")) {
             float a = 0, b = 0;
             if (std::sscanf(rest, "%f %f", &a, &b) == 2 && b > a) { g_loop[i].a = a; g_loop[i].b = b; g_loop[i].active = 1; }
