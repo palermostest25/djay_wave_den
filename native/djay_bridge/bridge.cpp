@@ -338,7 +338,7 @@ double clockSeconds() {
 }
 
 // ---- the deck's player settings, as a CDJ has them: djay's QUANTIZE and its beat value, key lock (a CDJ's MASTER
-// TEMPO), SLIP, the beat-jump length, the jog wheel's vinyl mode and the tempo fader's range. Turntable has all but the
+// TEMPO), SLIP, the beat-jump length and the tempo fader's range. Turntable has all but the
 // range, which djay keeps in its BPM options (ARBPMOptionsUIModel, one per deck, made once and kept).
 Id g_bpmModel[4] = {};
 char g_ranges[4][128] = {};
@@ -369,14 +369,14 @@ void playerJson(int i, char *out, size_t size) {
     Id t = g_turntable[i];
     Id model = bpmModel(i);
     const double range = model && can(model, "tempoSliderRange") ? send<double>(model, "tempoSliderRange") : -1.0;
-    std::snprintf(out, size, "\"q\":%d,\"qb\":%.4f,\"mt\":%d,\"slip\":%d,\"jump\":%.4f,\"vinyl\":%d,\"range\":%.4f,\"ranges\":%s,",
+    std::snprintf(out, size, "\"q\":%d,\"qb\":%.4f,\"mt\":%d,\"slip\":%d,\"jump\":%.4f,\"range\":%.4f,\"ranges\":%s,",
                   flagOf(t, "cueQuantize"), double(can(t, "cueQuantization") ? beatsOf(send<Id>(t, "cueQuantization")) : -1.0f),
                   flagOf(t, "preservesPitch"), flagOf(t, "slipMode"),
                   double(can(t, "skippingBeatInterval") ? beatsOf(send<Id>(t, "skippingBeatInterval")) : -1.0f),
-                  flagOf(t, "scratchingMode"), range, g_ranges[i][0] ? g_ranges[i] : "[]");
+                  range, g_ranges[i][0] ? g_ranges[i] : "[]");
 }
 
-// "set N WHAT VALUE": quantize 0|1, qbeats B, keylock 0|1, slip 0|1, jump B, vinyl 0|1, range FRACTION (the nearest djay
+// "set N WHAT VALUE": quantize 0|1, qbeats B, keylock 0|1, slip 0|1, jump B, range FRACTION (the nearest djay
 // offers). B in beats (0.125 to 32).
 bool setPlayer(int i, const char *what, float v) {
     Id t = g_turntable[i];
@@ -385,7 +385,6 @@ bool setPlayer(int i, const char *what, float v) {
     if (!std::strcmp(what, "quantize") && can(t, "setCueQuantize:")) send<void>(t, "setCueQuantize:", on);
     else if (!std::strcmp(what, "keylock") && can(t, "setPreservesPitch:")) send<void>(t, "setPreservesPitch:", on);
     else if (!std::strcmp(what, "slip") && can(t, "setSlipMode:")) send<void>(t, "setSlipMode:", on);
-    else if (!std::strcmp(what, "vinyl") && can(t, "setScratchingMode:")) send<void>(t, "setScratchingMode:", on);
     else if (!std::strcmp(what, "qbeats") && v > 0 && can(t, "setCueQuantization:")) {
         Id b = interval(v);
         if (!b) return false;

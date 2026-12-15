@@ -1,6 +1,6 @@
 // The player settings a CDJ-3000 has on its touch screen, for djay's decks: QUANTIZE and its beat value, MASTER TEMPO
-// (djay's key lock), SLIP, VINYL (the jog wheel's mode), BEAT JUMP and the TEMPO RANGE. ALL sets every deck at once;
-// a deck's own tab then changes just that deck. What is lit is djay's own state, and follows changes made in djay.
+// (djay's key lock), SLIP, BEAT JUMP and the TEMPO RANGE. ALL sets every deck at once; a deck's own tab then changes
+// just that deck. What is lit is djay's own state, and follows changes made in djay.
 #pragma once
 
 #include <QFrame>
@@ -36,7 +36,7 @@ private:
     Session *session_;
     int deck_ = -1;
     std::vector<std::pair<QPushButton *, int>> tabs_;
-    std::vector<std::pair<QPushButton *, QString>> tiles_;   // on/off: quantize, keylock, slip, vinyl
+    std::vector<std::pair<QPushButton *, QString>> tiles_;   // on/off: quantize, keylock, slip
     std::vector<Choice> choices_;                            // values: qbeats, jump, range
     QWidget *rangeRow_ = nullptr;
     QLabel *note_ = nullptr;

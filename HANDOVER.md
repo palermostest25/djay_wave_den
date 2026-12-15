@@ -49,7 +49,7 @@ were done there.
 ## State of the app
 
 **Read START_HERE.md for the task.** Releases are published without asking the owner. v1.7.1: the PLAYER panel is its own sheet (ui/player_panel) with ALL
-and a tab per deck; the ±range is off the deck. Location: still "disabled by an admin" on the owner's laptop after
+and a tab per deck; the ±range is off the deck; JOG MODE is gone (it set the wrong switch, and the owner doesn't want it). Location: still "disabled by an admin" on the owner's laptop after
 1.6.2's FIX LOCATION, so FIX LOCATION now names what blocks it (host/wifi.cpp `locationBlockers`), also sets the location
 sensor override (`Sensor\Overrides\{BFA794E4-…}` `SensorPermissionState`, the usual privacy-tool switch), the location
 service's start type and Wave's own per-app consent entry, and logs the elevated side to
@@ -74,8 +74,8 @@ browse controls), Rekordbox and USB sticks in the browser, sections/tempo/key ma
 - Player settings (bridge `set`, probe-verified, each read back): `Turntable` `cueQuantize`/`setCueQuantize:` (djay's
   Quantize button), `cueQuantization`/`setCueQuantization:` (a `BeatInterval`, `+[BeatInterval withFloat:]`, its
   `floatValue` in beats), `preservesPitch`/`setPreservesPitch:` (key lock), `slipMode`/`setSlipMode:`,
-  `skippingBeatInterval`/`setSkippingBeatInterval:` (beat jump; 0 until first chosen), `scratchingMode`/`setScratchingMode:`
-  (vinyl). The tempo range is djay's `ARBPMOptionsUIModel` (`initWithTurntable:`, `tempoSliderRanges` 0.04 0.06 0.08 0.10
+  `skippingBeatInterval`/`setSkippingBeatInterval:` (beat jump; 0 until first chosen). Not `scratchingMode`: it is not
+  the jog wheel's vinyl mode (that is the controller's `ARMidiTurntable jogMode`, unverified; the owner doesn't want it). The tempo range is djay's `ARBPMOptionsUIModel` (`initWithTurntable:`, `tempoSliderRanges` 0.04 0.06 0.08 0.10
   0.16 0.25 0.50 0.75, `setTempoSliderRangeIndex:`): one for every deck. `probe-bridge.yml` with `classes: true` lists
   djay's classes and methods (methods.txt) for finding more.
 - Deck lamps: `Turntable` `syncButtonState` (not `syncMode`, which only follows once the deck plays), `isSyncMaster`, `isKeyMatched`. djay has no key sync switch: its controller

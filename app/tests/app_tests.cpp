@@ -136,7 +136,7 @@ private slots:
         QTemporaryDir dir;
         Session session(dir.filePath("settings.json"), true);
         auto deck = [](int n, int q, int mt, double jump) {
-            return QJsonObject{{"n", n}, {"loaded", false}, {"q", q}, {"qb", .5}, {"mt", mt}, {"slip", 0}, {"jump", jump}, {"vinyl", 1},
+            return QJsonObject{{"n", n}, {"loaded", false}, {"q", q}, {"qb", .5}, {"mt", mt}, {"slip", 0}, {"jump", jump},
                                {"range", .08}, {"ranges", QJsonArray{.04, .06, .08, .1, .16, .25, .5, .75}}};
         };
         session.bridgeState(QJsonArray{deck(1, 1, 1, 4), deck(2, 1, 0, 4)});

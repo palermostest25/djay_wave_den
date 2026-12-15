@@ -41,7 +41,7 @@ struct DeckStatus {
 
 // The deck's player settings as djay has them, as a CDJ's: -1 (or < 0) where this djay doesn't say.
 struct PlayerSettings {
-    int quantize = -1, keyLock = -1, slip = -1, vinyl = -1;   // 0 or 1
+    int quantize = -1, keyLock = -1, slip = -1;               // 0 or 1
     double quantizeBeats = -1, jumpBeats = -1;                // in beats: 0.125 to 32
     double range = -1;                                        // the tempo fader's range: 0.08 is ±8% (djay: one for every deck)
     std::vector<double> ranges;                               // the ones djay offers
@@ -139,7 +139,7 @@ public:
     // djay's own library, large, on "beatport" or "spotify"; "back" for its size from before. False if the bridge can't.
     bool showSource(const QString &source);
     // One of the deck's player settings in djay (deck 0-3): quantize 0|1, qbeats B, keylock 0|1, slip 0|1, jump B,
-    // vinyl 0|1, range FRACTION. False without the bridge.
+    // range FRACTION. False without the bridge.
     bool setPlayer(int deck, const QString &what, double value);
     void bridgeState(const QJsonArray &decks);
     const SongStructure &structure(int deck) const { return structure_[size_t(deck)]; }

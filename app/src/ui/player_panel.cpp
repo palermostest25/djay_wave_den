@@ -52,7 +52,6 @@ double settingOf(const PlayerSettings &p, const QString &what) {
     if (what == QLatin1String("quantize")) return p.quantize;
     if (what == QLatin1String("keylock")) return p.keyLock;
     if (what == QLatin1String("slip")) return p.slip;
-    if (what == QLatin1String("vinyl")) return p.vinyl;
     if (what == QLatin1String("qbeats")) return p.quantizeBeats;
     if (what == QLatin1String("jump")) return p.jumpBeats;
     if (what == QLatin1String("range")) return p.range;
@@ -113,7 +112,6 @@ PlayerPanel::PlayerPanel(Session *session, int deck, QWidget *parent)
     grid->addWidget(tile(QStringLiteral("QUANTIZE"), QStringLiteral("quantize")), 0, 0);
     grid->addWidget(tile(QStringLiteral("MASTER\nTEMPO"), QStringLiteral("keylock")), 0, 1);
     grid->addWidget(tile(QStringLiteral("SLIP"), QStringLiteral("slip")), 0, 2);
-    grid->addWidget(tile(QStringLiteral("VINYL"), QStringLiteral("vinyl")), 0, 3);
     body->addLayout(grid);
 
     auto heading = [&](const QString &text) {

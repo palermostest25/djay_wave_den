@@ -426,7 +426,6 @@ void Session::bridgeState(const QJsonArray &decks) {
             pl.keyLock = o.value(QStringLiteral("mt")).toInt(-1);
             pl.slip = o.value(QStringLiteral("slip")).toInt(-1);
             pl.jumpBeats = o.value(QStringLiteral("jump")).toDouble(-1);
-            pl.vinyl = o.value(QStringLiteral("vinyl")).toInt(-1);
             pl.range = o.value(QStringLiteral("range")).toDouble(-1);
             pl.ranges.clear();
             for (const QJsonValue &r : o.value(QStringLiteral("ranges")).toArray())

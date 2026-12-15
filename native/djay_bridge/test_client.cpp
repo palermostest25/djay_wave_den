@@ -101,8 +101,6 @@ int main(int argc, char **argv) {
     send("set 2 slip 0"); show("slip off", 2);
     send("set 2 jump 8"); show("jump 8", 2);
     send("set 2 jump 1"); show("jump 1", 2);
-    send("set 2 vinyl 0"); show("vinyl off", 2);
-    send("set 2 vinyl 1"); show("vinyl on", 2);
     send("set 2 range 0.16"); show("range 16%", 2);
     send("set 2 range 0.08"); show("range 8%", 2);
     char cmd[600];

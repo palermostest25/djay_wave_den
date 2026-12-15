@@ -107,7 +107,7 @@ no longer hidden at automatic sign-in, so you may see it briefly at startup. Swi
   Each deck's panel shows djay's **SYNC**, **MASTER** and **KEY SYNC** (lit while djay says the deck's key matches). A
   new streaming track says **Loading** until djay has fetched and analysed it.
 - **Player settings, as on a CDJ-3000**: tap a deck's title in the panel at the bottom. **QUANTIZE**, **MASTER TEMPO**
-  (djay's key lock), **SLIP** and **VINYL** (the jog wheel's mode) tiles, the quantize beat, the **BEAT JUMP** length and
+  (djay's key lock) and **SLIP** tiles, the quantize beat, the **BEAT JUMP** length and
   the **TEMPO RANGE** (±4 to ±75%, one for every deck in djay). **ALL** sets every deck; a deck's own tab then changes
   just that deck. They are djay's own settings, so the controller and djay show the same. The deck lights **Q**, **MT**
   and **SLIP** while they are on.
