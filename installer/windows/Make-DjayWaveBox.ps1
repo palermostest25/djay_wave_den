@@ -479,19 +479,31 @@ function Get-Wave {
         return (Resolve-Path $WaveExe).Path
     }
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ 'User-Agent' = 'djay-wave-box' }
-    $item = $release.assets | Where-Object { $_.name -eq $Asset } | Select-Object -First 1
-    if (-not $item) { throw "The latest release ($($release.tag_name)) has no $Asset." }
+    $headers = @{ 'User-Agent' = 'djay-wave-box' }
+    if ($env:GITHUB_TOKEN) { $headers.Authorization = "Bearer $env:GITHUB_TOKEN" }
     New-Item -ItemType Directory -Force -Path $Work | Out-Null
     $file = Join-Path $Work $Asset
-    Say "    downloading djay Wave $($release.tag_name)"
-    Invoke-WebRequest -Uri $item.browser_download_url -OutFile $file -UseBasicParsing -Headers @{ 'User-Agent' = 'djay-wave-box' }
-    $want = [string]$item.digest
+    # The release's details (with GitHub's checksum of each file). GitHub limits how often a computer may ask without
+    # signing in; then the file comes straight from the release's download link, unchecked.
+    $release = $null
+    try { $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers $headers }
+    catch { Say "    GitHub's release details weren't available ($($_.Exception.Message)): downloading directly" }
+    $url = "https://github.com/$Repo/releases/latest/download/$Asset"
+    $want = ''
+    if ($release) {
+        $item = $release.assets | Where-Object { $_.name -eq $Asset } | Select-Object -First 1
+        if (-not $item) { throw "The latest release ($($release.tag_name)) has no $Asset." }
+        $url = $item.browser_download_url
+        $want = [string]$item.digest
+        Say "    downloading djay Wave $($release.tag_name)"
+    } else { Say '    downloading the latest djay Wave' }
+    Invoke-WebRequest -Uri $url -OutFile $file -UseBasicParsing -Headers @{ 'User-Agent' = 'djay-wave-box' }
     $have = (Get-FileHash -Path $file -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($want -match '^sha256:([0-9a-f]{64})$') {
         if ($Matches[1] -ne $have) { Remove-Item $file -Force; throw "The download doesn't match GitHub's checksum: not used." }
         Say '    checked against GitHub''s checksum'
-    } else { Say "    (GitHub gave no checksum; SHA-256 $have)" }
+    } else { Say "    (not checked against GitHub's checksum; SHA-256 $have)" }
+    if ((Get-Item $file).Length -lt 5MB) { throw "The download is too small to be djay Wave ($((Get-Item $file).Length) bytes)." }
     return $file
 }
 

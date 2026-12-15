@@ -20,6 +20,7 @@ jobs:
       run:
         shell: powershell   # Windows PowerShell 5.1, what an ordinary Windows has
     env:
+      GITHUB_TOKEN: ${{ github.token }}   # GitHub's API limits unsigned requests from its shared machines
       BOX: installer\windows\Make-DjayWaveBox.ps1
       DJ_PASSWORD: Box-Test-2026!   # a throwaway account on a throwaway machine
     steps:
@@ -94,11 +95,14 @@ jobs:
         run: |
           & ".\$env:BOX" -Check
           if ($LASTEXITCODE -ne 0) { throw "exit $LASTEXITCODE" }
+      - name: Collect the log
+        if: always()
+        run: |
+          New-Item -ItemType Directory -Force box-out | Out-Null
+          Copy-Item C:\ProgramData\DjayWave\box.log, "$env:RUNNER_TEMP\box.png" box-out -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: box-test
-          path: |
-            C:\ProgramData\DjayWave\box.log
-            ${{ runner.temp }}\box.png
+          path: box-out/
           if-no-files-found: warn
